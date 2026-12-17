@@ -20,7 +20,7 @@ if (!TOKEN || !CLIENT_ID || !GUILD_ID) {
 }
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
-const blankDb = () => ({ sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], staff: {}, attendance: {}, applications: [], logs: [], budgetBalance: 0, budgetTransactions: [], fleet: [], settings: { panelImage: '', panelColor: '#C9A227', glow: true }, roleGroups: [] });
+const blankDb = () => ({ sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], staff: {}, attendance: {}, applications: [], logs: [], budgetBalance: 0, budgetTransactions: [], bankAccounts: {}, fleet: [], settings: { panelImage: '', panelColor: '#C9A227', glow: true }, roleGroups: [] });
 let db = blankDb();
 const pendingRoleGroups = new Map();
 
@@ -156,6 +156,17 @@ commands.push(
     .addSubcommand(x=>x.setName('list').setDescription('عرض المجموعات والرتب التابعة لها'))
     .addSubcommand(x=>x.setName('delete').setDescription('حذف مجموعة محفوظة')
       .addStringOption(o=>o.setName('name').setDescription('اسم المجموعة').setRequired(true).setMaxLength(60))),
+  new SlashCommandBuilder().setName('bank').setDescription('إدارة أرصدة الرول بلاي')
+    .addSubcommand(x=>x.setName('balance').setDescription('عرض رصيدك'))
+    .addSubcommand(x=>x.setName('transfer').setDescription('تحويل رصيد إلى عضو')
+      .addUserOption(o=>o.setName('member').setDescription('المستلم').setRequired(true))
+      .addIntegerOption(o=>o.setName('amount').setDescription('المبلغ الافتراضي').setRequired(true).setMinValue(1).setMaxValue(1000000000)))
+    .addSubcommand(x=>x.setName('add').setDescription('إضافة رصيد إلى عضو')
+      .addUserOption(o=>o.setName('member').setDescription('صاحب الحساب').setRequired(true))
+      .addIntegerOption(o=>o.setName('amount').setDescription('المبلغ الافتراضي').setRequired(true).setMinValue(1).setMaxValue(1000000000)))
+    .addSubcommand(x=>x.setName('deduct').setDescription('خصم رصيد من عضو')
+      .addUserOption(o=>o.setName('member').setDescription('صاحب الحساب').setRequired(true))
+      .addIntegerOption(o=>o.setName('amount').setDescription('المبلغ الافتراضي').setRequired(true).setMinValue(1).setMaxValue(1000000000))),
   new SlashCommandBuilder().setName('budget').setDescription('إدارة ميزانية الرول بلاي')
     .addSubcommand(x=>x.setName('view').setDescription('عرض رصيد الميزانية'))
     .addSubcommand(x=>x.setName('add').setDescription('إضافة مبلغ')
@@ -191,7 +202,7 @@ client.once('clientReady', () => console.log('C.I.A BOT online as ' + client.use
 client.on('interactionCreate', async interaction => {
   try {
     if (interaction.isChatInputCommand() && interaction.commandName === 'cia') {
-      const embed = panelEmbed('مركز أوامر C.I.A', 'الأوامر أصبحت مستقلة، وكل أمر يفتح إجراءه مباشرة دون لوحة أزرار كبيرة.\n\n**/server** — إنشاء الأقسام والقنوات دفعة واحدة أو حذف قسم.\n**/channels** — إنشاء قناة أو حذفها.\n**/roles** — إدارة الرتب والألوان والمجموعات.\n**/staff** — ملفات الموظفين والأوسمة.\n**/attendance** — الحضور والانصراف.\n**/applications** — طلبات الانضمام.\n**/sectors** و **/ranks** — إدارة الهيكل الوظيفي.\n**/groups** — عرض مجموعات الرتب.\n**/budget** — ميزانية الرول بلاي.\n**/logs** — السجلات.\n**/design** — صورة وألوان اللوحات.\n**/fleet** — إدارة أسطول المركبات الافتراضي.\n\nتظهر الخيارات المطلوبة عند اختيار الأمر، وأوامر الإدارة تتطلب صلاحية المدير.');
+      const embed = panelEmbed('مركز أوامر C.I.A', 'الأوامر أصبحت مستقلة، وكل أمر يفتح إجراءه مباشرة دون لوحة أزرار كبيرة.\n\n**/server** — إنشاء الأقسام والقنوات دفعة واحدة أو حذف قسم.\n**/channels** — إنشاء قناة أو حذفها.\n**/roles** — إدارة الرتب والألوان والمجموعات.\n**/staff** — ملفات الموظفين والأوسمة.\n**/attendance** — الحضور والانصراف.\n**/applications** — طلبات الانضمام.\n**/sectors** و **/ranks** — إدارة الهيكل الوظيفي.\n**/groups** — عرض مجموعات الرتب.\n**/budget** — ميزانية القطاع.\n**/bank** — أرصدة وتحويلات الرول بلاي.\n**/logs** — السجلات.\n**/design** — صورة وألوان اللوحات.\n**/fleet** — إدارة أسطول المركبات الافتراضي.\n\nتظهر الخيارات المطلوبة عند اختيار الأمر، وأوامر الإدارة تتطلب صلاحية المدير.');
       return interaction.reply({ embeds: [embed], ephemeral: true });
     }
 
@@ -269,7 +280,7 @@ client.on('interactionCreate', async interaction => {
       }
     }
 
-    if (interaction.isChatInputCommand() && ['staff','attendance','applications','logs','sectors','ranks','groups','budget','design','fleet'].includes(interaction.commandName)) {
+    if (interaction.isChatInputCommand() && ['staff','attendance','applications','logs','sectors','ranks','groups','budget','design','fleet','bank'].includes(interaction.commandName)) {
       const cmd=interaction.commandName, sub=interaction.options.getSubcommand();
       if(cmd==='staff'){
         if(!adminOnly(interaction)) return;
@@ -385,6 +396,25 @@ client.on('interactionCreate', async interaction => {
         }
         vehicle.assignedTo=null; vehicle.assignedAt=null; saveDb(); logAction(interaction.user.id,'إرجاع مركبة',plate);
         return interaction.reply({content:'تم إرجاع المركبة إلى الأسطول.',ephemeral:true});
+      }
+      if(cmd==='bank'){
+        db.bankAccounts=db.bankAccounts||{};
+        const actor=interaction.user.id, own=db.bankAccounts[actor]||0;
+        if(sub==='balance') return interaction.reply({ephemeral:true,embeds:[panelEmbed('الحساب الشخصي','**الرصيد:** '+own.toLocaleString('en-US')+' نقطة رول بلاي')]});
+        if(sub==='transfer'){
+          const recipient=interaction.options.getUser('member',true), amount=interaction.options.getInteger('amount',true);
+          if(recipient.bot || recipient.id===actor) return interaction.reply({content:'اختر عضوًا آخر غير البوت.',ephemeral:true});
+          if(amount>own) return interaction.reply({content:'رصيدك لا يكفي للتحويل.',ephemeral:true});
+          db.bankAccounts[actor]=own-amount; db.bankAccounts[recipient.id]=(db.bankAccounts[recipient.id]||0)+amount;
+          saveDb(); logAction(actor,'تحويل رصيد RP',amount+' إلى '+recipient.id);
+          return interaction.reply({content:'تم تحويل '+amount.toLocaleString('en-US')+' نقطة رول بلاي إلى '+recipient+'.',ephemeral:true});
+        }
+        if(!adminOnly(interaction)) return;
+        const member=interaction.options.getUser('member',true), amount=interaction.options.getInteger('amount',true), current=db.bankAccounts[member.id]||0;
+        if(sub==='deduct' && amount>current) return interaction.reply({content:'رصيد العضو لا يكفي للخصم.',ephemeral:true});
+        db.bankAccounts[member.id]=current+(sub==='add'?amount:-amount);
+        saveDb(); logAction(actor,sub==='add'?'إضافة رصيد RP':'خصم رصيد RP',member.id+' — '+amount);
+        return interaction.reply({content:'تم '+(sub==='add'?'إضافة':'خصم')+' '+amount.toLocaleString('en-US')+' نقطة رول بلاي. الرصيد الجديد: '+db.bankAccounts[member.id].toLocaleString('en-US')+'.',ephemeral:true});
       }
       if(cmd==='budget'){
         if(sub==='view') return interaction.reply({ephemeral:true,embeds:[panelEmbed('ميزانية القطاع','**الرصيد الحالي:** '+(db.budgetBalance||0).toLocaleString('en-US')+' نقطة رول بلاي')]});
