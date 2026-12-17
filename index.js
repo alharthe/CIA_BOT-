@@ -22,10 +22,11 @@ if (!TOKEN || !CLIENT_ID) {
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers] });
 require('./cia-features')(client);
 require('./cia-rules')(client);
-const blankDb = () => ({ sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], staff: {}, attendance: {}, applications: [], logs: [], budgetBalance: 0, budgetTransactions: [], bankAccounts: {}, fleet: [], settings: { panelImage: '', panelColor: '#343434', glow: true }, roleGroups: [] });
+const blankDb = () => ({ sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], rankGroups: [], staff: {}, attendance: {}, applications: [], logs: [], budgetBalance: 0, budgetTransactions: [], bankAccounts: {}, fleet: [], settings: { panelImage: '', panelColor: '#343434', glow: true }, roleGroups: [] });
 let db = blankDb();
 const pendingRoleGroups = new Map();
 const pendingRoleCreations = new Map();
+const pendingRankAdds = new Map();
 const pendingVisibility = new Map();
 
 function loadDb() {
@@ -330,7 +331,8 @@ client.on('interactionCreate', async interaction => {
       if(cmd==='sectors'||cmd==='ranks'){
         if(sub==='list'){
           const list=cmd==='sectors'?db.sectors:db.ranks;
-          return interaction.reply({ephemeral:true,embeds:[panelEmbed(cmd==='sectors'?'القطاعات':'الرتب',list.map((x,i)=>(i+1)+'. '+x).join(String.fromCharCode(10))||'لا توجد عناصر مسجلة.')]});
+          const rankBody=(db.rankGroups||[]).map(g=>'**'+g.title+'**\\n'+(g.ranks||[]).map(x=>'• '+x).join('\\n')).join('\\n\\n');
+          return interaction.reply({ephemeral:true,embeds:[panelEmbed(cmd==='sectors'?'القطاعات':'الرتب',cmd==='sectors'?(list.map((x,i)=>(i+1)+'. '+x).join(String.fromCharCode(10))||'لا توجد عناصر مسجلة.'):(rankBody||list.map((x,i)=>(i+1)+'. '+x).join(String.fromCharCode(10))||'لا توجد عناصر مسجلة.'))]});
         }
         if(!adminOnly(interaction)) return;
         if(sub==='remove'){
@@ -439,7 +441,7 @@ client.on('interactionCreate', async interaction => {
     if (interaction.isStringSelectMenu() && interaction.customId === 'cia_category_select') {
       const menus = {
         staff: { title: 'الموظفون', actions: [['staff_add','تسجيل موظف'],['staff_view','عرض ملف موظف'],['staff_update','تعديل / ترقية موظف'],['staff_remove','إنهاء خدمة موظف']] },
-        org: { title: 'القطاعات والرتب', actions: [['sector_add','إضافة قطاع'],['rank_add','إضافة رتبة'],['channel_create','إنشاء قناة'],['discord_role_create','إنشاء رتبة ديسكورد'],['role_edit','تعديل رتبة'],['role_group','جمع رتب وتوحيد لونها'],['org_refresh','عرض القطاعات والرتب'],['panel_image','تغيير صورة اللوحات'],['panel_style','الألوان والزخرفة']] },
+        org: { title: 'القطاعات والرتب', actions: [['sector_add','إضافة قطاع'],['rank_group_add','إضافة عنوان للرتب'],['rank_add','إضافة رتبة داخل عنوان'],['channel_create','إنشاء قناة'],['discord_role_create','إنشاء رتبة ديسكورد'],['role_edit','تعديل رتبة'],['role_group','جمع رتب وتوحيد لونها'],['org_refresh','عرض القطاعات والرتب'],['panel_image','تغيير صورة اللوحات'],['panel_style','الألوان والزخرفة']] },
         attendance: { title: 'الحضور والانصراف', actions: [['clock_in','تسجيل حضور'],['clock_out','تسجيل انصراف']] },
         applications: { title: 'طلبات الانضمام', actions: [['apply_open','تقديم طلب انضمام'],['applications_view','مراجعة الطلبات']] },
         finance: { title: 'البنك والميزانية', actions: [['bank_balance_btn','عرض رصيدي'],['bank_transfer_btn','تحويل رصيد'],['bank_add_btn','إضافة رصيد'],['bank_deduct_btn','خصم رصيد'],['budget_view_btn','عرض الميزانية'],['budget_add_btn','إيداع للميزانية'],['budget_spend_btn','تسجيل مصروف']] },
@@ -586,6 +588,12 @@ client.on('interactionCreate', async interaction => {
       if (id === 'org_refresh') {
         return safeReply(interaction, { ephemeral: true, embeds: [panelEmbed('الهيكل الإداري', '**القطاعات:**\n' + db.sectors.map(x => '• ' + x).join('\n') + '\n\n**الرتب:**\n' + db.ranks.map(x => '• ' + x).join('\n'))] });
       }
+      if (id === 'rank_group_add') {
+        if (!adminOnly(interaction)) return;
+        const modal = new ModalBuilder().setCustomId('rank_group_add_modal').setTitle('إضافة عنوان رئيسي للرتب');
+        modal.addComponents(row(new TextInputBuilder().setCustomId('group_title').setLabel('مثال: الضباط أو الأفراد').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(60)));
+        return interaction.showModal(modal);
+      }
       if (id === 'channel_create' || id === 'discord_role_create' || id === 'panel_image' || id === 'panel_style') {
         if (!adminOnly(interaction)) return;
         const modal = new ModalBuilder();
@@ -724,6 +732,17 @@ client.on('interactionCreate', async interaction => {
       }
       logAction(interaction.user.id, 'إنشاء عدة رتب', created.map(r => r.name).join('، ') + ' — ' + color);
       return interaction.update({ content: 'تم إنشاء **'+created.length+'** رتبة باللون المختار '+color+':\\n'+created.map(r=>'• '+r.name).join('\\n'), components: [] });
+    }
+
+    if (interaction.isStringSelectMenu() && interaction.customId === 'rank_group_assign_pick') {
+      if (!adminOnly(interaction)) return;
+      const name = pendingRankAdds.get(interaction.user.id);
+      pendingRankAdds.delete(interaction.user.id);
+      const group = db.rankGroups?.[Number(interaction.values[0])];
+      if (!name || !group) return interaction.reply({ content: 'انتهت صلاحية الاختيار. أعد إضافة الرتبة.', ephemeral: true });
+      if (db.ranks.some(x => x.toLowerCase() === name.toLowerCase())) return interaction.reply({ content: 'هذه الرتبة موجودة مسبقًا.', ephemeral: true });
+      db.ranks.push(name); group.ranks.push(name); saveDb(); logAction(interaction.user.id, 'إضافة رتبة ضمن عنوان', group.title+' — '+name);
+      return interaction.update({ content: 'تمت إضافة **'+name+'** تحت عنوان **'+group.title+'**.', components: [] });
     }
 
     if (interaction.isStringSelectMenu() && interaction.customId === 'role_edit_pick') {
@@ -943,13 +962,28 @@ client.on('interactionCreate', async interaction => {
         delete db.staff[memberId]; saveDb(); logAction(interaction.user.id, 'إنهاء خدمة', memberId);
         return interaction.reply({ content: 'تم إنهاء الخدمة وحذف ملف الموظف من سجل العاملين.', ephemeral: true });
       }
+      if (id === 'rank_group_add_modal') {
+        if (!adminOnly(interaction)) return;
+        const title = interaction.fields.getTextInputValue('group_title').trim();
+        db.rankGroups = db.rankGroups || [];
+        if (db.rankGroups.some(g => g.title.toLowerCase() === title.toLowerCase())) return interaction.reply({ content: 'هذا العنوان موجود مسبقًا.', ephemeral: true });
+        db.rankGroups.push({ title, ranks: [] }); saveDb(); logAction(interaction.user.id, 'إضافة عنوان رتب', title);
+        return interaction.reply({ content: 'تم إنشاء عنوان **' + title + '**. أضف الرتب واختر هذا العنوان عند الإضافة.', ephemeral: true });
+      }
       if (id === 'sector_add_modal' || id === 'rank_add_modal') {
         if (!adminOnly(interaction)) return;
         const name = interaction.fields.getTextInputValue('item_name').trim();
         const list = id === 'sector_add_modal' ? db.sectors : db.ranks;
         if (list.some(x => x.toLowerCase() === name.toLowerCase())) return interaction.reply({ content: 'هذا الاسم موجود مسبقًا.', ephemeral: true });
-        list.push(name); saveDb(); logAction(interaction.user.id, id === 'sector_add_modal' ? 'إضافة قطاع' : 'إضافة رتبة', name);
-        return interaction.reply({ content: 'تمت الإضافة: **' + name + '**', ephemeral: true });
+        if (id === 'sector_add_modal') {
+          list.push(name); saveDb(); logAction(interaction.user.id, 'إضافة قطاع', name);
+          return interaction.reply({ content: 'تمت الإضافة: **' + name + '**', ephemeral: true });
+        }
+        db.rankGroups = db.rankGroups || [];
+        if (!db.rankGroups.length) { list.push(name); saveDb(); logAction(interaction.user.id, 'إضافة رتبة', name); return interaction.reply({ content: 'تمت إضافة الرتبة: **' + name + '**. أنشئ عنوانًا رئيسيًا لتصنيفها لاحقًا.', ephemeral: true }); }
+        pendingRankAdds.set(interaction.user.id, name);
+        const menu = new StringSelectMenuBuilder().setCustomId('rank_group_assign_pick').setPlaceholder('اختر العنوان الرئيسي لهذه الرتبة').addOptions(db.rankGroups.slice(0,25).map((g,i)=>({label:g.title.slice(0,100),value:String(i)})));
+        return interaction.reply({ content: 'اختر القسم الذي تندرج تحته رتبة **'+name+'**:', components: [row(menu)], ephemeral: true });
       }
     }
   } catch (error) {
