@@ -90,108 +90,8 @@ function adminOnly(interaction) {
 }
 
 const commands = [
-  new SlashCommandBuilder().setName('cia').setDescription('فتح لوحة الاستخبارات المركزية'),
-  new SlashCommandBuilder().setName('server').setDescription('إدارة هيكل السيرفر')
-    .addSubcommand(x=>x.setName('create-structure').setDescription('إنشاء قسم وقنواته دفعة واحدة'))
-    .addSubcommand(x=>x.setName('delete-category').setDescription('حذف قسم')
-      .addChannelOption(o=>o.setName('category').setDescription('القسم').addChannelTypes(ChannelType.GuildCategory).setRequired(true))),
-  new SlashCommandBuilder().setName('channels').setDescription('إدارة قنوات السيرفر')
-    .addSubcommand(x=>x.setName('create').setDescription('إنشاء قناة')
-      .addStringOption(o=>o.setName('name').setDescription('اسم القناة').setRequired(true).setMaxLength(90))
-      .addStringOption(o=>o.setName('type').setDescription('نوع القناة').setRequired(true).addChoices({name:'كتابية',value:'text'},{name:'صوتية',value:'voice'}))
-      .addChannelOption(o=>o.setName('category').setDescription('القسم اختياري').addChannelTypes(ChannelType.GuildCategory)))
-    .addSubcommand(x=>x.setName('delete').setDescription('حذف قناة')
-      .addChannelOption(o=>o.setName('channel').setDescription('القناة').addChannelTypes(ChannelType.GuildText,ChannelType.GuildVoice,ChannelType.GuildAnnouncement).setRequired(true))),
-  new SlashCommandBuilder().setName('roles').setDescription('إدارة الرتب والمجموعات')
-    .addSubcommand(x=>x.setName('create').setDescription('إنشاء رتبة')
-      .addStringOption(o=>o.setName('name').setDescription('اسم الرتبة').setRequired(true).setMaxLength(100))
-      .addStringOption(o=>o.setName('color').setDescription('لون HEX مثل #C9A227').setRequired(true).setMaxLength(7)))
-    .addSubcommand(x=>x.setName('delete').setDescription('حذف رتبة')
-      .addRoleOption(o=>o.setName('role').setDescription('الرتبة').setRequired(true)))
-    .addSubcommand(x=>x.setName('edit').setDescription('تعديل رتبة')
-      .addRoleOption(o=>o.setName('role').setDescription('الرتبة').setRequired(true))
-      .addStringOption(o=>o.setName('name').setDescription('الاسم الجديد').setRequired(true).setMaxLength(100))
-      .addStringOption(o=>o.setName('color').setDescription('لون HEX').setRequired(true).setMaxLength(7)))
-    .addSubcommand(x=>x.setName('assign').setDescription('إسناد رتبة إلى عضو')
-      .addUserOption(o=>o.setName('member').setDescription('العضو').setRequired(true))
-      .addRoleOption(o=>o.setName('role').setDescription('الرتبة').setRequired(true)))
-    .addSubcommand(x=>x.setName('unassign').setDescription('سحب رتبة من عضو')
-      .addUserOption(o=>o.setName('member').setDescription('العضو').setRequired(true))
-      .addRoleOption(o=>o.setName('role').setDescription('الرتبة').setRequired(true)))
-    .addSubcommand(x=>x.setName('move').setDescription('تغيير ترتيب رتبة')
-      .addRoleOption(o=>o.setName('role').setDescription('الرتبة').setRequired(true))
-      .addIntegerOption(o=>o.setName('position').setDescription('موضع الرتبة').setRequired(true).setMinValue(1).setMaxValue(250)))
-    .addSubcommand(x=>x.setName('group').setDescription('جمع عدة رتب تحت اسم ولون')
-      .addStringOption(o=>o.setName('name').setDescription('اسم المجموعة').setRequired(true).setMaxLength(60))
-      .addStringOption(o=>o.setName('color').setDescription('لون HEX').setRequired(true).setMaxLength(7))
-      .addStringOption(o=>o.setName('role_ids').setDescription('معرّفات الرتب مفصولة بفواصل').setRequired(true).setMaxLength(1000)))
+  new SlashCommandBuilder().setName('cia').setDescription('فتح مركز التحكم الرئيسي للاستخبارات المركزية')
 ];
-commands.push(
-  new SlashCommandBuilder().setName('staff').setDescription('إدارة ملفات الموظفين')
-    .addSubcommand(x=>x.setName('add').setDescription('تسجيل موظف'))
-    .addSubcommand(x=>x.setName('view').setDescription('عرض ملف موظف'))
-    .addSubcommand(x=>x.setName('edit').setDescription('تعديل أو ترقية موظف'))
-    .addSubcommand(x=>x.setName('remove').setDescription('إنهاء خدمة موظف'))
-    .addSubcommand(x=>x.setName('list').setDescription('عرض قائمة الموظفين'))
-    .addSubcommand(x=>x.setName('award').setDescription('إضافة وسام لموظف')
-      .addUserOption(o=>o.setName('member').setDescription('الموظف').setRequired(true))
-      .addStringOption(o=>o.setName('award').setDescription('اسم الوسام').setRequired(true).setMaxLength(80))),
-  new SlashCommandBuilder().setName('attendance').setDescription('الحضور والانصراف')
-    .addSubcommand(x=>x.setName('in').setDescription('تسجيل حضور'))
-    .addSubcommand(x=>x.setName('out').setDescription('تسجيل انصراف')),
-  new SlashCommandBuilder().setName('applications').setDescription('طلبات الانضمام')
-    .addSubcommand(x=>x.setName('apply').setDescription('تقديم طلب انضمام'))
-    .addSubcommand(x=>x.setName('review').setDescription('مراجعة الطلبات المعلقة')),
-  new SlashCommandBuilder().setName('logs').setDescription('السجلات الإدارية')
-    .addSubcommand(x=>x.setName('recent').setDescription('عرض آخر السجلات')),
-  new SlashCommandBuilder().setName('sectors').setDescription('إدارة قطاعات الاستخبارات')
-    .addSubcommand(x=>x.setName('add').setDescription('إضافة قطاع'))
-    .addSubcommand(x=>x.setName('list').setDescription('عرض القطاعات'))
-    .addSubcommand(x=>x.setName('remove').setDescription('حذف قطاع')
-      .addStringOption(o=>o.setName('name').setDescription('اسم القطاع').setRequired(true).setMaxLength(60))),
-  new SlashCommandBuilder().setName('ranks').setDescription('إدارة رتب الاستخبارات')
-    .addSubcommand(x=>x.setName('add').setDescription('إضافة رتبة'))
-    .addSubcommand(x=>x.setName('list').setDescription('عرض الرتب'))
-    .addSubcommand(x=>x.setName('remove').setDescription('حذف رتبة من القائمة')
-      .addStringOption(o=>o.setName('name').setDescription('اسم الرتبة').setRequired(true).setMaxLength(60))),
-  new SlashCommandBuilder().setName('groups').setDescription('إدارة مجموعات الرتب')
-    .addSubcommand(x=>x.setName('list').setDescription('عرض المجموعات والرتب التابعة لها'))
-    .addSubcommand(x=>x.setName('delete').setDescription('حذف مجموعة محفوظة')
-      .addStringOption(o=>o.setName('name').setDescription('اسم المجموعة').setRequired(true).setMaxLength(60))),
-  new SlashCommandBuilder().setName('bank').setDescription('إدارة أرصدة الرول بلاي')
-    .addSubcommand(x=>x.setName('balance').setDescription('عرض رصيدك'))
-    .addSubcommand(x=>x.setName('transfer').setDescription('تحويل رصيد إلى عضو')
-      .addUserOption(o=>o.setName('member').setDescription('المستلم').setRequired(true))
-      .addIntegerOption(o=>o.setName('amount').setDescription('المبلغ الافتراضي').setRequired(true).setMinValue(1).setMaxValue(1000000000)))
-    .addSubcommand(x=>x.setName('add').setDescription('إضافة رصيد إلى عضو')
-      .addUserOption(o=>o.setName('member').setDescription('صاحب الحساب').setRequired(true))
-      .addIntegerOption(o=>o.setName('amount').setDescription('المبلغ الافتراضي').setRequired(true).setMinValue(1).setMaxValue(1000000000)))
-    .addSubcommand(x=>x.setName('deduct').setDescription('خصم رصيد من عضو')
-      .addUserOption(o=>o.setName('member').setDescription('صاحب الحساب').setRequired(true))
-      .addIntegerOption(o=>o.setName('amount').setDescription('المبلغ الافتراضي').setRequired(true).setMinValue(1).setMaxValue(1000000000))),
-  new SlashCommandBuilder().setName('budget').setDescription('إدارة ميزانية الرول بلاي')
-    .addSubcommand(x=>x.setName('view').setDescription('عرض رصيد الميزانية'))
-    .addSubcommand(x=>x.setName('add').setDescription('إضافة مبلغ')
-      .addIntegerOption(o=>o.setName('amount').setDescription('مبلغ افتراضي للرول بلاي').setRequired(true).setMinValue(1).setMaxValue(1000000000))
-      .addStringOption(o=>o.setName('reason').setDescription('سبب الإضافة').setRequired(true).setMaxLength(150)))
-    .addSubcommand(x=>x.setName('spend').setDescription('تسجيل مصروف')
-      .addIntegerOption(o=>o.setName('amount').setDescription('مبلغ افتراضي للرول بلاي').setRequired(true).setMinValue(1).setMaxValue(1000000000))
-      .addStringOption(o=>o.setName('reason').setDescription('سبب الصرف').setRequired(true).setMaxLength(150)))
-    .addSubcommand(x=>x.setName('history').setDescription('عرض آخر الحركات')),
-  new SlashCommandBuilder().setName('design').setDescription('تخصيص مظهر لوحات C.I.A')
-    .addSubcommand(x=>x.setName('image').setDescription('تغيير صورة اللوحات'))
-    .addSubcommand(x=>x.setName('color').setDescription('تغيير لون اللوحات')),
-  new SlashCommandBuilder().setName('fleet').setDescription('إدارة أسطول المركبات الافتراضي')
-    .addSubcommand(x=>x.setName('add').setDescription('إضافة مركبة للأسطول')
-      .addStringOption(o=>o.setName('name').setDescription('اسم المركبة').setRequired(true).setMaxLength(60))
-      .addStringOption(o=>o.setName('plate').setDescription('رقم اللوحة داخل الرول بلاي').setRequired(true).setMaxLength(20)))
-    .addSubcommand(x=>x.setName('list').setDescription('عرض الأسطول'))
-    .addSubcommand(x=>x.setName('assign').setDescription('تخصيص مركبة لموظف')
-      .addStringOption(o=>o.setName('plate').setDescription('رقم اللوحة').setRequired(true).setMaxLength(20))
-      .addUserOption(o=>o.setName('member').setDescription('الموظف').setRequired(true)))
-    .addSubcommand(x=>x.setName('return').setDescription('إرجاع مركبة إلى الأسطول')
-      .addStringOption(o=>o.setName('plate').setDescription('رقم اللوحة').setRequired(true).setMaxLength(20))),
-);
 const rest = new REST({ version: '10' }).setToken(TOKEN);
 
 async function registerCommands() {
@@ -204,8 +104,14 @@ client.once('clientReady', () => console.log('C.I.A BOT online as ' + client.use
 client.on('interactionCreate', async interaction => {
   try {
     if (interaction.isChatInputCommand() && interaction.commandName === 'cia') {
-      const embed = panelEmbed('مركز أوامر C.I.A', 'الأوامر أصبحت مستقلة، وكل أمر يفتح إجراءه مباشرة دون لوحة أزرار كبيرة.\n\n**/server** — إنشاء الأقسام والقنوات دفعة واحدة أو حذف قسم.\n**/channels** — إنشاء قناة أو حذفها.\n**/roles** — رتب ديسكورد الخاصة بالسيرفر (مستقلة عن رتب القطاعات)، ألوانها وتجميعها.\n**/staff** — ملفات الموظفين والأوسمة.\n**/attendance** — الحضور والانصراف.\n**/applications** — طلبات الانضمام.\n**/sectors** و **/ranks** — إدارة الهيكل الوظيفي.\n**/groups** — عرض مجموعات الرتب.\n**/budget** — ميزانية القطاع.\n**/bank** — أرصدة وتحويلات الرول بلاي.\n**/logs** — السجلات.\n**/design** — صورة وألوان اللوحات.\n**/fleet** — إدارة أسطول المركبات الافتراضي.\n\nتظهر الخيارات المطلوبة عند اختيار الأمر، وأوامر الإدارة تتطلب صلاحية المدير.');
-      return interaction.reply({ embeds: [embed], ephemeral: true });
+      const embed = panelEmbed('مركز التحكم الرئيسي', 'اختر القسم المطلوب. جميع الأقسام تفتح لوحاتها داخل المحادثة.\n\n**C.I.A — CENTRAL INTELLIGENCE AGENCY**');
+      return interaction.reply({ embeds: [embed], ephemeral: true, components: [
+        row(button('staff_menu', 'الموظفون', ButtonStyle.Primary), button('org_menu', 'القطاعات والرتب', ButtonStyle.Primary)),
+        row(button('attendance_menu', 'الحضور والانصراف'), button('applications_menu', 'طلبات الانضمام')),
+        row(button('finance_menu', 'البنك والميزانية'), button('fleet_menu', 'الأسطول')),
+        row(button('server_menu', 'إدارة السيرفر'), button('design_menu', 'التصميم')),
+        row(button('logs_view', 'السجلات', ButtonStyle.Secondary))
+      ] });
     }
 
     if (interaction.isChatInputCommand() && ['server','channels','roles'].includes(interaction.commandName)) {
@@ -445,6 +351,74 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.isButton()) {
       const id = interaction.customId;
+      if (id === 'attendance_menu') return interaction.reply({ephemeral:true,embeds:[panelEmbed('الحضور والانصراف','سجّل بداية ونهاية دوامك من هنا.')],components:[row(button('attendance_in_btn','تسجيل حضور',ButtonStyle.Success),button('attendance_out_btn','تسجيل انصراف',ButtonStyle.Danger))]});
+      if (id === 'applications_menu') return interaction.reply({ephemeral:true,embeds:[panelEmbed('طلبات الانضمام','يمكن للأعضاء تقديم طلب، ويمكن للإدارة مراجعة الطلبات.')],components:[row(button('applications_apply_btn','تقديم طلب',ButtonStyle.Success),button('applications_view','مراجعة الطلبات',ButtonStyle.Primary))]});
+      if (id === 'finance_menu') {
+        const bank=db.bankAccounts?.[interaction.user.id]||0;
+        return interaction.reply({ephemeral:true,embeds:[panelEmbed('البنك والميزانية','**رصيدك:** '+bank.toLocaleString('en-US')+' نقطة رول بلاي\n**ميزانية الإدارة:** '+(db.budgetBalance||0).toLocaleString('en-US')+' نقطة رول بلاي')],components:[
+          row(button('bank_balance_btn','رصيدي'),button('bank_transfer_btn','تحويل',ButtonStyle.Primary),button('bank_add_btn','إضافة رصيد',ButtonStyle.Success),button('bank_deduct_btn','خصم رصيد',ButtonStyle.Danger)),
+          row(button('budget_view_btn','عرض الميزانية'),button('budget_add_btn','إيداع للميزانية',ButtonStyle.Success),button('budget_spend_btn','تسجيل مصروف',ButtonStyle.Secondary))
+        ]});
+      }
+      if (id === 'server_menu') {
+        if (!adminOnly(interaction)) return;
+        return interaction.reply({ephemeral:true,embeds:[panelEmbed('إدارة السيرفر','إنشاء قسم مع عدة قنوات، أو إنشاء قناة منفردة، وإدارة رتب ديسكورد من لوحة القطاعات والرتب.')],components:[row(button('server_structure_btn','إنشاء قسم وقنواته',ButtonStyle.Success),button('channel_create','إنشاء قناة',ButtonStyle.Primary)),row(button('org_menu','إدارة رتب ديسكورد',ButtonStyle.Secondary))]});
+      }
+      if (id === 'design_menu') {
+        if (!adminOnly(interaction)) return;
+        return interaction.reply({ephemeral:true,embeds:[panelEmbed('تخصيص التصميم','تغيير صورة اللوحات ولونها والزخرفة.')],components:[row(button('panel_image','تغيير الصورة'),button('panel_style','الألوان والزخرفة'))]});
+      }
+      if (id === 'fleet_menu') {
+        const body=(db.fleet||[]).map((v,i)=>(i+1)+'. **'+v.name+'** — '+v.plate+' — '+(v.assignedTo?'<@'+v.assignedTo+'>':'متاحة')).join('\n');
+        return interaction.reply({ephemeral:true,embeds:[panelEmbed('أسطول C.I.A',body||'لا توجد مركبات مسجلة.')],components:[row(button('fleet_list_btn','تحديث القائمة'),button('fleet_add_btn','إضافة مركبة',ButtonStyle.Success))]});
+      }
+      if (id === 'attendance_in_btn' || id === 'attendance_out_btn') {
+        const userId=interaction.user.id;
+        if(!db.staff[userId]) return interaction.reply({content:'تسجيل الحضور متاح للموظفين المسجلين فقط.',ephemeral:true});
+        const a=db.attendance[userId]||{};
+        if(id==='attendance_in_btn'){
+          if(a.clockIn) return interaction.reply({content:'لديك تسجيل حضور مفتوح بالفعل.',ephemeral:true});
+          db.attendance[userId]={...a,clockIn:Date.now()}; logAction(userId,'تسجيل حضور');
+          return interaction.reply({content:'تم تسجيل حضورك.',ephemeral:true});
+        }
+        if(!a.clockIn) return interaction.reply({content:'لا يوجد تسجيل حضور مفتوح.',ephemeral:true});
+        const seconds=Math.max(0,Math.floor((Date.now()-a.clockIn)/1000)); a.totalSeconds=(a.totalSeconds||0)+seconds; a.clockIn=null;
+        db.staff[userId].totalSeconds=(db.staff[userId].totalSeconds||0)+seconds; db.attendance[userId]=a; saveDb(); logAction(userId,'تسجيل انصراف',seconds+' seconds');
+        return interaction.reply({content:'تم تسجيل انصرافك. مدة هذه المباشرة: '+Math.floor(seconds/60)+' دقيقة.',ephemeral:true});
+      }
+      if (id === 'applications_apply_btn') {
+        const modal=new ModalBuilder().setCustomId('application_modal').setTitle('طلب انضمام إلى C.I.A');
+        modal.addComponents(row(new TextInputBuilder().setCustomId('app_character').setLabel('اسم الشخصية').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(50)),row(new TextInputBuilder().setCustomId('app_age').setLabel('عمر الشخصية').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(3)),row(new TextInputBuilder().setCustomId('app_reason').setLabel('سبب التقديم').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(500)));
+        return interaction.showModal(modal);
+      }
+      if (id === 'bank_balance_btn') {
+        const balance=db.bankAccounts?.[interaction.user.id]||0;
+        return interaction.reply({ephemeral:true,embeds:[panelEmbed('حساب البنك','**الرصيد:** '+balance.toLocaleString('en-US')+' نقطة رول بلاي')]});
+      }
+      if (['bank_transfer_btn','bank_add_btn','bank_deduct_btn','budget_add_btn','budget_spend_btn'].includes(id)) {
+        const isBudget=id.startsWith('budget_'), modal=new ModalBuilder().setCustomId('finance_modal_'+id).setTitle(isBudget?'عملية ميزانية':'عملية بنكية');
+        if(!isBudget) modal.addComponents(row(new TextInputBuilder().setCustomId('target_id').setLabel('معرّف العضو المستهدف').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(22)));
+        modal.addComponents(row(new TextInputBuilder().setCustomId('amount').setLabel('المبلغ').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(12)));
+        if(isBudget) modal.addComponents(row(new TextInputBuilder().setCustomId('reason').setLabel('سبب العملية').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(100)));
+        return interaction.showModal(modal);
+      }
+      if (id === 'budget_view_btn') return interaction.reply({ephemeral:true,embeds:[panelEmbed('ميزانية C.I.A','**الرصيد الحالي:** '+(db.budgetBalance||0).toLocaleString('en-US')+' نقطة رول بلاي')]});
+      if (id === 'fleet_list_btn') {
+        const body=(db.fleet||[]).map((v,i)=>(i+1)+'. **'+v.name+'** — '+v.plate+' — '+(v.assignedTo?'<@'+v.assignedTo+'>':'متاحة')).join('\n');
+        return interaction.update({embeds:[panelEmbed('أسطول C.I.A',body||'لا توجد مركبات مسجلة.')],components:[row(button('fleet_list_btn','تحديث القائمة'),button('fleet_add_btn','إضافة مركبة',ButtonStyle.Success))]});
+      }
+      if (id === 'fleet_add_btn') {
+        if(!adminOnly(interaction)) return;
+        const modal=new ModalBuilder().setCustomId('fleet_add_modal').setTitle('إضافة مركبة');
+        modal.addComponents(row(new TextInputBuilder().setCustomId('vehicle_name').setLabel('اسم المركبة').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(60)),row(new TextInputBuilder().setCustomId('vehicle_plate').setLabel('رقم اللوحة').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(20)));
+        return interaction.showModal(modal);
+      }
+      if (id === 'server_structure_btn') {
+        if(!adminOnly(interaction)) return;
+        const modal=new ModalBuilder().setCustomId('server_structure_modal').setTitle('إنشاء قسم وقنواته');
+        modal.addComponents(row(new TextInputBuilder().setCustomId('category_name').setLabel('اسم القسم').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(90)),row(new TextInputBuilder().setCustomId('channel_names').setLabel('أسماء القنوات — كل قناة في سطر').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(1800)));
+        return interaction.showModal(modal);
+      }
       if (id === 'staff_menu') {
         return safeReply(interaction, { ephemeral: true, embeds: [panelEmbed('إدارة الموظفين', 'إدارة ملفات أعضاء القطاع.')], components: [
           row(button('staff_add', 'تسجيل موظف', ButtonStyle.Success), button('staff_view', 'عرض ملف', ButtonStyle.Primary)),
@@ -621,6 +595,38 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.isModalSubmit()) {
       const id = interaction.customId;
+      if (id.startsWith('finance_modal_')) {
+        const action=id.slice('finance_modal_'.length), amount=Number(interaction.fields.getTextInputValue('amount'));
+        if(!Number.isSafeInteger(amount)||amount<1||amount>1000000000) return interaction.reply({content:'المبلغ غير صحيح.',ephemeral:true});
+        if(action.startsWith('budget_')){
+          if(!adminOnly(interaction)) return;
+          const reason=interaction.fields.getTextInputValue('reason').trim();
+          if(action==='budget_add_btn') db.budgetBalance=(db.budgetBalance||0)+amount;
+          else { if((db.budgetBalance||0)<amount) return interaction.reply({content:'رصيد الميزانية لا يكفي.',ephemeral:true}); db.budgetBalance-=amount; }
+          db.budgetTransactions=db.budgetTransactions||[]; db.budgetTransactions.unshift({type:action==='budget_add_btn'?'add':'spend',amount,reason,userId:interaction.user.id,at:new Date().toISOString()}); db.budgetTransactions=db.budgetTransactions.slice(0,100); saveDb(); logAction(interaction.user.id,action==='budget_add_btn'?'إيداع للميزانية':'مصروف من الميزانية',amount+' — '+reason);
+          return interaction.reply({content:'تم تحديث الميزانية. الرصيد الحالي: '+db.budgetBalance.toLocaleString('en-US')+'.',ephemeral:true});
+        }
+        if(!adminOnly(interaction) && action!=='bank_transfer_btn') return;
+        const target=interaction.fields.getTextInputValue('target_id').trim();
+        if(!/^\d{17,22}$/.test(target)) return interaction.reply({content:'معرّف العضو غير صحيح.',ephemeral:true});
+        db.bankAccounts=db.bankAccounts||{};
+        if(action==='bank_transfer_btn'){
+          const own=db.bankAccounts[interaction.user.id]||0;
+          if(own<amount) return interaction.reply({content:'رصيدك لا يكفي للتحويل.',ephemeral:true});
+          db.bankAccounts[interaction.user.id]=own-amount; db.bankAccounts[target]=(db.bankAccounts[target]||0)+amount;
+        } else if(action==='bank_add_btn') db.bankAccounts[target]=(db.bankAccounts[target]||0)+amount;
+        else { if((db.bankAccounts[target]||0)<amount) return interaction.reply({content:'رصيد العضو لا يكفي للخصم.',ephemeral:true}); db.bankAccounts[target]-=amount; }
+        saveDb(); logAction(interaction.user.id,'عملية بنكية',action+' — '+target+' — '+amount);
+        return interaction.reply({content:'تم تنفيذ العملية. المبلغ: '+amount.toLocaleString('en-US')+'.',ephemeral:true});
+      }
+      if (id === 'fleet_add_modal') {
+        if(!adminOnly(interaction)) return;
+        const name=interaction.fields.getTextInputValue('vehicle_name').trim(), plate=interaction.fields.getTextInputValue('vehicle_plate').trim();
+        db.fleet=db.fleet||[];
+        if(db.fleet.some(v=>v.plate.toLowerCase()===plate.toLowerCase())) return interaction.reply({content:'رقم اللوحة مسجل مسبقًا.',ephemeral:true});
+        db.fleet.push({name,plate,assignedTo:null,createdAt:new Date().toISOString()}); saveDb(); logAction(interaction.user.id,'إضافة مركبة للأسطول',name+' — '+plate);
+        return interaction.reply({content:'تمت إضافة المركبة **'+name+'** إلى الأسطول.',ephemeral:true});
+      }
       if (id === 'server_structure_modal') {
         if (!adminOnly(interaction)) return;
         const categoryName=interaction.fields.getTextInputValue('category_name').trim();
