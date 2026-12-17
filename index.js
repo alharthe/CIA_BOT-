@@ -577,7 +577,7 @@ client.on('interactionCreate', async interaction => {
         ] });
       }
       if (id === 'org_menu') {
-        return safeReply(interaction, { ephemeral: true, embeds: [panelEmbed('الهيكل الإداري', '**القطاعات:**\n' + db.sectors.map(x => '• ' + x).join('\n') + '\n\n**الرتب:**\n' + db.ranks.map(x => '• ' + x).join('\n'))], components: [
+        return safeReply(interaction, { ephemeral: true, embeds: [panelEmbed('الهيكل الإداري', '**القطاعات:**\n' + db.sectors.map(x => '• ' + x).join('\n') + '\n\n' + ((db.rankGroups||[]).map(g => '**' + g.title + '**\n' + (g.ranks||[]).map(x => '• ' + x).join('\n')).join('\n\n') || '**الرتب:**\n' + db.ranks.map(x => '• ' + x).join('\n')))], components: [
           row(button('sector_add', 'إضافة قطاع', ButtonStyle.Success), button('rank_group_add', 'إضافة عنوان للرتب', ButtonStyle.Secondary), button('rank_add', 'إضافة رتب جديدة', ButtonStyle.Success)),
           row(button('channel_create', 'إنشاء قناة', ButtonStyle.Primary), button('discord_role_create', 'إنشاء رتبة', ButtonStyle.Primary)),
           row(button('role_edit', 'تعديل رتبة', ButtonStyle.Secondary), button('role_group', 'جمع رتب وتلوينها', ButtonStyle.Secondary)),
@@ -586,7 +586,7 @@ client.on('interactionCreate', async interaction => {
         ] });
       }
       if (id === 'org_refresh') {
-        return safeReply(interaction, { ephemeral: true, embeds: [panelEmbed('الهيكل الإداري', '**القطاعات:**\n' + db.sectors.map(x => '• ' + x).join('\n') + '\n\n**الرتب:**\n' + db.ranks.map(x => '• ' + x).join('\n'))] });
+        return safeReply(interaction, { ephemeral: true, embeds: [panelEmbed('الهيكل الإداري', '**القطاعات:**\n' + db.sectors.map(x => '• ' + x).join('\n') + '\n\n' + ((db.rankGroups||[]).map(g => '**' + g.title + '**\n' + (g.ranks||[]).map(x => '• ' + x).join('\n')).join('\n\n') || '**الرتب:**\n' + db.ranks.map(x => '• ' + x).join('\n')))] });
       }
       if (id === 'rank_group_add') {
         if (!adminOnly(interaction)) return;
@@ -981,7 +981,7 @@ client.on('interactionCreate', async interaction => {
           db.sectors.push(raw); saveDb(); logAction(interaction.user.id, 'إضافة قطاع', raw);
           return interaction.reply({ content: 'تمت الإضافة: **' + raw + '**', ephemeral: true });
         }
-        const names = [...new Set(raw.split(/\\r?\\n/).map(x => x.trim()).filter(Boolean))].slice(0, 20);
+        const names = [...new Set(raw.split(String.fromCharCode(10)).map(x => x.trim()).filter(Boolean))].slice(0, 20);
         if (!names.length) return interaction.reply({ content: 'اكتب اسم رتبة واحدة على الأقل، كل رتبة في سطر.', ephemeral: true });
         const existing = new Set(db.ranks.map(x => x.toLowerCase()));
         const fresh = names.filter(x => !existing.has(x.toLowerCase()));
