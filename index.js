@@ -4,7 +4,7 @@ const path = require('node:path');
 const {
   Client, GatewayIntentBits, REST, Routes, SlashCommandBuilder,
   EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle,
-  ModalBuilder, TextInputBuilder, TextInputStyle, StringSelectMenuBuilder,
+  ModalBuilder, TextInputBuilder, TextInputStyle, StringSelectMenuBuilder, ChannelSelectMenuBuilder,
   PermissionFlagsBits, ChannelType
 } = require('discord.js');
 
@@ -104,14 +104,16 @@ client.once('clientReady', () => console.log('C.I.A BOT online as ' + client.use
 client.on('interactionCreate', async interaction => {
   try {
     if (interaction.isChatInputCommand() && interaction.commandName === 'cia') {
-      const embed = panelEmbed('مركز التحكم الرئيسي', 'اختر القسم المطلوب. جميع الأقسام تفتح لوحاتها داخل المحادثة.\n\n**C.I.A — CENTRAL INTELLIGENCE AGENCY**');
-      return interaction.reply({ embeds: [embed], ephemeral: true, components: [
-        row(button('staff_menu', 'الموظفون', ButtonStyle.Primary), button('org_menu', 'القطاعات والرتب', ButtonStyle.Primary)),
-        row(button('attendance_menu', 'الحضور والانصراف'), button('applications_menu', 'طلبات الانضمام')),
-        row(button('finance_menu', 'البنك والميزانية'), button('fleet_menu', 'الأسطول')),
-        row(button('server_menu', 'إدارة السيرفر'), button('design_menu', 'التصميم')),
-        row(button('logs_view', 'السجلات', ButtonStyle.Secondary))
-      ] });
+      const menu = new ChannelSelectMenuBuilder()
+        .setCustomId('cia_publish_channel')
+        .setPlaceholder('اختر القناة التي تريد إرسال لوحة C.I.A فيها')
+        .setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+        .setMinValues(1).setMaxValues(1);
+      return interaction.reply({
+        content: 'حدد القناة التي تريد نشر لوحة التحكم فيها:',
+        ephemeral: true,
+        components: [row(menu)]
+      });
     }
 
     if (interaction.isChatInputCommand() && ['server','channels','roles'].includes(interaction.commandName)) {
@@ -349,8 +351,29 @@ client.on('interactionCreate', async interaction => {
       }
     }
 
+    if (interaction.isChannelSelectMenu() && interaction.customId === 'cia_publish_channel') {
+      if (!isAdmin(interaction.member)) return interaction.reply({ content: 'نشر لوحة التحكم مخصص للإدارة.', ephemeral: true });
+      const target = interaction.guild.channels.cache.get(interaction.values[0]);
+      if (!target || ![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(target.type)) {
+        return interaction.reply({ content: 'القناة المختارة غير صالحة.', ephemeral: true });
+      }
+      const embed = panelEmbed('مركز التحكم الرئيسي', 'اضغط على الزر بالأسفل لعرض أقسام وأوامر C.I.A الفرعية.\\n\\n**C.I.A — CENTRAL INTELLIGENCE AGENCY**');
+      await target.send({ embeds: [embed], components: [row(button('cia_more', 'اضغط للمزيد', ButtonStyle.Secondary))] });
+      logAction(interaction.user.id, 'نشر لوحة C.I.A', '#' + target.name);
+      return interaction.reply({ content: 'تم إرسال لوحة التحكم في ' + target + '.', ephemeral: true });
+    }
+
     if (interaction.isButton()) {
       const id = interaction.customId;
+      if (id === 'cia_more') {
+        return interaction.reply({ ephemeral: true, embeds: [panelEmbed('أقسام مركز التحكم', 'اختر القسم لعرض أوامره الفرعية.')], components: [
+          row(button('staff_menu', 'الموظفون', ButtonStyle.Primary), button('org_menu', 'القطاعات والرتب', ButtonStyle.Primary)),
+          row(button('attendance_menu', 'الحضور والانصراف'), button('applications_menu', 'طلبات الانضمام')),
+          row(button('finance_menu', 'البنك والميزانية'), button('fleet_menu', 'الأسطول')),
+          row(button('server_menu', 'إدارة السيرفر'), button('design_menu', 'التصميم')),
+          row(button('logs_view', 'السجلات', ButtonStyle.Secondary))
+        ]});
+      }
       if (id === 'attendance_menu') return interaction.reply({ephemeral:true,embeds:[panelEmbed('الحضور والانصراف','سجّل بداية ونهاية دوامك من هنا.')],components:[row(button('attendance_in_btn','تسجيل حضور',ButtonStyle.Success),button('attendance_out_btn','تسجيل انصراف',ButtonStyle.Danger))]});
       if (id === 'applications_menu') return interaction.reply({ephemeral:true,embeds:[panelEmbed('طلبات الانضمام','يمكن للأعضاء تقديم طلب، ويمكن للإدارة مراجعة الطلبات.')],components:[row(button('applications_apply_btn','تقديم طلب',ButtonStyle.Success),button('applications_view','مراجعة الطلبات',ButtonStyle.Primary))]});
       if (id === 'finance_menu') {
