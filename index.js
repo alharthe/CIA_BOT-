@@ -14,8 +14,8 @@ const GUILD_ID = process.env.GUILD_ID;
 const ADMIN_ROLE_ID = process.env.ADMIN_ROLE_ID || '';
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data', 'cia-data.json');
 
-if (!TOKEN || !CLIENT_ID || !GUILD_ID) {
-  console.error('Missing DISCORD_TOKEN, CLIENT_ID, or GUILD_ID environment variable.');
+if (!TOKEN || !CLIENT_ID) {
+  console.error('Missing DISCORD_TOKEN or CLIENT_ID environment variable.');
   process.exit(1);
 }
 
@@ -166,7 +166,7 @@ const commands = [
 const rest = new REST({ version: '10' }).setToken(TOKEN);
 
 async function registerCommands() {
-  await rest.put(Routes.applicationGuildCommands(CLIENT_ID, GUILD_ID), { body: commands.map(c => c.toJSON()) });
+  await rest.put(Routes.applicationCommands(CLIENT_ID), { body: commands.map(c => c.toJSON()) });
   console.log('Registered commands: ' + commands.map(c => '/' + c.name).join(', '));
 }
 
