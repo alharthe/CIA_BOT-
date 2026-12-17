@@ -342,8 +342,8 @@ client.on('interactionCreate', async interaction => {
           list.splice(index,1); saveDb(); logAction(interaction.user.id,cmd==='sectors'?'حذف قطاع':'حذف رتبة',name);
           return interaction.reply({content:'تم حذف **'+name+'** من القائمة.',ephemeral:true});
         }
-        const isSector=cmd==='sectors', modal=new ModalBuilder().setCustomId(isSector?'sector_add_modal':'rank_add_modal').setTitle(isSector?'إضافة قطاع':'إضافة رتبة');
-        modal.addComponents(row(new TextInputBuilder().setCustomId('item_name').setLabel(isSector?'اسم القطاع الجديد':'اسم الرتبة الجديدة').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(60)));
+        const isSector=cmd==='sectors', modal=new ModalBuilder().setCustomId(isSector?'sector_add_modal':'rank_add_modal').setTitle(isSector?'إضافة قطاع':'إضافة رتب تحت عنوان');
+        modal.addComponents(row(new TextInputBuilder().setCustomId('item_name').setLabel(isSector?'اسم القطاع الجديد':'أسماء الرتب — كل رتبة في سطر').setStyle(isSector?TextInputStyle.Short:TextInputStyle.Paragraph).setRequired(true).setMaxLength(isSector?60:1800)));
         return interaction.showModal(modal);
       }
       if(cmd==='groups'){
@@ -578,7 +578,7 @@ client.on('interactionCreate', async interaction => {
       }
       if (id === 'org_menu') {
         return safeReply(interaction, { ephemeral: true, embeds: [panelEmbed('الهيكل الإداري', '**القطاعات:**\n' + db.sectors.map(x => '• ' + x).join('\n') + '\n\n**الرتب:**\n' + db.ranks.map(x => '• ' + x).join('\n'))], components: [
-          row(button('sector_add', 'إضافة قطاع', ButtonStyle.Success), button('rank_add', 'إضافة رتبة', ButtonStyle.Success)),
+          row(button('sector_add', 'إضافة قطاع', ButtonStyle.Success), button('rank_group_add', 'إضافة عنوان للرتب', ButtonStyle.Secondary), button('rank_add', 'إضافة رتب جديدة', ButtonStyle.Success)),
           row(button('channel_create', 'إنشاء قناة', ButtonStyle.Primary), button('discord_role_create', 'إنشاء رتبة', ButtonStyle.Primary)),
           row(button('role_edit', 'تعديل رتبة', ButtonStyle.Secondary), button('role_group', 'جمع رتب وتلوينها', ButtonStyle.Secondary)),
           row(button('panel_image', 'تغيير الصور', ButtonStyle.Secondary), button('panel_style', 'ألوان وتوهّج', ButtonStyle.Secondary)),
@@ -687,8 +687,8 @@ client.on('interactionCreate', async interaction => {
       if (id === 'sector_add' || id === 'rank_add') {
         if (!adminOnly(interaction)) return;
         const isSector = id === 'sector_add';
-        const modal = new ModalBuilder().setCustomId(isSector ? 'sector_add_modal' : 'rank_add_modal').setTitle(isSector ? 'إضافة قطاع' : 'إضافة رتبة');
-        modal.addComponents(row(new TextInputBuilder().setCustomId('item_name').setLabel(isSector ? 'اسم القطاع الجديد' : 'اسم الرتبة الجديدة').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(60)));
+        const modal = new ModalBuilder().setCustomId(isSector ? 'sector_add_modal' : 'rank_add_modal').setTitle(isSector ? 'إضافة قطاع' : 'إضافة رتب تحت عنوان');
+        modal.addComponents(row(new TextInputBuilder().setCustomId('item_name').setLabel(isSector ? 'اسم القطاع الجديد' : 'أسماء الرتب — كل رتبة في سطر').setStyle(isSector ? TextInputStyle.Short : TextInputStyle.Paragraph).setRequired(true).setMaxLength(isSector ? 60 : 1800)));
         return interaction.showModal(modal);
       }
       if (id === 'applications_view') {
@@ -736,13 +736,16 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.isStringSelectMenu() && interaction.customId === 'rank_group_assign_pick') {
       if (!adminOnly(interaction)) return;
-      const name = pendingRankAdds.get(interaction.user.id);
+      const names = pendingRankAdds.get(interaction.user.id);
       pendingRankAdds.delete(interaction.user.id);
       const group = db.rankGroups?.[Number(interaction.values[0])];
-      if (!name || !group) return interaction.reply({ content: 'انتهت صلاحية الاختيار. أعد إضافة الرتبة.', ephemeral: true });
-      if (db.ranks.some(x => x.toLowerCase() === name.toLowerCase())) return interaction.reply({ content: 'هذه الرتبة موجودة مسبقًا.', ephemeral: true });
-      db.ranks.push(name); group.ranks.push(name); saveDb(); logAction(interaction.user.id, 'إضافة رتبة ضمن عنوان', group.title+' — '+name);
-      return interaction.update({ content: 'تمت إضافة **'+name+'** تحت عنوان **'+group.title+'**.', components: [] });
+      if (!Array.isArray(names) || !names.length || !group) return interaction.reply({ content: 'انتهت صلاحية الاختيار. أعد إضافة الرتب.', ephemeral: true });
+      group.ranks = group.ranks || [];
+      const added = names.filter(name => !db.ranks.some(x => x.toLowerCase() === name.toLowerCase()));
+      if (!added.length) return interaction.update({ content: 'كل الرتب موجودة مسبقًا.', components: [] });
+      db.ranks.push(...added); group.ranks.push(...added); saveDb();
+      logAction(interaction.user.id, 'إضافة عدة رتب ضمن عنوان', group.title+' — '+added.join('، '));
+      return interaction.update({ content: 'تمت إضافة **'+added.length+'** رتبة تحت عنوان **'+group.title+'**:\\n'+added.map(name=>'• '+name).join('\\n'), components: [] });
     }
 
     if (interaction.isStringSelectMenu() && interaction.customId === 'role_edit_pick') {
@@ -972,18 +975,25 @@ client.on('interactionCreate', async interaction => {
       }
       if (id === 'sector_add_modal' || id === 'rank_add_modal') {
         if (!adminOnly(interaction)) return;
-        const name = interaction.fields.getTextInputValue('item_name').trim();
-        const list = id === 'sector_add_modal' ? db.sectors : db.ranks;
-        if (list.some(x => x.toLowerCase() === name.toLowerCase())) return interaction.reply({ content: 'هذا الاسم موجود مسبقًا.', ephemeral: true });
+        const raw = interaction.fields.getTextInputValue('item_name').trim();
         if (id === 'sector_add_modal') {
-          list.push(name); saveDb(); logAction(interaction.user.id, 'إضافة قطاع', name);
-          return interaction.reply({ content: 'تمت الإضافة: **' + name + '**', ephemeral: true });
+          if (db.sectors.some(x => x.toLowerCase() === raw.toLowerCase())) return interaction.reply({ content: 'هذا القطاع موجود مسبقًا.', ephemeral: true });
+          db.sectors.push(raw); saveDb(); logAction(interaction.user.id, 'إضافة قطاع', raw);
+          return interaction.reply({ content: 'تمت الإضافة: **' + raw + '**', ephemeral: true });
         }
+        const names = [...new Set(raw.split(/\\r?\\n/).map(x => x.trim()).filter(Boolean))].slice(0, 20);
+        if (!names.length) return interaction.reply({ content: 'اكتب اسم رتبة واحدة على الأقل، كل رتبة في سطر.', ephemeral: true });
+        const existing = new Set(db.ranks.map(x => x.toLowerCase()));
+        const fresh = names.filter(x => !existing.has(x.toLowerCase()));
+        if (!fresh.length) return interaction.reply({ content: 'كل الرتب التي أدخلتها موجودة مسبقًا.', ephemeral: true });
         db.rankGroups = db.rankGroups || [];
-        if (!db.rankGroups.length) { list.push(name); saveDb(); logAction(interaction.user.id, 'إضافة رتبة', name); return interaction.reply({ content: 'تمت إضافة الرتبة: **' + name + '**. أنشئ عنوانًا رئيسيًا لتصنيفها لاحقًا.', ephemeral: true }); }
-        pendingRankAdds.set(interaction.user.id, name);
-        const menu = new StringSelectMenuBuilder().setCustomId('rank_group_assign_pick').setPlaceholder('اختر العنوان الرئيسي لهذه الرتبة').addOptions(db.rankGroups.slice(0,25).map((g,i)=>({label:g.title.slice(0,100),value:String(i)})));
-        return interaction.reply({ content: 'اختر القسم الذي تندرج تحته رتبة **'+name+'**:', components: [row(menu)], ephemeral: true });
+        if (!db.rankGroups.length) {
+          db.ranks.push(...fresh); saveDb(); logAction(interaction.user.id, 'إضافة عدة رتب', fresh.join('، '));
+          return interaction.reply({ content: 'تمت إضافة ' + fresh.length + ' رتبة. أنشئ عنوانًا رئيسيًا لتصنيفها لاحقًا.', ephemeral: true });
+        }
+        pendingRankAdds.set(interaction.user.id, fresh);
+        const menu = new StringSelectMenuBuilder().setCustomId('rank_group_assign_pick').setPlaceholder('اختر العنوان الذي ستضاف تحته الرتب').addOptions(db.rankGroups.slice(0,25).map((g,i)=>({label:g.title.slice(0,100),value:String(i)})));
+        return interaction.reply({ content: 'سيتم إضافة **'+fresh.length+'** رتبة. اختر العنوان الرئيسي الذي تندرج تحته:', components: [row(menu)], ephemeral: true });
       }
     }
   } catch (error) {
