@@ -104,15 +104,14 @@ client.once('clientReady', () => console.log('C.I.A BOT online as ' + client.use
 client.on('interactionCreate', async interaction => {
   try {
     if (interaction.isChatInputCommand() && interaction.commandName === 'cia') {
-      const menu = new ChannelSelectMenuBuilder()
-        .setCustomId('cia_publish_channel')
-        .setPlaceholder('اختر القناة التي تريد إرسال لوحة C.I.A فيها')
-        .setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
-        .setMinValues(1).setMaxValues(1);
+      if (!isAdmin(interaction.member)) {
+        return interaction.reply({ content: 'فتح مركز التحكم مخصص للإدارة.', ephemeral: true });
+      }
+      const embed = panelEmbed('مركز التحكم الرئيسي', '**C.I.A — CENTRAL INTELLIGENCE AGENCY**\\n\\nاختر الزر بالأسفل لعرض جميع الأقسام والأوامر.');
       return interaction.reply({
-        content: 'حدد القناة التي تريد نشر لوحة التحكم فيها:',
         ephemeral: true,
-        components: [row(menu)]
+        embeds: [embed],
+        components: [row(button('cia_more', 'اضغط للمزيد', ButtonStyle.Secondary))]
       });
     }
 
