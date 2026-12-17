@@ -985,6 +985,27 @@ client.on('interactionCreate', async interaction => {
         delete db.staff[memberId]; saveDb(); logAction(interaction.user.id, 'إنهاء خدمة', memberId);
         return interaction.reply({ content: 'تم إنهاء الخدمة وحذف ملف الموظف من سجل العاملين.', ephemeral: true });
       }
+      if (id === 'discord_role_create_modal') {
+        if (!adminOnly(interaction)) return;
+        const raw = interaction.fields.getTextInputValue('role_names');
+        const names = [...new Set(raw.split(/\r?\n/).map(name => name.trim()).filter(Boolean))];
+        if (!names.length) return interaction.reply({ content: 'اكتب اسم رتبة واحدة على الأقل، كل رتبة في سطر مستقل.', ephemeral: true });
+        if (names.length > 20) return interaction.reply({ content: 'الحد الأقصى 20 رتبة في الدفعة الواحدة.', ephemeral: true });
+        const tooLong = names.filter(name => name.length > 100);
+        if (tooLong.length) return interaction.reply({ content: 'يوجد اسم رتبة أطول من 100 حرف. اختصر الأسماء وحاول مجددًا.', ephemeral: true });
+        const existing = new Set(interaction.guild.roles.cache.map(role => role.name.toLowerCase()));
+        const fresh = names.filter(name => !existing.has(name.toLowerCase()));
+        if (!fresh.length) return interaction.reply({ content: 'كل أسماء الرتب موجودة مسبقًا في السيرفر.', ephemeral: true });
+        pendingRoleCreations.set(interaction.user.id, fresh);
+        const palette = [
+          ['ذهبي','#C9A227'],['ذهبي فاتح','#F1C40F'],['أبيض','#FFFFFF'],['رمادي','#808080'],['أسود','#232323'],
+          ['أحمر','#E74C3C'],['قرمزي','#992D22'],['برتقالي','#E67E22'],['أصفر','#FEE75C'],['أخضر','#2ECC71'],
+          ['أخضر داكن','#1F8B4C'],['تركوازي','#1ABC9C'],['سماوي','#3498DB'],['أزرق','#206694'],['كحلي','#1F2D5A'],
+          ['بنفسجي','#9B59B6'],['وردي','#E91E63'],['بني','#8E5A2B']
+        ];
+        const menu = new StringSelectMenuBuilder().setCustomId('role_create_color_pick').setPlaceholder('اختر لون جميع الرتب').addOptions(palette.map(([label,value]) => ({ label, value, description: value })));
+        return interaction.reply({ content: 'تم تجهيز **' + fresh.length + '** رتبة، كل سطر رتبة مستقلة. اختر اللون لإنشائها دفعة واحدة:\\n' + fresh.map((name,index) => (index + 1) + '. ' + name).join('\\n'), components: [row(menu)], ephemeral: true });
+      }
       if (id === 'rank_group_add_modal') {
         if (!adminOnly(interaction)) return;
         const title = interaction.fields.getTextInputValue('group_title').trim();
