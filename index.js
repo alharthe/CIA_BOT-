@@ -170,7 +170,7 @@ client.once('ready', () => console.log('C.I.A BOT online as ' + client.user.tag)
 client.on('interactionCreate', async interaction => {
   try {
     if (interaction.isChatInputCommand() && interaction.commandName === 'cia') {
-      const embed = panelEmbed('مركز أوامر C.I.A', 'الأوامر أصبحت مستقلة، وكل أمر يفتح إجراءه مباشرة دون لوحة أزرار كبيرة.\n\n**/server** — إنشاء الأقسام والقنوات دفعة واحدة أو حذف قسم.\n**/channels** — إنشاء قناة أو حذفها.\n**/roles** — إنشاء الرتب وتعديلها وحذفها وتجميعها حسب اللون.\n\nتظهر الخيارات المطلوبة عند اختيار الأمر، وجميع أوامر الإدارة تتطلب صلاحية المدير.');
+      const embed = panelEmbed('مركز أوامر C.I.A', 'الأوامر أصبحت مستقلة، وكل أمر يفتح إجراءه مباشرة دون لوحة أزرار كبيرة.\n\n**/server** — إنشاء الأقسام والقنوات دفعة واحدة أو حذف قسم.\n**/channels** — إنشاء قناة أو حذفها.\n**/roles** — إدارة الرتب والألوان والمجموعات.\n**/staff** — ملفات الموظفين والأوسمة.\n**/attendance** — الحضور والانصراف.\n**/applications** — طلبات الانضمام.\n**/sectors** و **/ranks** — إدارة الهيكل الوظيفي.\n**/groups** — عرض مجموعات الرتب.\n**/budget** — ميزانية الرول بلاي.\n**/logs** — السجلات.\n**/design** — صورة وألوان اللوحات.\n\nتظهر الخيارات المطلوبة عند اختيار الأمر، وأوامر الإدارة تتطلب صلاحية المدير.');
       return interaction.reply({ embeds: [embed], ephemeral: true });
     }
 
@@ -465,7 +465,7 @@ client.on('interactionCreate', async interaction => {
         if (!adminOnly(interaction)) return;
         const pending = db.applications.map((a, i) => ({ ...a, index: i })).filter(a => a.status === 'قيد المراجعة').slice(0, 25);
         if (!pending.length) return safeReply(interaction, { content: 'لا توجد طلبات قيد المراجعة.', ephemeral: true });
-        const menu = new StringSelectMenuBuilder().setCustomId('application_pick').setPlaceholder('اختر طلبًا لمراجعته').addOptions(pending.map(a => ({ label: (a.character || 'متقدم') + ' — ' + (a.status || ''), description: 'طلب من ' + a.userId, value: String(a.index) })));
+        const menu = new StringSelectMenuBuilder().setCustomId('application_pick').setPlaceholder('اختر طلبًا لمراجعته').addOptions(pending.map(a => ({ label: (a.character || 'متقدم') + ' — ' + (a.status || ''), description: 'طلب من ' + a.userId, value: a.id })));
         return safeReply(interaction, { ephemeral: true, embeds: [panelEmbed('طلبات الانضمام', 'اختر طلبًا من القائمة لمراجعته.')], components: [row(menu)] });
       }
       if (id.startsWith('app_decide_approve_') || id.startsWith('app_decide_reject_')) {
@@ -474,10 +474,12 @@ client.on('interactionCreate', async interaction => {
         const appId = id.slice(approve ? 'app_decide_approve_'.length : 'app_decide_reject_'.length);
         const app = db.applications.find(x => x.id === appId);
         if (!app) return safeReply(interaction, { content: 'تعذر العثور على الطلب.', ephemeral: true });
+        if (app.status !== 'قيد المراجعة') return safeReply(interaction, { content: 'تمت مراجعة هذا الطلب مسبقًا.', ephemeral: true });
         app.status = approve ? 'مقبول' : 'مرفوض';
         app.reviewedBy = interaction.user.id;
         app.reviewedAt = new Date().toISOString();
         saveDb(); logAction(interaction.user.id, approve ? 'قبول طلب انضمام' : 'رفض طلب انضمام', app.userId);
+        try { const applicant = await client.users.fetch(app.userId); await applicant.send('تم تحديث طلب انضمامك إلى C.I.A: **' + app.status + '**.'); } catch {}
         return safeReply(interaction, { content: 'تم تحديث حالة الطلب إلى: **' + app.status + '**', ephemeral: true });
       }
       if (id === 'logs_view') {
