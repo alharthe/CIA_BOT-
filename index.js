@@ -907,7 +907,7 @@ client.on('interactionCreate', async interaction => {
       if (id === 'discord_role_create_modal') {
         if (!adminOnly(interaction)) return;
         const raw = interaction.fields.getTextInputValue('role_names');
-        const names = [...new Set(raw.split(/\\r?\\n/).map(x => x.trim()).filter(Boolean))];
+        const names = [...new Set(raw.split(/\r?\n/).map(x => x.trim()).filter(Boolean))];
         if (!names.length) return interaction.reply({ content: 'اكتب اسم رتبة واحدة على الأقل، كل رتبة في سطر مستقل.', ephemeral: true });
         if (names.length > 20) return interaction.reply({ content: 'الحد الأقصى 20 رتبة في الدفعة الواحدة. احذف بعض الأسطر وحاول مجددًا.', ephemeral: true });
         const existing = new Set(interaction.guild.roles.cache.map(r => r.name.toLowerCase()));
