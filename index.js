@@ -20,7 +20,7 @@ if (!TOKEN || !CLIENT_ID || !GUILD_ID) {
 }
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
-const blankDb = () => ({ sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], staff: {}, attendance: {}, applications: [], logs: [], budgetBalance: 0, budgetTransactions: [], bankAccounts: {}, fleet: [], settings: { panelImage: '', panelColor: '#C9A227', glow: true }, roleGroups: [] });
+const blankDb = () => ({ sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], staff: {}, attendance: {}, applications: [], logs: [], budgetBalance: 0, budgetTransactions: [], bankAccounts: {}, fleet: [], settings: { panelImage: '', panelColor: '#343434', glow: true }, roleGroups: [] });
 let db = blankDb();
 const pendingRoleGroups = new Map();
 
@@ -50,8 +50,8 @@ function isAdmin(member) {
     (ADMIN_ROLE_ID && member?.roles?.cache?.has(ADMIN_ROLE_ID)));
 }
 function panelEmbed(title, description) {
-  const hex = /^#[0-9A-Fa-f]{6}$/.test(db.settings?.panelColor || '') ? db.settings.panelColor : '#C9A227';
-  const embed = new EmbedBuilder().setColor(hex).setTitle('╭・ ' + (db.settings?.glow ? '✨ ' : '') + 'C.I.A ・╮').setDescription('**' + title + '**\n' + description).setFooter({ text: 'CENTRAL INTELLIGENCE AGENCY • ROLEPLAY' }).setTimestamp();
+  const hex = /^#[0-9A-Fa-f]{6}$/.test(db.settings?.panelColor || '') ? db.settings.panelColor : '#343434';
+  const embed = new EmbedBuilder().setColor(hex).setTitle('C.I.A  |  CENTRAL INTELLIGENCE AGENCY').setDescription('**' + title + '**\n\n' + description).setFooter({ text: 'C.I.A • CENTRAL INTELLIGENCE AGENCY' }).setTimestamp();
   if (db.settings?.panelImage) embed.setImage(db.settings.panelImage);
   return embed;
 }
