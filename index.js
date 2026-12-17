@@ -362,17 +362,41 @@ client.on('interactionCreate', async interaction => {
       return interaction.reply({ content: 'تم إرسال لوحة التحكم في ' + target + '.', ephemeral: true });
     }
 
-    if (interaction.isButton()) {
-      const id = interaction.customId;
-      if (id === 'cia_more') {
-        return interaction.reply({ ephemeral: true, embeds: [panelEmbed('أقسام مركز التحكم', 'اختر القسم لعرض أوامره الفرعية.')], components: [
-          row(button('staff_menu', 'الموظفون', ButtonStyle.Primary), button('org_menu', 'القطاعات والرتب', ButtonStyle.Primary)),
-          row(button('attendance_menu', 'الحضور والانصراف'), button('applications_menu', 'طلبات الانضمام')),
-          row(button('finance_menu', 'البنك والميزانية'), button('fleet_menu', 'الأسطول')),
-          row(button('server_menu', 'إدارة السيرفر'), button('design_menu', 'التصميم')),
-          row(button('logs_view', 'السجلات', ButtonStyle.Secondary), button('cia_test_mode', 'تجربة أوامر البوت', ButtonStyle.Secondary))
-        ]});
-      }
+    if (interaction.isStringSelectMenu() && interaction.customId === 'cia_category_select') {
+      const menus = {
+        staff: { title: 'الموظفون', actions: [['staff_add','تسجيل موظف'],['staff_view','عرض ملف موظف'],['staff_update','تعديل / ترقية موظف'],['staff_remove','إنهاء خدمة موظف']] },
+        org: { title: 'القطاعات والرتب', actions: [['sector_add','إضافة قطاع'],['rank_add','إضافة رتبة'],['channel_create','إنشاء قناة'],['discord_role_create','إنشاء رتبة ديسكورد'],['role_edit','تعديل رتبة'],['role_group','جمع رتب وتوحيد لونها'],['org_refresh','عرض القطاعات والرتب'],['panel_image','تغيير صورة اللوحات'],['panel_style','الألوان والزخرفة']] },
+        attendance: { title: 'الحضور والانصراف', actions: [['clock_in','تسجيل حضور'],['clock_out','تسجيل انصراف']] },
+        applications: { title: 'طلبات الانضمام', actions: [['apply_open','تقديم طلب انضمام'],['applications_view','مراجعة الطلبات']] },
+        finance: { title: 'البنك والميزانية', actions: [['bank_balance_btn','عرض رصيدي'],['bank_transfer_btn','تحويل رصيد'],['bank_add_btn','إضافة رصيد'],['bank_deduct_btn','خصم رصيد'],['budget_view_btn','عرض الميزانية'],['budget_add_btn','إيداع للميزانية'],['budget_spend_btn','تسجيل مصروف']] },
+        fleet: { title: 'الأسطول', actions: [['fleet_list_btn','عرض المركبات'],['fleet_add_btn','إضافة مركبة']] },
+        server: { title: 'إدارة السيرفر', actions: [['server_structure_btn','إنشاء قسم وقنواته'],['channel_create','إنشاء قناة'],['discord_role_create','إنشاء رتبة ديسكورد']] },
+        design: { title: 'التصميم', actions: [['panel_image','تغيير صورة اللوحات'],['panel_style','تغيير الألوان والزخرفة']] },
+        logs: { title: 'السجلات', actions: [['logs_view','عرض السجلات'],['cia_test_mode','تجربة أوامر البوت']] }
+      };
+      const selected = menus[interaction.values[0]];
+      if (!selected) return interaction.reply({ content: 'القسم غير متاح.', ephemeral: true });
+      const menu = new StringSelectMenuBuilder().setCustomId('cia_action_select').setPlaceholder('اختر الأمر من ' + selected.title).addOptions(selected.actions.map(([value,label]) => ({ label, value })));
+      return interaction.update({ embeds: [panelEmbed(selected.title, 'اختر الأمر المطلوب من القائمة المستطيلة بالأسفل.')], components: [row(menu)] });
+    }
+
+    if (interaction.isButton() && interaction.customId === 'cia_more') {
+      const menu = new StringSelectMenuBuilder().setCustomId('cia_category_select').setPlaceholder('اضغط هنا لاختيار القسم').addOptions([
+        { label: 'الموظفون', value: 'staff', description: 'إدارة ملفات الموظفين والترقيات' },
+        { label: 'القطاعات والرتب', value: 'org', description: 'إدارة القطاعات والرتب والقنوات' },
+        { label: 'الحضور والانصراف', value: 'attendance', description: 'تسجيل بداية ونهاية الدوام' },
+        { label: 'طلبات الانضمام', value: 'applications', description: 'التقديم ومراجعة الطلبات' },
+        { label: 'البنك والميزانية', value: 'finance', description: 'الأرصدة والتحويلات والميزانية' },
+        { label: 'الأسطول', value: 'fleet', description: 'عرض المركبات وإضافتها' },
+        { label: 'إدارة السيرفر', value: 'server', description: 'إنشاء الأقسام والقنوات والرتب' },
+        { label: 'التصميم', value: 'design', description: 'الصورة والألوان والزخرفة' },
+        { label: 'السجلات والتجربة', value: 'logs', description: 'السجلات ومعاينة الأوامر' }
+      ]);
+      return interaction.update({ embeds: [panelEmbed('مركز التحكم — الأقسام', 'هذه القائمة المستطيلة تعرض أقسام C.I.A. اختر قسمًا لتظهر قائمة أوامره.')], components: [row(menu)] });
+    }
+
+    if (interaction.isButton() || (interaction.isStringSelectMenu() && interaction.customId === 'cia_action_select')) {
+      const id = interaction.isButton() ? interaction.customId : interaction.values[0];
       if (id === 'cia_test_mode') {
         return interaction.reply({ ephemeral: true, embeds: [panelEmbed('وضع تجربة الأوامر', 'هذا الوضع للمعاينة فقط. اختر قسمًا لترى أسماء أوامره وما يظهر عند فتحها. لن يتم إنشاء أو حذف أو تعديل أي شيء.')], components: [
           row(button('test_staff', 'الموظفون'), button('test_org', 'القطاعات والرتب')),
