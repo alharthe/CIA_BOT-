@@ -90,9 +90,7 @@ function adminOnly(interaction) {
 const commands = [
   new SlashCommandBuilder().setName('cia').setDescription('فتح لوحة الاستخبارات المركزية'),
   new SlashCommandBuilder().setName('server').setDescription('إدارة هيكل السيرفر')
-    .addSubcommand(x=>x.setName('create-structure').setDescription('إنشاء قسم وقنواته دفعة واحدة')
-      .addStringOption(o=>o.setName('category').setDescription('اسم القسم').setRequired(true).setMaxLength(90))
-      .addStringOption(o=>o.setName('channels').setDescription('أسماء القنوات، كل اسم في سطر').setRequired(true).setMaxLength(1800)))
+    .addSubcommand(x=>x.setName('create-structure').setDescription('إنشاء قسم وقنواته دفعة واحدة'))
     .addSubcommand(x=>x.setName('delete-category').setDescription('حذف قسم')
       .addChannelOption(o=>o.setName('category').setDescription('القسم').addChannelTypes(ChannelType.GuildCategory).setRequired(true))),
   new SlashCommandBuilder().setName('channels').setDescription('إدارة قنوات السيرفر')
@@ -137,14 +135,12 @@ client.on('interactionCreate', async interaction => {
       if (!adminOnly(interaction)) return;
       const cmd=interaction.commandName, sub=interaction.options.getSubcommand(), guild=interaction.guild;
       if(cmd==='server' && sub==='create-structure'){
-        const catName=interaction.options.getString('category',true).trim();
-        const names=interaction.options.getString('channels',true).split(String.fromCharCode(10)).map(v=>v.trim()).filter(Boolean);
-        if(!names.length || names.length>30) return interaction.reply({content:'أدخل من قناة إلى 30 قناة، كل اسم في سطر.',ephemeral:true});
-        const cat=await guild.channels.create({name:catName,type:ChannelType.GuildCategory,reason:'C.I.A structure setup'});
-        const made=[];
-        for(const name of names){const ch=await guild.channels.create({name:name.slice(0,90),type:ChannelType.GuildText,parent:cat.id,reason:'C.I.A structure setup'});made.push(ch);}
-        logAction(interaction.user.id,'إنشاء قسم وقنوات',cat.name+' — '+made.length);
-        return interaction.reply({content:'تم إنشاء القسم **'+cat.name+'** والقنوات التالية:'+String.fromCharCode(10)+made.map(c=>'• '+c).join(String.fromCharCode(10)),ephemeral:true});
+        const modal=new ModalBuilder().setCustomId('server_structure_modal').setTitle('إنشاء قسم وقنواته');
+        modal.addComponents(
+          row(new TextInputBuilder().setCustomId('category_name').setLabel('اسم القسم').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(90)),
+          row(new TextInputBuilder().setCustomId('channel_names').setLabel('أسماء القنوات — كل قناة في سطر').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(1800))
+        );
+        return interaction.showModal(modal);
       }
       if(cmd==='server' && sub==='delete-category'){
         const cat=interaction.options.getChannel('category',true), n=cat.name;
@@ -371,6 +367,17 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.isModalSubmit()) {
       const id = interaction.customId;
+      if (id === 'server_structure_modal') {
+        if (!adminOnly(interaction)) return;
+        const categoryName=interaction.fields.getTextInputValue('category_name').trim();
+        const names=interaction.fields.getTextInputValue('channel_names').split(String.fromCharCode(10)).map(v=>v.trim()).filter(Boolean);
+        if(!names.length || names.length>30) return interaction.reply({content:'أدخل من قناة إلى 30 قناة، كل اسم في سطر مستقل.',ephemeral:true});
+        const category=await interaction.guild.channels.create({name:categoryName,type:ChannelType.GuildCategory,reason:'C.I.A structure setup'});
+        const made=[];
+        for(const name of names){const ch=await interaction.guild.channels.create({name:name.slice(0,90),type:ChannelType.GuildText,parent:category.id,reason:'C.I.A structure setup'});made.push(ch);}
+        logAction(interaction.user.id,'إنشاء قسم وقنوات',category.name+' — '+made.length);
+        return interaction.reply({content:'تم إنشاء القسم **'+category.name+'** مع '+made.length+' قناة:'+String.fromCharCode(10)+made.map(c=>'• '+c).join(String.fromCharCode(10)),ephemeral:true});
+      }
       if (id === 'channel_create_modal') {
         if (!adminOnly(interaction)) return;
         const name = interaction.fields.getTextInputValue('channel_name').trim();
