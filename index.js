@@ -4,7 +4,7 @@ const path = require('node:path');
 const {
   Client, GatewayIntentBits, REST, Routes, SlashCommandBuilder,
   EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle,
-  ModalBuilder, TextInputBuilder, TextInputStyle, StringSelectMenuBuilder, ChannelSelectMenuBuilder,
+  ModalBuilder, TextInputBuilder, TextInputStyle, StringSelectMenuBuilder, ChannelSelectMenuBuilder, RoleSelectMenuBuilder,
   PermissionFlagsBits, ChannelType
 } = require('discord.js');
 
@@ -23,6 +23,7 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 const blankDb = () => ({ sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], staff: {}, attendance: {}, applications: [], logs: [], budgetBalance: 0, budgetTransactions: [], bankAccounts: {}, fleet: [], settings: { panelImage: '', panelColor: '#343434', glow: true }, roleGroups: [] });
 let db = blankDb();
 const pendingRoleGroups = new Map();
+const pendingVisibility = new Map();
 
 function loadDb() {
   try {
@@ -67,6 +68,76 @@ async function safeReply(interaction, payload) {
   if (interaction.deferred || interaction.replied) return interaction.followUp(payload);
   return interaction.reply(payload);
 }
+
+function visibilityOverwrites(guild, privateMode, roleIds = []) {
+  const overwrites = [{
+    id: guild.roles.everyone.id,
+    ...(privateMode
+      ? { deny: [PermissionFlagsBits.ViewChannel] }
+      : { allow: [PermissionFlagsBits.ViewChannel] })
+  }];
+  if (privateMode) {
+    for (const roleId of roleIds) overwrites.push({
+      id: roleId,
+      allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.Connect, PermissionFlagsBits.Speak]
+    });
+  }
+  return overwrites;
+}
+async function finishVisibilityCreation(interaction, pending, roleIds = []) {
+  const privateMode = pending.visibility === 'private';
+  const permissionOverwrites = visibilityOverwrites(interaction.guild, privateMode, roleIds);
+  if (pending.kind === 'structure') {
+    const category = await interaction.guild.channels.create({
+      name: pending.categoryName,
+      type: ChannelType.GuildCategory,
+      permissionOverwrites,
+      reason: 'C.I.A category visibility setup'
+    });
+    const made = [];
+    for (const name of pending.channelNames) {
+      const ch = await interaction.guild.channels.create({
+        name: name.slice(0, 90),
+        type: ChannelType.GuildText,
+        parent: category.id,
+        permissionOverwrites,
+        reason: 'C.I.A category channel setup'
+      });
+      made.push(ch);
+    }
+    logAction(interaction.user.id, privateMode ? 'إنشاء قسم خاص' : 'إنشاء قسم عام', category.name + ' — ' + made.length + ' قناة');
+    return 'تم إنشاء القسم **' + category.name + '** مع ' + made.length + ' قناة.\nالخصوصية: **' + (privateMode ? 'خاص' : 'عام') + '**' +
+      (privateMode ? '\nالرتب المسموح لها: ' + roleIds.map(id => '<@&' + id + '>').join('، ') : '');
+  }
+  const parent = pending.categoryId ? interaction.guild.channels.cache.get(pending.categoryId) : null;
+  if (pending.categoryId && (!parent || parent.type !== ChannelType.GuildCategory)) throw new Error('القسم المحدد غير موجود.');
+  const channel = await interaction.guild.channels.create({
+    name: pending.channelName,
+    type: pending.channelType === 'voice' ? ChannelType.GuildVoice : ChannelType.GuildText,
+    parent: parent?.id,
+    permissionOverwrites,
+    reason: 'C.I.A channel visibility setup'
+  });
+  logAction(interaction.user.id, privateMode ? 'إنشاء قناة خاصة' : 'إنشاء قناة عامة', channel.name);
+  return 'تم إنشاء القناة ' + channel + '.\nالخصوصية: **' + (privateMode ? 'خاص' : 'عام') + '**' +
+    (privateMode ? '\nالرتب المسموح لها: ' + roleIds.map(id => '<@&' + id + '>').join('، ') : '');
+}
+async function startVisibilityFlow(interaction, pending) {
+  pendingVisibility.set(interaction.user.id, pending);
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId('visibility_pick')
+    .setPlaceholder('اختر خصوصية القسم أو القناة')
+    .addOptions(
+      { label: 'عام', value: 'public', description: 'يمكن للجميع رؤية القناة أو القسم' },
+      { label: 'خاص', value: 'private', description: 'تحدد الرتب المسموح لها بالرؤية' }
+    );
+  return interaction.reply({
+    ephemeral: true,
+    embeds: [panelEmbed('إعداد الخصوصية', 'اختر هل تبي القسم أو القناة **عام** أو **خاص**.')],
+    components: [row(menu)]
+  });
+}
+
 function staffSummary(id) {
   const s = db.staff[id];
   if (!s) return 'لا يوجد سجل لهذا العضو.';
@@ -663,6 +734,38 @@ client.on('interactionCreate', async interaction => {
       return interaction.reply({ephemeral:true,embeds:[embed],components:[row(button('app_decide_approve_'+app.id,'قبول',ButtonStyle.Success),button('app_decide_reject_'+app.id,'رفض',ButtonStyle.Danger))]});
     }
 
+
+    if (interaction.isStringSelectMenu() && interaction.customId === 'visibility_pick') {
+      if (!adminOnly(interaction)) return;
+      const pending = pendingVisibility.get(interaction.user.id);
+      if (!pending) return interaction.reply({ content: 'انتهت صلاحية الطلب. أعد إنشاء القسم أو القناة.', ephemeral: true });
+      pending.visibility = interaction.values[0];
+      if (pending.visibility === 'public') {
+        pendingVisibility.delete(interaction.user.id);
+        const result = await finishVisibilityCreation(interaction, pending, []);
+        return interaction.update({ embeds: [panelEmbed('تم الإنشاء', result)], components: [] });
+      }
+      const menu = new RoleSelectMenuBuilder()
+        .setCustomId('visibility_roles_pick')
+        .setPlaceholder('اختر الرتب التي يُسمح لها بالرؤية')
+        .setMinValues(1)
+        .setMaxValues(25);
+      return interaction.update({
+        embeds: [panelEmbed('تحديد الرتب المسموح لها', 'اختر رتبة واحدة أو أكثر. فقط أصحاب الرتب المحددة سيتمكنون من رؤية القسم أو القناة، بالإضافة إلى إدارة السيرفر.')],
+        components: [row(menu)]
+      });
+    }
+
+    if (interaction.isRoleSelectMenu() && interaction.customId === 'visibility_roles_pick') {
+      if (!adminOnly(interaction)) return;
+      const pending = pendingVisibility.get(interaction.user.id);
+      if (!pending) return interaction.reply({ content: 'انتهت صلاحية الطلب. أعد إنشاء القسم أو القناة.', ephemeral: true });
+      const roleIds = interaction.values;
+      pendingVisibility.delete(interaction.user.id);
+      const result = await finishVisibilityCreation(interaction, pending, roleIds);
+      return interaction.update({ embeds: [panelEmbed('تم الإنشاء', result)], components: [] });
+    }
+
     if (interaction.isModalSubmit()) {
       const id = interaction.customId;
       if (id.startsWith('finance_modal_')) {
@@ -699,29 +802,22 @@ client.on('interactionCreate', async interaction => {
       }
       if (id === 'server_structure_modal') {
         if (!adminOnly(interaction)) return;
-        const categoryName=interaction.fields.getTextInputValue('category_name').trim();
-        const names=interaction.fields.getTextInputValue('channel_names').split(String.fromCharCode(10)).map(v=>v.trim()).filter(Boolean);
-        if(!names.length || names.length>30) return interaction.reply({content:'أدخل من قناة إلى 30 قناة، كل اسم في سطر مستقل.',ephemeral:true});
-        const category=await interaction.guild.channels.create({name:categoryName,type:ChannelType.GuildCategory,reason:'C.I.A structure setup'});
-        const made=[];
-        for(const name of names){const ch=await interaction.guild.channels.create({name:name.slice(0,90),type:ChannelType.GuildText,parent:category.id,reason:'C.I.A structure setup'});made.push(ch);}
-        logAction(interaction.user.id,'إنشاء قسم وقنوات',category.name+' — '+made.length);
-        return interaction.reply({content:'تم إنشاء القسم **'+category.name+'** مع '+made.length+' قناة:'+String.fromCharCode(10)+made.map(c=>'• '+c).join(String.fromCharCode(10)),ephemeral:true});
+        const categoryName = interaction.fields.getTextInputValue('category_name').trim();
+        const names = interaction.fields.getTextInputValue('channel_names').split(String.fromCharCode(10)).map(v => v.trim()).filter(Boolean);
+        if (!names.length || names.length > 30) return interaction.reply({ content: 'أدخل من قناة إلى 30 قناة، كل اسم في سطر مستقل.', ephemeral: true });
+        return startVisibilityFlow(interaction, { kind: 'structure', categoryName, channelNames: names });
       }
       if (id === 'channel_create_modal') {
         if (!adminOnly(interaction)) return;
         const name = interaction.fields.getTextInputValue('channel_name').trim();
         const type = interaction.fields.getTextInputValue('channel_type').trim().toLowerCase();
         const categoryId = interaction.fields.getTextInputValue('category_id').trim();
-        if (!['text','voice','category'].includes(type)) return interaction.reply({ content: 'اكتب النوع text أو voice أو category.', ephemeral: true });
-        let parent;
+        if (!['text', 'voice'].includes(type)) return interaction.reply({ content: 'اكتب النوع text أو voice.', ephemeral: true });
         if (categoryId) {
-          parent = interaction.guild.channels.cache.get(categoryId);
+          const parent = interaction.guild.channels.cache.get(categoryId);
           if (!parent || parent.type !== ChannelType.GuildCategory) return interaction.reply({ content: 'معرّف القسم غير صحيح.', ephemeral: true });
         }
-        const channel = await interaction.guild.channels.create({ name, type: type === 'voice' ? ChannelType.GuildVoice : type === 'category' ? ChannelType.GuildCategory : ChannelType.GuildText, parent: type === 'category' ? undefined : parent?.id, reason: 'C.I.A bot admin panel' });
-        logAction(interaction.user.id, 'إنشاء قناة', channel.name);
-        return interaction.reply({ content: 'تم إنشاء القناة: ' + channel, ephemeral: true });
+        return startVisibilityFlow(interaction, { kind: 'channel', channelName: name, channelType: type, categoryId });
       }
       if (id === 'discord_role_create_modal') {
         if (!adminOnly(interaction)) return;
