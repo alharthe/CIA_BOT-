@@ -371,8 +371,33 @@ client.on('interactionCreate', async interaction => {
           row(button('attendance_menu', 'الحضور والانصراف'), button('applications_menu', 'طلبات الانضمام')),
           row(button('finance_menu', 'البنك والميزانية'), button('fleet_menu', 'الأسطول')),
           row(button('server_menu', 'إدارة السيرفر'), button('design_menu', 'التصميم')),
-          row(button('logs_view', 'السجلات', ButtonStyle.Secondary))
+          row(button('logs_view', 'السجلات', ButtonStyle.Secondary)),
+          row(button('cia_test_mode', 'تجربة أوامر البوت', ButtonStyle.Secondary))
         ]});
+      }
+      if (id === 'cia_test_mode') {
+        return interaction.reply({ ephemeral: true, embeds: [panelEmbed('وضع تجربة الأوامر', 'هذا الوضع للمعاينة فقط. اختر قسمًا لترى أسماء أوامره وما يظهر عند فتحها. لن يتم إنشاء أو حذف أو تعديل أي شيء.')], components: [
+          row(button('test_staff', 'الموظفون'), button('test_org', 'القطاعات والرتب')),
+          row(button('test_attendance', 'الحضور والانصراف'), button('test_applications', 'طلبات الانضمام')),
+          row(button('test_finance', 'البنك والميزانية'), button('test_fleet', 'الأسطول')),
+          row(button('test_server', 'إدارة السيرفر'), button('test_design', 'التصميم')),
+          row(button('test_logs', 'السجلات'))
+        ]});
+      }
+      const testPreviews = {
+        test_staff: ['معاينة: الموظفون', '• تسجيل موظف — نموذج بيانات العضو والهوية والقطاع والرتبة.\\n• عرض ملف — عرض بيانات الموظف وساعات خدمته.\\n• تعديل / ترقية — تحديث القطاع أو الرتبة.\\n• إنهاء خدمة — معاينة إجراء إنهاء الخدمة.'],
+        test_org: ['معاينة: القطاعات والرتب', '• عرض القطاعات والرتب الحالية.\\n• إضافة قطاع أو رتبة.\\n• إنشاء قناة أو رتبة Discord.\\n• تعديل رتبة Discord.\\n• جمع عدة رتب وتوحيد لونها.\\n• تخصيص صورة اللوحات وألوانها.'],
+        test_attendance: ['معاينة: الحضور والانصراف', '• تسجيل حضور — تأكيد بداية الدوام.\\n• تسجيل انصراف — عرض مدة الدوام.'],
+        test_applications: ['معاينة: طلبات الانضمام', '• تقديم طلب — نموذج الاسم والعمر والسبب.\\n• مراجعة الطلبات — عرض الطلبات وقبولها أو رفضها.'],
+        test_finance: ['معاينة: البنك والميزانية', '• رصيدي — عرض الرصيد.\\n• تحويل — نموذج المستلم والمبلغ.\\n• إضافة رصيد أو خصمه.\\n• عرض الميزانية أو تسجيل إيداع ومصروف.'],
+        test_fleet: ['معاينة: الأسطول', '• عرض قائمة المركبات وحالتها.\\n• إضافة مركبة — نموذج اسم المركبة ورقم اللوحة.'],
+        test_server: ['معاينة: إدارة السيرفر', '• إنشاء قسم مع عدة قنوات.\\n• إنشاء قناة منفردة.\\n• إدارة رتب Discord من قسم القطاعات والرتب.'],
+        test_design: ['معاينة: التصميم', '• تغيير صورة اللوحات.\\n• تغيير لون اللوحات.\\n• تشغيل أو إيقاف الزخرفة اللامعة في العناوين.'],
+        test_logs: ['معاينة: السجلات', '• عرض آخر العمليات الإدارية المسجلة.']
+      };
+      if (testPreviews[id]) {
+        const [title, body] = testPreviews[id];
+        return interaction.reply({ ephemeral: true, embeds: [panelEmbed(title, body + '\\n\\n**وضع تجربة:** معاينة وصفية فقط؛ لم يتم تنفيذ أي أمر أو تغيير بيانات.')], components: [row(button('cia_test_mode', 'رجوع إلى أقسام التجربة', ButtonStyle.Secondary))] });
       }
       if (id === 'attendance_menu') return interaction.reply({ephemeral:true,embeds:[panelEmbed('الحضور والانصراف','سجّل بداية ونهاية دوامك من هنا.')],components:[row(button('attendance_in_btn','تسجيل حضور',ButtonStyle.Success),button('attendance_out_btn','تسجيل انصراف',ButtonStyle.Danger))]});
       if (id === 'applications_menu') return interaction.reply({ephemeral:true,embeds:[panelEmbed('طلبات الانضمام','يمكن للأعضاء تقديم طلب، ويمكن للإدارة مراجعة الطلبات.')],components:[row(button('applications_apply_btn','تقديم طلب',ButtonStyle.Success),button('applications_view','مراجعة الطلبات',ButtonStyle.Primary))]});
