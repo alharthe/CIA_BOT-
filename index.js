@@ -51,7 +51,9 @@ function isAdmin(member) {
 }
 function panelEmbed(title, description) {
   const hex = /^#[0-9A-Fa-f]{6}$/.test(db.settings?.panelColor || '') ? db.settings.panelColor : '#343434';
-  const embed = new EmbedBuilder().setColor(hex).setTitle('C.I.A  |  CENTRAL INTELLIGENCE AGENCY').setDescription('**' + title + '**\n\n' + description).setFooter({ text: 'C.I.A • CENTRAL INTELLIGENCE AGENCY' }).setTimestamp();
+  const glowMark = db.settings?.glow ? '✧ ' : '';
+  const glowTail = db.settings?.glow ? ' ✧' : '';
+  const embed = new EmbedBuilder().setColor(hex).setTitle(glowMark + 'C.I.A  |  CENTRAL INTELLIGENCE AGENCY' + glowTail).setDescription((db.settings?.glow ? '✦ **' + title + '** ✦' : '**' + title + '**') + '\n\n' + description).setFooter({ text: 'C.I.A • CENTRAL INTELLIGENCE AGENCY' }).setTimestamp();
   if (db.settings?.panelImage) embed.setImage(db.settings.panelImage);
   return embed;
 }
@@ -202,7 +204,7 @@ client.once('clientReady', () => console.log('C.I.A BOT online as ' + client.use
 client.on('interactionCreate', async interaction => {
   try {
     if (interaction.isChatInputCommand() && interaction.commandName === 'cia') {
-      const embed = panelEmbed('مركز أوامر C.I.A', 'الأوامر أصبحت مستقلة، وكل أمر يفتح إجراءه مباشرة دون لوحة أزرار كبيرة.\n\n**/server** — إنشاء الأقسام والقنوات دفعة واحدة أو حذف قسم.\n**/channels** — إنشاء قناة أو حذفها.\n**/roles** — إدارة الرتب والألوان والمجموعات.\n**/staff** — ملفات الموظفين والأوسمة.\n**/attendance** — الحضور والانصراف.\n**/applications** — طلبات الانضمام.\n**/sectors** و **/ranks** — إدارة الهيكل الوظيفي.\n**/groups** — عرض مجموعات الرتب.\n**/budget** — ميزانية القطاع.\n**/bank** — أرصدة وتحويلات الرول بلاي.\n**/logs** — السجلات.\n**/design** — صورة وألوان اللوحات.\n**/fleet** — إدارة أسطول المركبات الافتراضي.\n\nتظهر الخيارات المطلوبة عند اختيار الأمر، وأوامر الإدارة تتطلب صلاحية المدير.');
+      const embed = panelEmbed('مركز أوامر C.I.A', 'الأوامر أصبحت مستقلة، وكل أمر يفتح إجراءه مباشرة دون لوحة أزرار كبيرة.\n\n**/server** — إنشاء الأقسام والقنوات دفعة واحدة أو حذف قسم.\n**/channels** — إنشاء قناة أو حذفها.\n**/roles** — رتب ديسكورد الخاصة بالسيرفر (مستقلة عن رتب القطاعات)، ألوانها وتجميعها.\n**/staff** — ملفات الموظفين والأوسمة.\n**/attendance** — الحضور والانصراف.\n**/applications** — طلبات الانضمام.\n**/sectors** و **/ranks** — إدارة الهيكل الوظيفي.\n**/groups** — عرض مجموعات الرتب.\n**/budget** — ميزانية القطاع.\n**/bank** — أرصدة وتحويلات الرول بلاي.\n**/logs** — السجلات.\n**/design** — صورة وألوان اللوحات.\n**/fleet** — إدارة أسطول المركبات الافتراضي.\n\nتظهر الخيارات المطلوبة عند اختيار الأمر، وأوامر الإدارة تتطلب صلاحية المدير.');
       return interaction.reply({ embeds: [embed], ephemeral: true });
     }
 
@@ -670,7 +672,7 @@ client.on('interactionCreate', async interaction => {
         db.settings.panelColor = color;
         db.settings.glow = glow === 'on';
         saveDb(); logAction(interaction.user.id, 'تعديل تصميم اللوحات', color + ' glow=' + glow);
-        return interaction.reply({ content: 'تم حفظ لون اللوحات ' + color + '. ملاحظة: التوهّج هنا إعداد تصميمي محفوظ، وسيحتاج تأثيرًا مرئيًا إضافيًا في تصميم الرسائل.', ephemeral: true });
+        return interaction.reply({ content: 'تم حفظ لون اللوحات ' + color + '، ' + (glow === 'on' ? 'وتم تفعيل الزخرفة اللامعة ✦ في عناوين اللوحات.' : 'وتم إيقاف الزخرفة اللامعة في عناوين اللوحات.') + ' ملاحظة: هذا تأثير بصري زخرفي داخل رسائل البوت، وليس توهجًا حقيقيًا لرتب Discord.', ephemeral: true });
       }
       if (id.startsWith('role_edit_modal_')) {
         if (!adminOnly(interaction)) return;
