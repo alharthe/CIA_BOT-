@@ -88,7 +88,34 @@ function adminOnly(interaction) {
 }
 
 const commands = [
-  new SlashCommandBuilder().setName('cia').setDescription('فتح لوحة الاستخبارات المركزية')
+  new SlashCommandBuilder().setName('cia').setDescription('فتح لوحة الاستخبارات المركزية'),
+  new SlashCommandBuilder().setName('server').setDescription('إدارة هيكل السيرفر')
+    .addSubcommand(x=>x.setName('create-structure').setDescription('إنشاء قسم وقنواته دفعة واحدة')
+      .addStringOption(o=>o.setName('category').setDescription('اسم القسم').setRequired(true).setMaxLength(90))
+      .addStringOption(o=>o.setName('channels').setDescription('أسماء القنوات، كل اسم في سطر').setRequired(true).setMaxLength(1800)))
+    .addSubcommand(x=>x.setName('delete-category').setDescription('حذف قسم')
+      .addChannelOption(o=>o.setName('category').setDescription('القسم').addChannelTypes(ChannelType.GuildCategory).setRequired(true))),
+  new SlashCommandBuilder().setName('channels').setDescription('إدارة قنوات السيرفر')
+    .addSubcommand(x=>x.setName('create').setDescription('إنشاء قناة')
+      .addStringOption(o=>o.setName('name').setDescription('اسم القناة').setRequired(true).setMaxLength(90))
+      .addStringOption(o=>o.setName('type').setDescription('نوع القناة').setRequired(true).addChoices({name:'كتابية',value:'text'},{name:'صوتية',value:'voice'}))
+      .addChannelOption(o=>o.setName('category').setDescription('القسم اختياري').addChannelTypes(ChannelType.GuildCategory)))
+    .addSubcommand(x=>x.setName('delete').setDescription('حذف قناة')
+      .addChannelOption(o=>o.setName('channel').setDescription('القناة').addChannelTypes(ChannelType.GuildText,ChannelType.GuildVoice,ChannelType.GuildAnnouncement).setRequired(true))),
+  new SlashCommandBuilder().setName('roles').setDescription('إدارة الرتب والمجموعات')
+    .addSubcommand(x=>x.setName('create').setDescription('إنشاء رتبة')
+      .addStringOption(o=>o.setName('name').setDescription('اسم الرتبة').setRequired(true).setMaxLength(100))
+      .addStringOption(o=>o.setName('color').setDescription('لون HEX مثل #C9A227').setRequired(true).setMaxLength(7)))
+    .addSubcommand(x=>x.setName('delete').setDescription('حذف رتبة')
+      .addRoleOption(o=>o.setName('role').setDescription('الرتبة').setRequired(true)))
+    .addSubcommand(x=>x.setName('edit').setDescription('تعديل رتبة')
+      .addRoleOption(o=>o.setName('role').setDescription('الرتبة').setRequired(true))
+      .addStringOption(o=>o.setName('name').setDescription('الاسم الجديد').setRequired(true).setMaxLength(100))
+      .addStringOption(o=>o.setName('color').setDescription('لون HEX').setRequired(true).setMaxLength(7)))
+    .addSubcommand(x=>x.setName('group').setDescription('جمع عدة رتب تحت اسم ولون')
+      .addStringOption(o=>o.setName('name').setDescription('اسم المجموعة').setRequired(true).setMaxLength(60))
+      .addStringOption(o=>o.setName('color').setDescription('لون HEX').setRequired(true).setMaxLength(7))
+      .addStringOption(o=>o.setName('role_ids').setDescription('معرّفات الرتب مفصولة بفواصل').setRequired(true).setMaxLength(1000)))
 ];
 const rest = new REST({ version: '10' }).setToken(TOKEN);
 
@@ -107,6 +134,66 @@ client.on('interactionCreate', async interaction => {
         row(button('staff_menu', 'الموظفون', ButtonStyle.Primary, '👥'), button('org_menu', 'القطاعات والرتب', ButtonStyle.Secondary, '🏢'), button('attendance_menu', 'الحضور', ButtonStyle.Secondary, '🕒')),
         row(button('apply_open', 'طلب انضمام', ButtonStyle.Success, '📨'), button('applications_view', 'مراجعة الطلبات', ButtonStyle.Secondary, '📋'), button('logs_view', 'السجلات', ButtonStyle.Secondary, '📑'))
       ] });
+    }
+
+    if (interaction.isChatInputCommand() && ['server','channels','roles'].includes(interaction.commandName)) {
+      if (!adminOnly(interaction)) return;
+      const cmd=interaction.commandName, sub=interaction.options.getSubcommand(), guild=interaction.guild;
+      if(cmd==='server' && sub==='create-structure'){
+        const catName=interaction.options.getString('category',true).trim();
+        const names=interaction.options.getString('channels',true).split(/\\r?\\n/).map(v=>v.trim()).filter(Boolean);
+        if(!names.length || names.length>30) return interaction.reply({content:'أدخل من قناة إلى 30 قناة، كل اسم في سطر.',ephemeral:true});
+        const cat=await guild.channels.create({name:catName,type:ChannelType.GuildCategory,reason:'C.I.A structure setup'});
+        const made=[];
+        for(const name of names){const ch=await guild.channels.create({name:name.slice(0,90),type:ChannelType.GuildText,parent:cat.id,reason:'C.I.A structure setup'});made.push(ch);}
+        logAction(interaction.user.id,'إنشاء قسم وقنوات',cat.name+' — '+made.length);
+        return interaction.reply({content:'تم إنشاء القسم **'+cat.name+'** والقنوات التالية:\\n'+made.map(c=>'• '+c).join('\\n'),ephemeral:true});
+      }
+      if(cmd==='server' && sub==='delete-category'){
+        const cat=interaction.options.getChannel('category',true), n=cat.name;
+        await cat.delete('C.I.A admin category deletion'); logAction(interaction.user.id,'حذف قسم',n);
+        return interaction.reply({content:'تم حذف القسم **'+n+'**. القنوات التابعة تبقى في السيرفر خارج القسم.',ephemeral:true});
+      }
+      if(cmd==='channels' && sub==='create'){
+        const name=interaction.options.getString('name',true).trim(), type=interaction.options.getString('type',true), parent=interaction.options.getChannel('category');
+        const ch=await guild.channels.create({name,type:type==='voice'?ChannelType.GuildVoice:ChannelType.GuildText,parent:parent?.id,reason:'C.I.A channel management'});
+        logAction(interaction.user.id,'إنشاء قناة',name); return interaction.reply({content:'تم إنشاء القناة '+ch,ephemeral:true});
+      }
+      if(cmd==='channels' && sub==='delete'){
+        const ch=interaction.options.getChannel('channel',true), n=ch.name;
+        await ch.delete('C.I.A admin channel deletion'); logAction(interaction.user.id,'حذف قناة',n);
+        return interaction.reply({content:'تم حذف القناة **#'+n+'**.',ephemeral:true});
+      }
+      if(cmd==='roles' && sub==='create'){
+        const name=interaction.options.getString('name',true).trim(), color=interaction.options.getString('color',true).trim();
+        if(!/^#[0-9A-Fa-f]{6}$/.test(color)) return interaction.reply({content:'صيغة اللون غير صحيحة؛ مثال #C9A227.',ephemeral:true});
+        const role=await guild.roles.create({name,color,reason:'C.I.A role management'}); logAction(interaction.user.id,'إنشاء رتبة',name+' '+color);
+        return interaction.reply({content:'تم إنشاء الرتبة **'+role.name+'** باللون '+color+'.',ephemeral:true});
+      }
+      if(cmd==='roles' && sub==='delete'){
+        const role=interaction.options.getRole('role',true);
+        if(role.managed || role.id===guild.id) return interaction.reply({content:'لا يمكن حذف هذه الرتبة.',ephemeral:true});
+        const n=role.name; await role.delete('C.I.A admin role deletion'); logAction(interaction.user.id,'حذف رتبة',n);
+        return interaction.reply({content:'تم حذف الرتبة **'+n+'**.',ephemeral:true});
+      }
+      if(cmd==='roles' && sub==='edit'){
+        const role=interaction.options.getRole('role',true), name=interaction.options.getString('name',true).trim(), color=interaction.options.getString('color',true).trim();
+        if(role.managed || !/^#[0-9A-Fa-f]{6}$/.test(color)) return interaction.reply({content:'تحقق من الرتبة واللون HEX.',ephemeral:true});
+        await role.edit({name,color,reason:'C.I.A role management'}); logAction(interaction.user.id,'تعديل رتبة',name+' '+color);
+        return interaction.reply({content:'تم تحديث الرتبة **'+name+'** باللون '+color+'.',ephemeral:true});
+      }
+      if(cmd==='roles' && sub==='group'){
+        const name=interaction.options.getString('name',true).trim(), color=interaction.options.getString('color',true).trim();
+        const ids=[...new Set(interaction.options.getString('role_ids',true).split(/[ ,\\n]+/).map(v=>v.replace(/[<@&>]/g,'').trim()).filter(Boolean))];
+        if(!/^#[0-9A-Fa-f]{6}$/.test(color)) return interaction.reply({content:'صيغة اللون غير صحيحة.',ephemeral:true});
+        if(ids.length<2 || ids.length>20 || ids.some(v=>!/^\\d{17,22}$/.test(v))) return interaction.reply({content:'أدخل معرّفات رتبتين على الأقل (حتى 20) مفصولة بفواصل.',ephemeral:true});
+        const roles=ids.map(v=>guild.roles.cache.get(v));
+        if(roles.some(r=>!r || r.managed || r.id===guild.id)) return interaction.reply({content:'تأكد من صحة جميع معرّفات الرتب.',ephemeral:true});
+        for(const role of roles) await role.edit({color,reason:'C.I.A role group color'});
+        db.roleGroups=db.roleGroups||[]; db.roleGroups.push({name,color,roleIds:ids,createdBy:interaction.user.id,createdAt:new Date().toISOString()});
+        saveDb(); logAction(interaction.user.id,'إنشاء مجموعة رتب',name+' — '+roles.map(r=>r.name).join(', '));
+        return interaction.reply({content:'تم حفظ مجموعة **'+name+'** وتوحيد لون '+roles.length+' رتب إلى '+color+'. تظل كل رتبة مستقلة.',ephemeral:true});
+      }
     }
 
     if (interaction.isButton()) {
