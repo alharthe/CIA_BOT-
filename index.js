@@ -115,6 +115,27 @@ const commands = [
       .addStringOption(o=>o.setName('color').setDescription('لون HEX').setRequired(true).setMaxLength(7))
       .addStringOption(o=>o.setName('role_ids').setDescription('معرّفات الرتب مفصولة بفواصل').setRequired(true).setMaxLength(1000)))
 ];
+commands.push(
+  new SlashCommandBuilder().setName('staff').setDescription('إدارة ملفات الموظفين')
+    .addSubcommand(x=>x.setName('add').setDescription('تسجيل موظف'))
+    .addSubcommand(x=>x.setName('view').setDescription('عرض ملف موظف'))
+    .addSubcommand(x=>x.setName('edit').setDescription('تعديل أو ترقية موظف'))
+    .addSubcommand(x=>x.setName('remove').setDescription('إنهاء خدمة موظف')),
+  new SlashCommandBuilder().setName('attendance').setDescription('الحضور والانصراف')
+    .addSubcommand(x=>x.setName('in').setDescription('تسجيل حضور'))
+    .addSubcommand(x=>x.setName('out').setDescription('تسجيل انصراف')),
+  new SlashCommandBuilder().setName('applications').setDescription('طلبات الانضمام')
+    .addSubcommand(x=>x.setName('apply').setDescription('تقديم طلب انضمام'))
+    .addSubcommand(x=>x.setName('review').setDescription('مراجعة الطلبات المعلقة')),
+  new SlashCommandBuilder().setName('logs').setDescription('السجلات الإدارية')
+    .addSubcommand(x=>x.setName('recent').setDescription('عرض آخر السجلات')),
+  new SlashCommandBuilder().setName('sectors').setDescription('إدارة قطاعات الاستخبارات')
+    .addSubcommand(x=>x.setName('add').setDescription('إضافة قطاع'))
+    .addSubcommand(x=>x.setName('list').setDescription('عرض القطاعات')),
+  new SlashCommandBuilder().setName('ranks').setDescription('إدارة رتب الاستخبارات')
+    .addSubcommand(x=>x.setName('add').setDescription('إضافة رتبة'))
+    .addSubcommand(x=>x.setName('list').setDescription('عرض الرتب'))
+);
 const rest = new REST({ version: '10' }).setToken(TOKEN);
 
 async function registerCommands() {
@@ -186,6 +207,71 @@ client.on('interactionCreate', async interaction => {
         db.roleGroups=db.roleGroups||[]; db.roleGroups.push({name,color,roleIds:ids,createdBy:interaction.user.id,createdAt:new Date().toISOString()});
         saveDb(); logAction(interaction.user.id,'إنشاء مجموعة رتب',name+' — '+roles.map(r=>r.name).join(', '));
         return interaction.reply({content:'تم حفظ مجموعة **'+name+'** وتوحيد لون '+roles.length+' رتب إلى '+color+'. تظل كل رتبة مستقلة.',ephemeral:true});
+      }
+    }
+
+    if (interaction.isChatInputCommand() && ['staff','attendance','applications','logs','sectors','ranks'].includes(interaction.commandName)) {
+      const cmd=interaction.commandName, sub=interaction.options.getSubcommand();
+      if(cmd==='staff'){
+        if(!adminOnly(interaction)) return;
+        const map={add:'staff_add_modal',edit:'staff_update_modal',view:'staff_view_modal',remove:'staff_remove_modal'};
+        const modalId=map[sub], title={add:'تسجيل موظف جديد',edit:'تعديل ملف موظف',view:'عرض ملف موظف',remove:'إنهاء خدمة موظف'}[sub];
+        const modal=new ModalBuilder().setCustomId(modalId).setTitle(title);
+        if(sub==='add'||sub==='edit') modal.addComponents(
+          row(new TextInputBuilder().setCustomId('member_id').setLabel('معرّف العضو في Discord').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(22)),
+          row(new TextInputBuilder().setCustomId('character').setLabel('اسم الشخصية').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(50)),
+          row(new TextInputBuilder().setCustomId('identity').setLabel('رقم الهوية').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(30)),
+          row(new TextInputBuilder().setCustomId('sector').setLabel('القطاع').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(50)),
+          row(new TextInputBuilder().setCustomId('rank').setLabel('الرتبة').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(50))
+        );
+        else modal.addComponents(row(new TextInputBuilder().setCustomId('member_id').setLabel('معرّف العضو في Discord').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(22)));
+        return interaction.showModal(modal);
+      }
+      if(cmd==='attendance'){
+        const userId=interaction.user.id, a=db.attendance[userId]||{};
+        if(sub==='in'){
+          if(a.clockIn) return interaction.reply({content:'لديك تسجيل حضور مفتوح بالفعل.',ephemeral:true});
+          db.attendance[userId]={...a,clockIn:Date.now()}; logAction(userId,'تسجيل حضور');
+          return interaction.reply({content:'تم تسجيل حضورك.',ephemeral:true});
+        }
+        if(!a.clockIn) return interaction.reply({content:'لا يوجد تسجيل حضور مفتوح.',ephemeral:true});
+        const seconds=Math.max(0,Math.floor((Date.now()-a.clockIn)/1000));
+        a.totalSeconds=(a.totalSeconds||0)+seconds; a.clockIn=null;
+        if(db.staff[userId]) db.staff[userId].totalSeconds=(db.staff[userId].totalSeconds||0)+seconds;
+        db.attendance[userId]=a; saveDb(); logAction(userId,'تسجيل انصراف',seconds+' seconds');
+        return interaction.reply({content:'تم تسجيل انصرافك. مدة هذه المباشرة: '+Math.floor(seconds/60)+' دقيقة.',ephemeral:true});
+      }
+      if(cmd==='applications'){
+        if(sub==='apply'){
+          const modal=new ModalBuilder().setCustomId('application_modal').setTitle('طلب انضمام إلى C.I.A');
+          modal.addComponents(
+            row(new TextInputBuilder().setCustomId('app_character').setLabel('اسم الشخصية').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(50)),
+            row(new TextInputBuilder().setCustomId('app_age').setLabel('عمر الشخصية').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(3)),
+            row(new TextInputBuilder().setCustomId('app_reason').setLabel('سبب التقديم').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(500))
+          );
+          return interaction.showModal(modal);
+        }
+        if(!adminOnly(interaction)) return;
+        const pending=db.applications.map((a,i)=>({...a,index:i})).filter(a=>a.status==='قيد المراجعة').slice(0,25);
+        if(!pending.length) return interaction.reply({content:'لا توجد طلبات قيد المراجعة.',ephemeral:true});
+        const menu=new StringSelectMenuBuilder().setCustomId('application_pick').setPlaceholder('اختر طلبًا لمراجعته').addOptions(pending.map(a=>({label:(a.character||'متقدم').slice(0,90),description:'طلب من '+a.userId,value:String(a.index)})));
+        return interaction.reply({ephemeral:true,embeds:[panelEmbed('طلبات الانضمام','اختر الطلب المطلوب مراجعته.')],components:[row(menu)]});
+      }
+      if(cmd==='logs'){
+        if(!adminOnly(interaction)) return;
+        const lines=db.logs.slice(0,15).map(x=>'• <t:'+Math.floor(new Date(x.at).getTime()/1000)+':R> — <@'+x.userId+'> — **'+x.action+'** '+(x.detail||''));
+        return interaction.reply({ephemeral:true,embeds:[panelEmbed('آخر السجلات الإدارية',lines.join(String.fromCharCode(10))||'لا توجد سجلات بعد.')]});
+      }
+      if(cmd==='sectors'||cmd==='ranks'){
+        if(sub==='list'){
+          const list=cmd==='sectors'?db.sectors:db.ranks;
+          return interaction.reply({ephemeral:true,embeds:[panelEmbed(cmd==='sectors'?'القطاعات':'الرتب',list.map((x,i)=>(i+1)+'. '+x).join(String.fromCharCode(10))||'لا توجد عناصر مسجلة.') ]});
+        }
+        if(!adminOnly(interaction)) return;
+        const isSector=cmd==='sectors';
+        const modal=new ModalBuilder().setCustomId(isSector?'sector_add_modal':'rank_add_modal').setTitle(isSector?'إضافة قطاع':'إضافة رتبة');
+        modal.addComponents(row(new TextInputBuilder().setCustomId('item_name').setLabel(isSector?'اسم القطاع الجديد':'اسم الرتبة الجديدة').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(60)));
+        return interaction.showModal(modal);
       }
     }
 
