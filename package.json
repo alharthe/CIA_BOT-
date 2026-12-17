@@ -1,0 +1,15 @@
+{
+  "name": "cia-discord-bot",
+  "version": "1.0.0",
+  "description": "C.I.A roleplay administration bot",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "discord.js": "^14.25.1"
+  }
+}
