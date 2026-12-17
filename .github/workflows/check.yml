@@ -14,3 +14,4 @@ jobs:
           node-version: 20
       - run: npm install
       - run: node --check index.js
+      - run: node --check cia-features.js
