@@ -5,7 +5,7 @@ const {
   Client, GatewayIntentBits, REST, Routes, SlashCommandBuilder,
   EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle,
   ModalBuilder, TextInputBuilder, TextInputStyle, StringSelectMenuBuilder,
-  PermissionFlagsBits
+  PermissionFlagsBits, ChannelType
 } = require('discord.js');
 
 const TOKEN = process.env.DISCORD_TOKEN;
@@ -20,7 +20,7 @@ if (!TOKEN || !CLIENT_ID || !GUILD_ID) {
 }
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
-const blankDb = () => ({ sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], staff: {}, attendance: {}, applications: [], logs: [] });
+const blankDb = () => ({ sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], staff: {}, attendance: {}, applications: [], logs: [], settings: { panelImage: '', panelColor: '#C9A227', glow: true }, roleGroups: [] });
 let db = blankDb();
 
 function loadDb() {
@@ -49,7 +49,10 @@ function isAdmin(member) {
     (ADMIN_ROLE_ID && member?.roles?.cache?.has(ADMIN_ROLE_ID)));
 }
 function panelEmbed(title, description) {
-  return new EmbedBuilder().setColor(0xC9A227).setTitle('╭・ C.I.A ・╮').setDescription('**' + title + '**\n' + description).setFooter({ text: 'CENTRAL INTELLIGENCE AGENCY • ROLEPLAY' }).setTimestamp();
+  const hex = /^#[0-9A-Fa-f]{6}$/.test(db.settings?.panelColor || '') ? db.settings.panelColor : '#C9A227';
+  const embed = new EmbedBuilder().setColor(hex).setTitle('╭・ C.I.A ・╮').setDescription('**' + title + '**\n' + description).setFooter({ text: 'CENTRAL INTELLIGENCE AGENCY • ROLEPLAY' }).setTimestamp();
+  if (db.settings?.panelImage) embed.setImage(db.settings.panelImage);
+  return embed;
 }
 function button(id, label, style = ButtonStyle.Secondary, emoji) {
   const b = new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style);
@@ -116,11 +119,50 @@ client.on('interactionCreate', async interaction => {
       if (id === 'org_menu') {
         return safeReply(interaction, { ephemeral: true, embeds: [panelEmbed('الهيكل الإداري', '**القطاعات:**\n' + db.sectors.map(x => '• ' + x).join('\n') + '\n\n**الرتب:**\n' + db.ranks.map(x => '• ' + x).join('\n'))], components: [
           row(button('sector_add', 'إضافة قطاع', ButtonStyle.Success), button('rank_add', 'إضافة رتبة', ButtonStyle.Success)),
+          row(button('channel_create', 'إنشاء قناة', ButtonStyle.Primary), button('discord_role_create', 'إنشاء رتبة', ButtonStyle.Primary)),
+          row(button('role_edit', 'تعديل رتبة', ButtonStyle.Secondary), button('role_group', 'جمع رتب وتلوينها', ButtonStyle.Secondary)),
+          row(button('panel_image', 'تغيير الصور', ButtonStyle.Secondary), button('panel_style', 'ألوان وتوهّج', ButtonStyle.Secondary)),
           row(button('org_refresh', 'تحديث القائمة', ButtonStyle.Secondary))
         ] });
       }
       if (id === 'org_refresh') {
         return safeReply(interaction, { ephemeral: true, embeds: [panelEmbed('الهيكل الإداري', '**القطاعات:**\n' + db.sectors.map(x => '• ' + x).join('\n') + '\n\n**الرتب:**\n' + db.ranks.map(x => '• ' + x).join('\n'))] });
+      }
+      if (id === 'channel_create' || id === 'discord_role_create' || id === 'panel_image' || id === 'panel_style') {
+        if (!adminOnly(interaction)) return;
+        const modal = new ModalBuilder();
+        if (id === 'channel_create') {
+          modal.setCustomId('channel_create_modal').setTitle('إنشاء قناة جديدة').addComponents(
+            row(new TextInputBuilder().setCustomId('channel_name').setLabel('اسم القناة').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(90)),
+            row(new TextInputBuilder().setCustomId('channel_type').setLabel('النوع: text أو voice').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(10)),
+            row(new TextInputBuilder().setCustomId('category_id').setLabel('معرّف القسم (اختياري)').setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(22))
+          );
+        } else if (id === 'discord_role_create') {
+          modal.setCustomId('discord_role_create_modal').setTitle('إنشاء رتبة ديسكورد').addComponents(
+            row(new TextInputBuilder().setCustomId('role_name').setLabel('اسم الرتبة').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(100)),
+            row(new TextInputBuilder().setCustomId('role_color').setLabel('اللون HEX مثال #C9A227').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(7))
+          );
+        } else if (id === 'panel_image') {
+          modal.setCustomId('panel_image_modal').setTitle('تغيير صورة لوحات البوت').addComponents(
+            row(new TextInputBuilder().setCustomId('image_url').setLabel('رابط صورة HTTPS أو اتركه فارغًا للحذف').setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(400))
+          );
+        } else {
+          modal.setCustomId('panel_style_modal').setTitle('ألوان اللوحات والتوهّج').addComponents(
+            row(new TextInputBuilder().setCustomId('panel_color').setLabel('لون HEX مثال #C9A227').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(7)),
+            row(new TextInputBuilder().setCustomId('glow_enabled').setLabel('التوهّج: on أو off').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(3))
+          );
+        }
+        return interaction.showModal(modal);
+      }
+      if (id === 'role_edit' || id === 'role_group') {
+        if (!adminOnly(interaction)) return;
+        const roles = interaction.guild.roles.cache.filter(r => r.id !== interaction.guild.id && !r.managed).sort((a,b) => b.position-a.position).first(25);
+        if (!roles.length) return safeReply(interaction, { content: 'لا توجد رتب قابلة للإدارة.', ephemeral: true });
+        const menu = new StringSelectMenuBuilder().setCustomId(id === 'role_edit' ? 'role_edit_pick' : 'role_group_pick')
+          .setPlaceholder(id === 'role_edit' ? 'اختر رتبة لتعديلها' : 'اختر عدة رتب لتجميعها بلون واحد')
+          .addOptions(roles.map(r => ({ label: r.name.slice(0,100), value: r.id, description: 'اللون الحالي: ' + r.hexColor })));
+        if (id === 'role_group') menu.setMinValues(2).setMaxValues(Math.min(10, roles.length));
+        return safeReply(interaction, { ephemeral: true, embeds: [panelEmbed('إدارة رتب ديسكورد', 'اختر الرتب من القائمة.')], components: [row(menu)] });
       }
       if (id === 'attendance_menu') {
         const active = Boolean(db.attendance[interaction.user.id]?.clockIn);
@@ -210,6 +252,27 @@ client.on('interactionCreate', async interaction => {
       }
     }
 
+    if (interaction.isStringSelectMenu() && interaction.customId === 'role_edit_pick') {
+      if (!adminOnly(interaction)) return;
+      const role = interaction.guild.roles.cache.get(interaction.values[0]);
+      if (!role || role.managed) return interaction.reply({ content: 'تعذر العثور على الرتبة أو لا يمكن تعديلها.', ephemeral: true });
+      const modal = new ModalBuilder().setCustomId('role_edit_modal_' + role.id).setTitle('تعديل رتبة ديسكورد');
+      modal.addComponents(
+        row(new TextInputBuilder().setCustomId('role_name').setLabel('اسم الرتبة').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(100).setValue(role.name)),
+        row(new TextInputBuilder().setCustomId('role_color').setLabel('اللون HEX مثال #C9A227').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(7).setValue(role.hexColor))
+      );
+      return interaction.showModal(modal);
+    }
+    if (interaction.isStringSelectMenu() && interaction.customId === 'role_group_pick') {
+      if (!adminOnly(interaction)) return;
+      const modal = new ModalBuilder().setCustomId('role_group_modal_' + interaction.values.join('_')).setTitle('حفظ مجموعة الرتب');
+      modal.addComponents(
+        row(new TextInputBuilder().setCustomId('group_name').setLabel('اسم المجموعة').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(60)),
+        row(new TextInputBuilder().setCustomId('group_color').setLabel('لون موحد HEX مثال #C9A227').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(7))
+      );
+      return interaction.showModal(modal);
+    }
+
     if (interaction.isStringSelectMenu() && interaction.customId === 'application_pick') {
       if (!adminOnly(interaction)) return;
       const idx = Number(interaction.values[0]);
@@ -222,6 +285,73 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.isModalSubmit()) {
       const id = interaction.customId;
+      if (id === 'channel_create_modal') {
+        if (!adminOnly(interaction)) return;
+        const name = interaction.fields.getTextInputValue('channel_name').trim();
+        const type = interaction.fields.getTextInputValue('channel_type').trim().toLowerCase();
+        const categoryId = interaction.fields.getTextInputValue('category_id').trim();
+        if (!['text','voice'].includes(type)) return interaction.reply({ content: 'اكتب النوع text أو voice.', ephemeral: true });
+        let parent;
+        if (categoryId) {
+          parent = interaction.guild.channels.cache.get(categoryId);
+          if (!parent || parent.type !== ChannelType.GuildCategory) return interaction.reply({ content: 'معرّف القسم غير صحيح.', ephemeral: true });
+        }
+        const channel = await interaction.guild.channels.create({ name, type: type === 'voice' ? ChannelType.GuildVoice : ChannelType.GuildText, parent: parent?.id, reason: 'C.I.A bot admin panel' });
+        logAction(interaction.user.id, 'إنشاء قناة', channel.name);
+        return interaction.reply({ content: 'تم إنشاء القناة: ' + channel, ephemeral: true });
+      }
+      if (id === 'discord_role_create_modal') {
+        if (!adminOnly(interaction)) return;
+        const name = interaction.fields.getTextInputValue('role_name').trim();
+        const color = interaction.fields.getTextInputValue('role_color').trim();
+        if (!/^#[0-9A-Fa-f]{6}$/.test(color)) return interaction.reply({ content: 'صيغة اللون غير صحيحة. استخدم HEX مثل #C9A227.', ephemeral: true });
+        const role = await interaction.guild.roles.create({ name, color, reason: 'C.I.A bot admin panel' });
+        logAction(interaction.user.id, 'إنشاء رتبة ديسكورد', role.name + ' ' + color);
+        return interaction.reply({ content: 'تم إنشاء الرتبة: ' + role.name + ' — ' + color, ephemeral: true });
+      }
+      if (id === 'panel_image_modal') {
+        if (!adminOnly(interaction)) return;
+        const url = interaction.fields.getTextInputValue('image_url').trim();
+        if (url && !/^https:\/\//i.test(url)) return interaction.reply({ content: 'يجب أن يبدأ رابط الصورة بـ HTTPS.', ephemeral: true });
+        db.settings.panelImage = url;
+        saveDb(); logAction(interaction.user.id, 'تغيير صورة اللوحات', url ? 'تم تعيين صورة' : 'تم حذف الصورة');
+        return interaction.reply({ content: url ? 'تم حفظ صورة اللوحات. ستظهر في اللوحات التالية.' : 'تم حذف صورة اللوحات.', ephemeral: true });
+      }
+      if (id === 'panel_style_modal') {
+        if (!adminOnly(interaction)) return;
+        const color = interaction.fields.getTextInputValue('panel_color').trim();
+        const glow = interaction.fields.getTextInputValue('glow_enabled').trim().toLowerCase();
+        if (!/^#[0-9A-Fa-f]{6}$/.test(color) || !['on','off'].includes(glow)) return interaction.reply({ content: 'تحقق من اللون واكتب التوهّج on أو off.', ephemeral: true });
+        db.settings.panelColor = color;
+        db.settings.glow = glow === 'on';
+        saveDb(); logAction(interaction.user.id, 'تعديل تصميم اللوحات', color + ' glow=' + glow);
+        return interaction.reply({ content: 'تم حفظ لون اللوحات ' + color + '. ملاحظة: التوهّج هنا إعداد تصميمي محفوظ، وسيحتاج تأثيرًا مرئيًا إضافيًا في تصميم الرسائل.', ephemeral: true });
+      }
+      if (id.startsWith('role_edit_modal_')) {
+        if (!adminOnly(interaction)) return;
+        const roleId = id.slice('role_edit_modal_'.length);
+        const role = interaction.guild.roles.cache.get(roleId);
+        const name = interaction.fields.getTextInputValue('role_name').trim();
+        const color = interaction.fields.getTextInputValue('role_color').trim();
+        if (!role || role.managed || !/^#[0-9A-Fa-f]{6}$/.test(color)) return interaction.reply({ content: 'تعذر التعديل: تحقق من الرتبة وصيغة اللون.', ephemeral: true });
+        await role.edit({ name, color, reason: 'C.I.A bot admin panel' });
+        logAction(interaction.user.id, 'تعديل رتبة ديسكورد', name + ' ' + color);
+        return interaction.reply({ content: 'تم تعديل الرتبة: ' + name + ' — ' + color, ephemeral: true });
+      }
+      if (id.startsWith('role_group_modal_')) {
+        if (!adminOnly(interaction)) return;
+        const roleIds = id.slice('role_group_modal_'.length).split('_');
+        const name = interaction.fields.getTextInputValue('group_name').trim();
+        const color = interaction.fields.getTextInputValue('group_color').trim();
+        if (!/^#[0-9A-Fa-f]{6}$/.test(color)) return interaction.reply({ content: 'صيغة اللون غير صحيحة.', ephemeral: true });
+        const roles = roleIds.map(roleId => interaction.guild.roles.cache.get(roleId));
+        if (roles.some(r => !r || r.managed)) return interaction.reply({ content: 'إحدى الرتب غير متاحة للتعديل.', ephemeral: true });
+        for (const role of roles) await role.edit({ color, reason: 'C.I.A role color group' });
+        db.roleGroups = db.roleGroups || [];
+        db.roleGroups.push({ name, color, roleIds, createdBy: interaction.user.id, createdAt: new Date().toISOString() });
+        saveDb(); logAction(interaction.user.id, 'إنشاء مجموعة رتب', name + ': ' + roles.map(r => r.name).join(', '));
+        return interaction.reply({ content: 'تم جمع ' + roles.length + ' رتب في مجموعة **' + name + '** وتوحيد لونها إلى ' + color + '. تظل الرتب منفصلة في ديسكورد ويمكن إسنادها للأعضاء كلٌ على حدة.', ephemeral: true });
+      }
       if (id === 'application_modal') {
         db.applications.unshift({
           id: String(Date.now()),
