@@ -8,7 +8,7 @@ const {
 } = require('discord.js');
 
 module.exports = function registerCIAFeatures(client) {
-  const FILE = process.env.CIA_FEATURES_FILE || path.join(__dirname, 'data', 'cia-features.json');
+  const FILE = process.env.CIA_FEATURES_FILE || path.join(process.env.RAILWAY_PROJECT_ID ? '/data' : path.join(__dirname, 'data'), 'cia-features.json');
   const ADMIN_ROLE_ID = process.env.ADMIN_ROLE_ID || '';
   const blank = () => ({ tickets: {}, activations: [], identities: {}, summons: [], welcome: {} });
   let data = blank();
