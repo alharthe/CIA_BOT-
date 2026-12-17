@@ -22,6 +22,7 @@ if (!TOKEN || !CLIENT_ID || !GUILD_ID) {
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 const blankDb = () => ({ sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], staff: {}, attendance: {}, applications: [], logs: [], settings: { panelImage: '', panelColor: '#C9A227', glow: true }, roleGroups: [] });
 let db = blankDb();
+const pendingRoleGroups = new Map();
 
 function loadDb() {
   try {
@@ -265,7 +266,8 @@ client.on('interactionCreate', async interaction => {
     }
     if (interaction.isStringSelectMenu() && interaction.customId === 'role_group_pick') {
       if (!adminOnly(interaction)) return;
-      const modal = new ModalBuilder().setCustomId('role_group_modal_' + interaction.values.join('_')).setTitle('حفظ مجموعة الرتب');
+      pendingRoleGroups.set(interaction.user.id, interaction.values);
+      const modal = new ModalBuilder().setCustomId('role_group_modal').setTitle('حفظ مجموعة الرتب');
       modal.addComponents(
         row(new TextInputBuilder().setCustomId('group_name').setLabel('اسم المجموعة').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(60)),
         row(new TextInputBuilder().setCustomId('group_color').setLabel('لون موحد HEX مثال #C9A227').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(7))
@@ -290,13 +292,13 @@ client.on('interactionCreate', async interaction => {
         const name = interaction.fields.getTextInputValue('channel_name').trim();
         const type = interaction.fields.getTextInputValue('channel_type').trim().toLowerCase();
         const categoryId = interaction.fields.getTextInputValue('category_id').trim();
-        if (!['text','voice'].includes(type)) return interaction.reply({ content: 'اكتب النوع text أو voice.', ephemeral: true });
+        if (!['text','voice','category'].includes(type)) return interaction.reply({ content: 'اكتب النوع text أو voice أو category.', ephemeral: true });
         let parent;
         if (categoryId) {
           parent = interaction.guild.channels.cache.get(categoryId);
           if (!parent || parent.type !== ChannelType.GuildCategory) return interaction.reply({ content: 'معرّف القسم غير صحيح.', ephemeral: true });
         }
-        const channel = await interaction.guild.channels.create({ name, type: type === 'voice' ? ChannelType.GuildVoice : ChannelType.GuildText, parent: parent?.id, reason: 'C.I.A bot admin panel' });
+        const channel = await interaction.guild.channels.create({ name, type: type === 'voice' ? ChannelType.GuildVoice : type === 'category' ? ChannelType.GuildCategory : ChannelType.GuildText, parent: type === 'category' ? undefined : parent?.id, reason: 'C.I.A bot admin panel' });
         logAction(interaction.user.id, 'إنشاء قناة', channel.name);
         return interaction.reply({ content: 'تم إنشاء القناة: ' + channel, ephemeral: true });
       }
@@ -338,9 +340,11 @@ client.on('interactionCreate', async interaction => {
         logAction(interaction.user.id, 'تعديل رتبة ديسكورد', name + ' ' + color);
         return interaction.reply({ content: 'تم تعديل الرتبة: ' + name + ' — ' + color, ephemeral: true });
       }
-      if (id.startsWith('role_group_modal_')) {
+      if (id === 'role_group_modal') {
         if (!adminOnly(interaction)) return;
-        const roleIds = id.slice('role_group_modal_'.length).split('_');
+        const roleIds = pendingRoleGroups.get(interaction.user.id) || [];
+        pendingRoleGroups.delete(interaction.user.id);
+        if (roleIds.length < 2) return interaction.reply({ content: 'انتهت صلاحية اختيار الرتب. أعد اختيارها.', ephemeral: true });
         const name = interaction.fields.getTextInputValue('group_name').trim();
         const color = interaction.fields.getTextInputValue('group_color').trim();
         if (!/^#[0-9A-Fa-f]{6}$/.test(color)) return interaction.reply({ content: 'صيغة اللون غير صحيحة.', ephemeral: true });
