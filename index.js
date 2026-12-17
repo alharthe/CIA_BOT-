@@ -127,13 +127,9 @@ async function registerCommands() {
 client.once('ready', () => console.log('C.I.A BOT online as ' + client.user.tag));
 
 client.on('interactionCreate', async interaction => {
-  try {
     if (interaction.isChatInputCommand() && interaction.commandName === 'cia') {
-      const embed = panelEmbed('نظام الإدارة المركزي', 'اختر القسم المطلوب من الأزرار أدناه.\n\n🟡 إدارة الموظفين والملفات\n🟡 القطاعات والرتب\n🟡 الحضور والانصراف\n🟡 طلبات الانضمام\n🟡 السجلات الإدارية');
-      return interaction.reply({ embeds: [embed], components: [
-        row(button('staff_menu', 'الموظفون', ButtonStyle.Primary, '👥'), button('org_menu', 'القطاعات والرتب', ButtonStyle.Secondary, '🏢'), button('attendance_menu', 'الحضور', ButtonStyle.Secondary, '🕒')),
-        row(button('apply_open', 'طلب انضمام', ButtonStyle.Success, '📨'), button('applications_view', 'مراجعة الطلبات', ButtonStyle.Secondary, '📋'), button('logs_view', 'السجلات', ButtonStyle.Secondary, '📑'))
-      ] });
+      const embed = panelEmbed('مركز أوامر C.I.A', 'الأوامر أصبحت مستقلة، وكل أمر يفتح إجراءه مباشرة دون لوحة أزرار كبيرة.\n\n**/server** — إنشاء الأقسام والقنوات دفعة واحدة أو حذف قسم.\n**/channels** — إنشاء قناة أو حذفها.\n**/roles** — إنشاء الرتب وتعديلها وحذفها وتجميعها حسب اللون.\n\nتظهر الخيارات المطلوبة عند اختيار الأمر، وجميع أوامر الإدارة تتطلب صلاحية المدير.');
+      return interaction.reply({ embeds: [embed], ephemeral: true });
     }
 
     if (interaction.isChatInputCommand() && ['server','channels','roles'].includes(interaction.commandName)) {
