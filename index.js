@@ -25,6 +25,7 @@ require('./cia-rules')(client);
 const blankDb = () => ({ sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], staff: {}, attendance: {}, applications: [], logs: [], budgetBalance: 0, budgetTransactions: [], bankAccounts: {}, fleet: [], settings: { panelImage: '', panelColor: '#343434', glow: true }, roleGroups: [] });
 let db = blankDb();
 const pendingRoleGroups = new Map();
+const pendingRoleCreations = new Map();
 const pendingVisibility = new Map();
 
 function loadDb() {
@@ -595,9 +596,8 @@ client.on('interactionCreate', async interaction => {
             row(new TextInputBuilder().setCustomId('category_id').setLabel('معرّف القسم (اختياري)').setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(22))
           );
         } else if (id === 'discord_role_create') {
-          modal.setCustomId('discord_role_create_modal').setTitle('إنشاء رتبة ديسكورد').addComponents(
-            row(new TextInputBuilder().setCustomId('role_name').setLabel('اسم الرتبة').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(100)),
-            row(new TextInputBuilder().setCustomId('role_color').setLabel('اللون HEX مثال #C9A227').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(7))
+          modal.setCustomId('discord_role_create_modal').setTitle('إنشاء رتب ديسكورد').addComponents(
+            row(new TextInputBuilder().setCustomId('role_name').setLabel('أسماء الرتب — كل رتبة في سطر').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(1800))
           );
         } else if (id === 'panel_image') {
           modal.setCustomId('panel_image_modal').setTitle('تغيير صورة لوحات البوت').addComponents(
@@ -709,6 +709,21 @@ client.on('interactionCreate', async interaction => {
         const lines = db.logs.slice(0, 12).map(x => '• <t:' + Math.floor(new Date(x.at).getTime() / 1000) + ':R> — <@' + x.userId + '> — **' + x.action + '** ' + (x.detail || ''));
         return safeReply(interaction, { ephemeral: true, embeds: [panelEmbed('آخر السجلات الإدارية', lines.join('\n') || 'لا توجد سجلات بعد.')] });
       }
+    }
+
+    if (interaction.isStringSelectMenu() && interaction.customId === 'role_create_color_pick') {
+      if (!adminOnly(interaction)) return;
+      const names = pendingRoleCreations.get(interaction.user.id) || [];
+      pendingRoleCreations.delete(interaction.user.id);
+      if (!names.length) return interaction.reply({ content: 'انتهت صلاحية الطلب. أعد إنشاء الرتب.', ephemeral: true });
+      const color = interaction.values[0];
+      const created = [];
+      for (const name of names) {
+        const role = await interaction.guild.roles.create({ name, color, reason: 'C.I.A bot admin panel' });
+        created.push(role);
+      }
+      logAction(interaction.user.id, 'إنشاء عدة رتب', created.map(r => r.name).join('، ') + ' — ' + color);
+      return interaction.update({ content: 'تم إنشاء **'+created.length+'** رتبة باللون المختار '+color+':\\n'+created.map(r=>'• '+r.name).join('\\n'), components: [] });
     }
 
     if (interaction.isStringSelectMenu() && interaction.customId === 'role_edit_pick') {
@@ -828,12 +843,17 @@ client.on('interactionCreate', async interaction => {
       }
       if (id === 'discord_role_create_modal') {
         if (!adminOnly(interaction)) return;
-        const name = interaction.fields.getTextInputValue('role_name').trim();
-        const color = interaction.fields.getTextInputValue('role_color').trim();
-        if (!/^#[0-9A-Fa-f]{6}$/.test(color)) return interaction.reply({ content: 'صيغة اللون غير صحيحة. استخدم HEX مثل #C9A227.', ephemeral: true });
-        const role = await interaction.guild.roles.create({ name, color, reason: 'C.I.A bot admin panel' });
-        logAction(interaction.user.id, 'إنشاء رتبة ديسكورد', role.name + ' ' + color);
-        return interaction.reply({ content: 'تم إنشاء الرتبة: ' + role.name + ' — ' + color, ephemeral: true });
+        const names = [...new Set(interaction.fields.getTextInputValue('role_name').split(/\\r?\\n/).map(x => x.trim()).filter(Boolean))].slice(0, 20);
+        if (!names.length) return interaction.reply({ content: 'اكتب اسم رتبة واحدة على الأقل.', ephemeral: true });
+        pendingRoleCreations.set(interaction.user.id, names);
+        const palette = [
+          ['ذهبي','#C9A227'],['ذهبي فاتح','#F1C40F'],['أبيض','#FFFFFF'],['رمادي','#808080'],['أسود','#232323'],
+          ['أحمر','#E74C3C'],['قرمزي','#992D22'],['برتقالي','#E67E22'],['أصفر','#FEE75C'],['أخضر','#2ECC71'],
+          ['أخضر داكن','#1F8B4C'],['تركوازي','#1ABC9C'],['سماوي','#3498DB'],['أزرق','#206694'],['كحلي','#1F2D5A'],
+          ['بنفسجي','#9B59B6'],['وردي','#E91E63'],['بني','#8E5A2B']
+        ];
+        const menu = new StringSelectMenuBuilder().setCustomId('role_create_color_pick').setPlaceholder('اختر لون الرتب').addOptions(palette.map(([label,value])=>({label,value,description:value})));
+        return interaction.reply({ content: 'سيتم إنشاء **'+names.length+'** رتبة. اختر اللون الذي تريده:', components: [row(menu)], ephemeral: true });
       }
       if (id === 'panel_image_modal') {
         if (!adminOnly(interaction)) return;
