@@ -445,6 +445,7 @@ client.on('interactionCreate', async interaction => {
         server: { title: 'إدارة السيرفر', actions: [['server_structure_btn','إنشاء قسم وقنواته'],['channel_create','إنشاء قناة'],['discord_role_create','إنشاء رتبة ديسكورد']] },
         design: { title: 'التصميم', actions: [['panel_image','تغيير صورة اللوحات'],['panel_style','تغيير الألوان والزخرفة']] },
         services: { title: 'خدمات الأعضاء', actions: [['tickets_panel','إعداد ونشر التذاكر'],['activation_panel','نشر لوحة التفعيل'],['identity_panel','نشر لوحة الهويات'],['activation_review','مراجعة طلبات التفعيل'],['summons_create','إرسال استدعاء'],['welcome_setup','إعداد الترحيب']] },
+        rules: { title: 'قوانين القطاعات', actions: [['sector_rules_edit','إضافة / تعديل قوانين قطاع'],['sector_rules_view','عرض قوانين قطاع'],['sector_rules_publish','نشر قوانين قطاع']] },
         logs: { title: 'السجلات', actions: [['logs_view','عرض السجلات'],['cia_test_mode','تجربة أوامر البوت']] }
       };
       const selected = menus[interaction.values[0]];
@@ -464,6 +465,7 @@ client.on('interactionCreate', async interaction => {
         { label: 'إدارة السيرفر', value: 'server', description: 'إنشاء الأقسام والقنوات والرتب' },
         { label: 'التصميم', value: 'design', description: 'الصورة والألوان والزخرفة' },
         { label: 'خدمات الأعضاء', value: 'services', description: 'التذاكر والتفعيل والهويات والاستدعاءات والترحيب' },
+        { label: 'قوانين القطاعات', value: 'rules', description: 'إضافة وتعديل وعرض ونشر قوانين كل قطاع' },
         { label: 'السجلات والتجربة', value: 'logs', description: 'السجلات ومعاينة الأوامر' }
       ]);
       return interaction.update({ embeds: [panelEmbed('مركز التحكم — الأقسام', 'هذه القائمة المستطيلة تعرض أقسام C.I.A. اختر قسمًا لتظهر قائمة أوامره.')], components: [row(menu)] });
