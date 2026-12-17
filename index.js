@@ -186,12 +186,12 @@ async function registerCommands() {
   console.log('Registered commands: ' + commands.map(c => '/' + c.name).join(', '));
 }
 
-client.once('ready', () => console.log('C.I.A BOT online as ' + client.user.tag));
+client.once('clientReady', () => console.log('C.I.A BOT online as ' + client.user.tag));
 
 client.on('interactionCreate', async interaction => {
   try {
     if (interaction.isChatInputCommand() && interaction.commandName === 'cia') {
-      const embed = panelEmbed('مركز أوامر C.I.A', 'الأوامر أصبحت مستقلة، وكل أمر يفتح إجراءه مباشرة دون لوحة أزرار كبيرة.\n\n**/server** — إنشاء الأقسام والقنوات دفعة واحدة أو حذف قسم.\n**/channels** — إنشاء قناة أو حذفها.\n**/roles** — إدارة الرتب والألوان والمجموعات.\n**/staff** — ملفات الموظفين والأوسمة.\n**/attendance** — الحضور والانصراف.\n**/applications** — طلبات الانضمام.\n**/sectors** و **/ranks** — إدارة الهيكل الوظيفي.\n**/groups** — عرض مجموعات الرتب.\n**/budget** — ميزانية الرول بلاي.\n**/logs** — السجلات.\n**/design** — صورة وألوان اللوحات.\n\nتظهر الخيارات المطلوبة عند اختيار الأمر، وأوامر الإدارة تتطلب صلاحية المدير.');
+      const embed = panelEmbed('مركز أوامر C.I.A', 'الأوامر أصبحت مستقلة، وكل أمر يفتح إجراءه مباشرة دون لوحة أزرار كبيرة.\n\n**/server** — إنشاء الأقسام والقنوات دفعة واحدة أو حذف قسم.\n**/channels** — إنشاء قناة أو حذفها.\n**/roles** — إدارة الرتب والألوان والمجموعات.\n**/staff** — ملفات الموظفين والأوسمة.\n**/attendance** — الحضور والانصراف.\n**/applications** — طلبات الانضمام.\n**/sectors** و **/ranks** — إدارة الهيكل الوظيفي.\n**/groups** — عرض مجموعات الرتب.\n**/budget** — ميزانية الرول بلاي.\n**/logs** — السجلات.\n**/design** — صورة وألوان اللوحات.\n**/fleet** — إدارة أسطول المركبات الافتراضي.\n\nتظهر الخيارات المطلوبة عند اختيار الأمر، وأوامر الإدارة تتطلب صلاحية المدير.');
       return interaction.reply({ embeds: [embed], ephemeral: true });
     }
 
