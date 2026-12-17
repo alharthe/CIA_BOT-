@@ -142,8 +142,7 @@ commands.push(
     .addSubcommand(x=>x.setName('add').setDescription('إضافة رتبة'))
     .addSubcommand(x=>x.setName('list').setDescription('عرض الرتب'))
     .addSubcommand(x=>x.setName('remove').setDescription('حذف رتبة من القائمة')
-      .addStringOption(o=>o.setName('name').setDescription('اسم الرتبة').setRequired(true).setMaxLength(60)))
-
+      .addStringOption(o=>o.setName('name').setDescription('اسم الرتبة').setRequired(true).setMaxLength(60))),
   new SlashCommandBuilder().setName('groups').setDescription('عرض مجموعات الرتب المحفوظة')
     .addSubcommand(x=>x.setName('list').setDescription('عرض المجموعات والرتب التابعة لها')),
   new SlashCommandBuilder().setName('budget').setDescription('إدارة ميزانية الرول بلاي')
