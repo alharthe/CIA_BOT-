@@ -19,7 +19,8 @@ if (!TOKEN || !CLIENT_ID) {
   process.exit(1);
 }
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers] });
+require('./cia-features')(client);
 const blankDb = () => ({ sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], staff: {}, attendance: {}, applications: [], logs: [], budgetBalance: 0, budgetTransactions: [], bankAccounts: {}, fleet: [], settings: { panelImage: '', panelColor: '#343434', glow: true }, roleGroups: [] });
 let db = blankDb();
 const pendingRoleGroups = new Map();
@@ -443,6 +444,7 @@ client.on('interactionCreate', async interaction => {
         fleet: { title: 'الأسطول', actions: [['fleet_list_btn','عرض المركبات'],['fleet_add_btn','إضافة مركبة']] },
         server: { title: 'إدارة السيرفر', actions: [['server_structure_btn','إنشاء قسم وقنواته'],['channel_create','إنشاء قناة'],['discord_role_create','إنشاء رتبة ديسكورد']] },
         design: { title: 'التصميم', actions: [['panel_image','تغيير صورة اللوحات'],['panel_style','تغيير الألوان والزخرفة']] },
+        services: { title: 'خدمات الأعضاء', actions: [['tickets_panel','إعداد ونشر التذاكر'],['activation_panel','نشر لوحة التفعيل'],['identity_panel','نشر لوحة الهويات'],['activation_review','مراجعة طلبات التفعيل'],['summons_create','إرسال استدعاء'],['welcome_setup','إعداد الترحيب']] },
         logs: { title: 'السجلات', actions: [['logs_view','عرض السجلات'],['cia_test_mode','تجربة أوامر البوت']] }
       };
       const selected = menus[interaction.values[0]];
@@ -461,6 +463,7 @@ client.on('interactionCreate', async interaction => {
         { label: 'الأسطول', value: 'fleet', description: 'عرض المركبات وإضافتها' },
         { label: 'إدارة السيرفر', value: 'server', description: 'إنشاء الأقسام والقنوات والرتب' },
         { label: 'التصميم', value: 'design', description: 'الصورة والألوان والزخرفة' },
+        { label: 'خدمات الأعضاء', value: 'services', description: 'التذاكر والتفعيل والهويات والاستدعاءات والترحيب' },
         { label: 'السجلات والتجربة', value: 'logs', description: 'السجلات ومعاينة الأوامر' }
       ]);
       return interaction.update({ embeds: [panelEmbed('مركز التحكم — الأقسام', 'هذه القائمة المستطيلة تعرض أقسام C.I.A. اختر قسمًا لتظهر قائمة أوامره.')], components: [row(menu)] });
