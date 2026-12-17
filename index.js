@@ -20,7 +20,7 @@ if (!TOKEN || !CLIENT_ID || !GUILD_ID) {
 }
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
-const blankDb = () => ({ sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], staff: {}, attendance: {}, applications: [], logs: [], budgetBalance: 0, budgetTransactions: [], settings: { panelImage: '', panelColor: '#C9A227', glow: true }, roleGroups: [] });
+const blankDb = () => ({ sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], staff: {}, attendance: {}, applications: [], logs: [], budgetBalance: 0, budgetTransactions: [], fleet: [], settings: { panelImage: '', panelColor: '#C9A227', glow: true }, roleGroups: [] });
 let db = blankDb();
 const pendingRoleGroups = new Map();
 
@@ -51,7 +51,7 @@ function isAdmin(member) {
 }
 function panelEmbed(title, description) {
   const hex = /^#[0-9A-Fa-f]{6}$/.test(db.settings?.panelColor || '') ? db.settings.panelColor : '#C9A227';
-  const embed = new EmbedBuilder().setColor(hex).setTitle('╭・ C.I.A ・╮').setDescription('**' + title + '**\n' + description).setFooter({ text: 'CENTRAL INTELLIGENCE AGENCY • ROLEPLAY' }).setTimestamp();
+  const embed = new EmbedBuilder().setColor(hex).setTitle('╭・ ' + (db.settings?.glow ? '✨ ' : '') + 'C.I.A ・╮').setDescription('**' + title + '**\n' + description).setFooter({ text: 'CENTRAL INTELLIGENCE AGENCY • ROLEPLAY' }).setTimestamp();
   if (db.settings?.panelImage) embed.setImage(db.settings.panelImage);
   return embed;
 }
@@ -110,6 +110,15 @@ const commands = [
       .addRoleOption(o=>o.setName('role').setDescription('الرتبة').setRequired(true))
       .addStringOption(o=>o.setName('name').setDescription('الاسم الجديد').setRequired(true).setMaxLength(100))
       .addStringOption(o=>o.setName('color').setDescription('لون HEX').setRequired(true).setMaxLength(7)))
+    .addSubcommand(x=>x.setName('assign').setDescription('إسناد رتبة إلى عضو')
+      .addUserOption(o=>o.setName('member').setDescription('العضو').setRequired(true))
+      .addRoleOption(o=>o.setName('role').setDescription('الرتبة').setRequired(true)))
+    .addSubcommand(x=>x.setName('unassign').setDescription('سحب رتبة من عضو')
+      .addUserOption(o=>o.setName('member').setDescription('العضو').setRequired(true))
+      .addRoleOption(o=>o.setName('role').setDescription('الرتبة').setRequired(true)))
+    .addSubcommand(x=>x.setName('move').setDescription('تغيير ترتيب رتبة')
+      .addRoleOption(o=>o.setName('role').setDescription('الرتبة').setRequired(true))
+      .addIntegerOption(o=>o.setName('position').setDescription('موضع الرتبة').setRequired(true).setMinValue(1).setMaxValue(250)))
     .addSubcommand(x=>x.setName('group').setDescription('جمع عدة رتب تحت اسم ولون')
       .addStringOption(o=>o.setName('name').setDescription('اسم المجموعة').setRequired(true).setMaxLength(60))
       .addStringOption(o=>o.setName('color').setDescription('لون HEX').setRequired(true).setMaxLength(7))
@@ -143,8 +152,10 @@ commands.push(
     .addSubcommand(x=>x.setName('list').setDescription('عرض الرتب'))
     .addSubcommand(x=>x.setName('remove').setDescription('حذف رتبة من القائمة')
       .addStringOption(o=>o.setName('name').setDescription('اسم الرتبة').setRequired(true).setMaxLength(60))),
-  new SlashCommandBuilder().setName('groups').setDescription('عرض مجموعات الرتب المحفوظة')
-    .addSubcommand(x=>x.setName('list').setDescription('عرض المجموعات والرتب التابعة لها')),
+  new SlashCommandBuilder().setName('groups').setDescription('إدارة مجموعات الرتب')
+    .addSubcommand(x=>x.setName('list').setDescription('عرض المجموعات والرتب التابعة لها'))
+    .addSubcommand(x=>x.setName('delete').setDescription('حذف مجموعة محفوظة')
+      .addStringOption(o=>o.setName('name').setDescription('اسم المجموعة').setRequired(true).setMaxLength(60))),
   new SlashCommandBuilder().setName('budget').setDescription('إدارة ميزانية الرول بلاي')
     .addSubcommand(x=>x.setName('view').setDescription('عرض رصيد الميزانية'))
     .addSubcommand(x=>x.setName('add').setDescription('إضافة مبلغ')
@@ -157,6 +168,16 @@ commands.push(
   new SlashCommandBuilder().setName('design').setDescription('تخصيص مظهر لوحات C.I.A')
     .addSubcommand(x=>x.setName('image').setDescription('تغيير صورة اللوحات'))
     .addSubcommand(x=>x.setName('color').setDescription('تغيير لون اللوحات')),
+  new SlashCommandBuilder().setName('fleet').setDescription('إدارة أسطول المركبات الافتراضي')
+    .addSubcommand(x=>x.setName('add').setDescription('إضافة مركبة للأسطول')
+      .addStringOption(o=>o.setName('name').setDescription('اسم المركبة').setRequired(true).setMaxLength(60))
+      .addStringOption(o=>o.setName('plate').setDescription('رقم اللوحة داخل الرول بلاي').setRequired(true).setMaxLength(20)))
+    .addSubcommand(x=>x.setName('list').setDescription('عرض الأسطول'))
+    .addSubcommand(x=>x.setName('assign').setDescription('تخصيص مركبة لموظف')
+      .addStringOption(o=>o.setName('plate').setDescription('رقم اللوحة').setRequired(true).setMaxLength(20))
+      .addUserOption(o=>o.setName('member').setDescription('الموظف').setRequired(true)))
+    .addSubcommand(x=>x.setName('return').setDescription('إرجاع مركبة إلى الأسطول')
+      .addStringOption(o=>o.setName('plate').setDescription('رقم اللوحة').setRequired(true).setMaxLength(20))),
 );
 const rest = new REST({ version: '10' }).setToken(TOKEN);
 
@@ -218,6 +239,22 @@ client.on('interactionCreate', async interaction => {
         await role.edit({name,color,reason:'C.I.A role management'}); logAction(interaction.user.id,'تعديل رتبة',name+' '+color);
         return interaction.reply({content:'تم تحديث الرتبة **'+name+'** باللون '+color+'.',ephemeral:true});
       }
+      if(cmd==='roles' && (sub==='assign'||sub==='unassign')){
+        const member=await guild.members.fetch(interaction.options.getUser('member',true).id);
+        const role=interaction.options.getRole('role',true);
+        if(role.managed || role.id===guild.id || !role.editable) return interaction.reply({content:'لا يمكن للبوت إدارة هذه الرتبة بسبب نوعها أو ترتيبها.',ephemeral:true});
+        if(sub==='assign') await member.roles.add(role,'C.I.A role assignment');
+        else await member.roles.remove(role,'C.I.A role removal');
+        logAction(interaction.user.id,sub==='assign'?'إسناد رتبة':'سحب رتبة',member.id+' — '+role.name);
+        return interaction.reply({content:sub==='assign'?'تم إسناد رتبة **'+role.name+'** إلى '+member+'.':'تم سحب رتبة **'+role.name+'** من '+member+'.',ephemeral:true});
+      }
+      if(cmd==='roles' && sub==='move'){
+        const role=interaction.options.getRole('role',true), position=interaction.options.getInteger('position',true);
+        if(role.managed || !role.editable) return interaction.reply({content:'لا يمكن تحريك هذه الرتبة. تحقق من صلاحيات البوت وترتيب رتبته.',ephemeral:true});
+        await role.setPosition(position);
+        logAction(interaction.user.id,'تغيير ترتيب رتبة',role.name+' — '+position);
+        return interaction.reply({content:'تم تحديث ترتيب الرتبة **'+role.name+'**.',ephemeral:true});
+      }
       if(cmd==='roles' && sub==='group'){
         const name=interaction.options.getString('name',true).trim(), color=interaction.options.getString('color',true).trim();
         const ids=[...new Set(interaction.options.getString('role_ids',true).split(/[ ,]+/).map(v=>v.replace(/[<@&>]/g,'').trim()).filter(Boolean))];
@@ -232,7 +269,7 @@ client.on('interactionCreate', async interaction => {
       }
     }
 
-    if (interaction.isChatInputCommand() && ['staff','attendance','applications','logs','sectors','ranks','groups','budget','design'].includes(interaction.commandName)) {
+    if (interaction.isChatInputCommand() && ['staff','attendance','applications','logs','sectors','ranks','groups','budget','design','fleet'].includes(interaction.commandName)) {
       const cmd=interaction.commandName, sub=interaction.options.getSubcommand();
       if(cmd==='staff'){
         if(!adminOnly(interaction)) return;
@@ -314,9 +351,40 @@ client.on('interactionCreate', async interaction => {
         return interaction.showModal(modal);
       }
       if(cmd==='groups'){
+        if(sub==='delete'){
+          if(!adminOnly(interaction)) return;
+          const name=interaction.options.getString('name',true).trim(), index=(db.roleGroups||[]).findIndex(g=>g.name.toLowerCase()===name.toLowerCase());
+          if(index<0) return interaction.reply({content:'لم يتم العثور على هذه المجموعة.',ephemeral:true});
+          db.roleGroups.splice(index,1); saveDb(); logAction(interaction.user.id,'حذف مجموعة رتب',name);
+          return interaction.reply({content:'تم حذف المجموعة **'+name+'** من سجل البوت. لم تتغير ألوان الرتب نفسها.',ephemeral:true});
+        }
         const groups=db.roleGroups||[];
         const body=groups.map((g,i)=>(i+1)+'. **'+g.name+'** — '+g.color+'\\n'+g.roleIds.map(id=>interaction.guild.roles.cache.get(id)?.name||'رتبة محذوفة').join('، ')).join(String.fromCharCode(10));
         return interaction.reply({ephemeral:true,embeds:[panelEmbed('مجموعات الرتب',body||'لا توجد مجموعات محفوظة بعد.')]});
+      }
+      if(cmd==='fleet'){
+        if(sub==='list'){
+          const body=(db.fleet||[]).map((v,i)=>(i+1)+'. **'+v.name+'** — '+v.plate+' — '+(v.assignedTo?'<@'+v.assignedTo+'>':'متاحة')).join(String.fromCharCode(10));
+          return interaction.reply({ephemeral:true,embeds:[panelEmbed('أسطول C.I.A',body||'لا توجد مركبات مسجلة.')]});
+        }
+        if(!adminOnly(interaction)) return;
+        const plate=interaction.options.getString('plate');
+        if(sub==='add'){
+          const name=interaction.options.getString('name',true).trim(), p=interaction.options.getString('plate',true).trim();
+          if(db.fleet.some(v=>v.plate.toLowerCase()===p.toLowerCase())) return interaction.reply({content:'رقم اللوحة مسجل مسبقًا.',ephemeral:true});
+          db.fleet.push({name,plate:p,assignedTo:null,createdAt:new Date().toISOString()}); saveDb(); logAction(interaction.user.id,'إضافة مركبة للأسطول',name+' — '+p);
+          return interaction.reply({content:'تمت إضافة **'+name+'** إلى الأسطول.',ephemeral:true});
+        }
+        const vehicle=db.fleet.find(v=>v.plate.toLowerCase()===plate.toLowerCase());
+        if(!vehicle) return interaction.reply({content:'لم يتم العثور على رقم اللوحة.',ephemeral:true});
+        if(sub==='assign'){
+          const member=interaction.options.getUser('member',true);
+          if(!db.staff[member.id]) return interaction.reply({content:'يجب تسجيل الموظف في ملفات C.I.A أولًا.',ephemeral:true});
+          vehicle.assignedTo=member.id; vehicle.assignedAt=new Date().toISOString(); saveDb(); logAction(interaction.user.id,'تخصيص مركبة',plate+' — '+member.id);
+          return interaction.reply({content:'تم تخصيص المركبة **'+vehicle.name+'** إلى '+member+'.',ephemeral:true});
+        }
+        vehicle.assignedTo=null; vehicle.assignedAt=null; saveDb(); logAction(interaction.user.id,'إرجاع مركبة',plate);
+        return interaction.reply({content:'تم إرجاع المركبة إلى الأسطول.',ephemeral:true});
       }
       if(cmd==='budget'){
         if(sub==='view') return interaction.reply({ephemeral:true,embeds:[panelEmbed('ميزانية القطاع','**الرصيد الحالي:** '+(db.budgetBalance||0).toLocaleString('en-US')+' نقطة رول بلاي')]});
