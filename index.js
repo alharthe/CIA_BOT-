@@ -29,6 +29,21 @@ const pendingRoleCreations = new Map();
 const pendingRankAdds = new Map();
 const pendingVisibility = new Map();
 
+function roleColorPalette() {
+  return [
+    ['ذهبي ملكي','#FFD700'], ['ذهبي داكن','#C9A227'],
+    ['بنفسجي ملكي','#8A2BE2'], ['أزرق ملكي','#4169E1'],
+    ['تركوازي','#00A6A6'], ['أخضر غابي','#228B22'],
+    ['رمادي أردوازي','#708090'], ['أزرق فولاذي','#4682B4'],
+    ['رمادي داكن','#A9A9A9'], ['قرمزي','#DC143C'],
+    ['ذهبي فاتح','#F1C40F'], ['أبيض','#FFFFFF'], ['رمادي','#808080'],
+    ['أسود','#232323'], ['أحمر','#E74C3C'], ['برتقالي','#E67E22'],
+    ['أصفر','#FEE75C'], ['أخضر','#2ECC71'], ['أخضر داكن','#1F8B4C'],
+    ['سماوي','#3498DB'], ['كحلي','#1F2D5A'], ['وردي','#E91E63'], ['بني','#8E5A2B']
+  ];
+}
+
+
 function loadDb() {
   try {
     fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
@@ -331,7 +346,7 @@ client.on('interactionCreate', async interaction => {
       if(cmd==='sectors'||cmd==='ranks'){
         if(sub==='list'){
           const list=cmd==='sectors'?db.sectors:db.ranks;
-          const rankBody=(db.rankGroups||[]).map(g=>'**'+g.title+'**\\n'+(g.ranks||[]).map(x=>'• '+x).join('\\n')).join('\\n\\n');
+          const rankBody=(db.rankGroups||[]).map(g=>'**'+g.title+'**\\n'+(g.ranks||[]).map(x=>'• '+x).join('\\n\\n')).join('\\n\\n');
           return interaction.reply({ephemeral:true,embeds:[panelEmbed(cmd==='sectors'?'القطاعات':'الرتب',cmd==='sectors'?(list.map((x,i)=>(i+1)+'. '+x).join(String.fromCharCode(10))||'لا توجد عناصر مسجلة.'):(rankBody||list.map((x,i)=>(i+1)+'. '+x).join(String.fromCharCode(10))||'لا توجد عناصر مسجلة.'))]});
         }
         if(!adminOnly(interaction)) return;
@@ -604,12 +619,7 @@ client.on('interactionCreate', async interaction => {
         if (!adminOnly(interaction)) return;
         const names = pendingRoleCreations.get(interaction.user.id) || [];
         if (!names.length) return safeReply(interaction, { content: 'أضف رتبة واحدة على الأقل أولًا.', ephemeral: true });
-        const palette = [
-          ['ذهبي','#C9A227'],['ذهبي فاتح','#F1C40F'],['أبيض','#FFFFFF'],['رمادي','#808080'],['أسود','#232323'],
-          ['أحمر','#E74C3C'],['قرمزي','#992D22'],['برتقالي','#E67E22'],['أصفر','#FEE75C'],['أخضر','#2ECC71'],
-          ['أخضر داكن','#1F8B4C'],['تركوازي','#1ABC9C'],['سماوي','#3498DB'],['أزرق','#206694'],['كحلي','#1F2D5A'],
-          ['بنفسجي','#9B59B6'],['وردي','#E91E63'],['بني','#8E5A2B']
-        ];
+        const palette = roleColorPalette();
         const menu = new StringSelectMenuBuilder().setCustomId('role_create_color_pick').setPlaceholder('اختر لون جميع الرتب').addOptions(palette.map(([label,value])=>({label,value,description:value})));
         return safeReply(interaction, { content: 'سيتم إنشاء **'+names.length+'** رتبة. اختر اللون:', components: [row(menu)], ephemeral: true });
       }
@@ -736,17 +746,33 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.isStringSelectMenu() && interaction.customId === 'role_create_color_pick') {
       if (!adminOnly(interaction)) return;
-      const names = pendingRoleCreations.get(interaction.user.id) || [];
-      pendingRoleCreations.delete(interaction.user.id);
-      if (!names.length) return interaction.reply({ content: 'انتهت صلاحية الطلب. أعد إنشاء الرتب.', ephemeral: true });
-      const color = interaction.values[0];
-      const created = [];
-      for (const name of names) {
-        const role = await interaction.guild.roles.create({ name, color, reason: 'C.I.A bot admin panel' });
-        created.push(role);
+      const pending = pendingRoleCreations.get(interaction.user.id);
+      if (!pending || !Array.isArray(pending.names) || pending.index >= pending.names.length) {
+        return interaction.reply({ content: 'انتهت صلاحية الطلب. أعد إنشاء الرتب.', ephemeral: true });
       }
-      logAction(interaction.user.id, 'إنشاء عدة رتب', created.map(r => r.name).join('، ') + ' — ' + color);
-      return interaction.update({ content: 'تم إنشاء **'+created.length+'** رتبة باللون المختار '+color+':\\n'+created.map(r=>'• '+r.name).join('\\n'), components: [] });
+      const color = interaction.values[0];
+      const name = pending.names[pending.index];
+      const role = await interaction.guild.roles.create({ name, color, reason: 'C.I.A bot admin panel — individual rank color' });
+      pending.created.push({ name: role.name, color });
+      pending.index += 1;
+      if (pending.index < pending.names.length) {
+        pendingRoleCreations.set(interaction.user.id, pending);
+        const nextMenu = new StringSelectMenuBuilder()
+          .setCustomId('role_create_color_pick')
+          .setPlaceholder('اختر لون الرتبة التالية')
+          .addOptions(roleColorPalette().map(([label, value]) => ({ label, value, description: value })));
+        return interaction.update({
+          content: 'تم إنشاء **' + role.name + '** بلون ' + color + '.\\nاختر لون الرتبة التالية **' + pending.names[pending.index] + '** (' + (pending.index + 1) + '/' + pending.names.length + ').',
+          components: [row(nextMenu)]
+        });
+      }
+      pendingRoleCreations.delete(interaction.user.id);
+      logAction(interaction.user.id, 'إنشاء عدة رتب بألوان مستقلة', pending.created.map(r => r.name + ' ' + r.color).join('، '));
+      return interaction.update({
+        content: 'اكتمل إنشاء **' + pending.created.length + '** رتب مستقلة، ولكل رتبة لونها الخاص:\\n' +
+          pending.created.map(r => '• ' + r.name + ' — ' + r.color).join('\\n'),
+        components: []
+      });
     }
 
     if (interaction.isStringSelectMenu() && interaction.customId === 'rank_group_assign_pick') {
@@ -887,13 +913,8 @@ client.on('interactionCreate', async interaction => {
         const existing = new Set(interaction.guild.roles.cache.map(r => r.name.toLowerCase()));
         const fresh = names.filter(x => !existing.has(x.toLowerCase()));
         if (!fresh.length) return interaction.reply({ content: 'كل أسماء الرتب موجودة مسبقًا في السيرفر.', ephemeral: true });
-        pendingRoleCreations.set(interaction.user.id, fresh);
-        const palette = [
-          ['ذهبي','#C9A227'],['ذهبي فاتح','#F1C40F'],['أبيض','#FFFFFF'],['رمادي','#808080'],['أسود','#232323'],
-          ['أحمر','#E74C3C'],['قرمزي','#992D22'],['برتقالي','#E67E22'],['أصفر','#FEE75C'],['أخضر','#2ECC71'],
-          ['أخضر داكن','#1F8B4C'],['تركوازي','#1ABC9C'],['سماوي','#3498DB'],['أزرق','#206694'],['كحلي','#1F2D5A'],
-          ['بنفسجي','#9B59B6'],['وردي','#E91E63'],['بني','#8E5A2B']
-        ];
+        pendingRoleCreations.set(interaction.user.id, { names: fresh, index: 0, created: [] });
+        const palette = roleColorPalette();
         const menu = new StringSelectMenuBuilder().setCustomId('role_create_color_pick').setPlaceholder('اختر لون جميع الرتب').addOptions(palette.map(([label,value])=>({label,value,description:value})));
         return interaction.reply({ content: 'تم تجهيز **'+fresh.length+'** رتبة، كل سطر رتبة مستقلة. اختر اللون ليتم إنشاؤها دفعة واحدة:\\n'+fresh.map((x,i)=>(i+1)+'. '+x).join('\\n'), components: [row(menu)], ephemeral: true });
       }
@@ -996,13 +1017,8 @@ client.on('interactionCreate', async interaction => {
         const existing = new Set(interaction.guild.roles.cache.map(role => role.name.toLowerCase()));
         const fresh = names.filter(name => !existing.has(name.toLowerCase()));
         if (!fresh.length) return interaction.reply({ content: 'كل أسماء الرتب موجودة مسبقًا في السيرفر.', ephemeral: true });
-        pendingRoleCreations.set(interaction.user.id, fresh);
-        const palette = [
-          ['ذهبي','#C9A227'],['ذهبي فاتح','#F1C40F'],['أبيض','#FFFFFF'],['رمادي','#808080'],['أسود','#232323'],
-          ['أحمر','#E74C3C'],['قرمزي','#992D22'],['برتقالي','#E67E22'],['أصفر','#FEE75C'],['أخضر','#2ECC71'],
-          ['أخضر داكن','#1F8B4C'],['تركوازي','#1ABC9C'],['سماوي','#3498DB'],['أزرق','#206694'],['كحلي','#1F2D5A'],
-          ['بنفسجي','#9B59B6'],['وردي','#E91E63'],['بني','#8E5A2B']
-        ];
+        pendingRoleCreations.set(interaction.user.id, { names: fresh, index: 0, created: [] });
+        const palette = roleColorPalette();
         const menu = new StringSelectMenuBuilder().setCustomId('role_create_color_pick').setPlaceholder('اختر لون جميع الرتب').addOptions(palette.map(([label,value]) => ({ label, value, description: value })));
         return interaction.reply({ content: 'تم تجهيز **' + fresh.length + '** رتبة، كل سطر رتبة مستقلة. اختر اللون لإنشائها دفعة واحدة:\\n' + fresh.map((name,index) => (index + 1) + '. ' + name).join('\\n'), components: [row(menu)], ephemeral: true });
       }
