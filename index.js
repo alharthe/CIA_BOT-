@@ -141,13 +141,13 @@ client.on('interactionCreate', async interaction => {
       const cmd=interaction.commandName, sub=interaction.options.getSubcommand(), guild=interaction.guild;
       if(cmd==='server' && sub==='create-structure'){
         const catName=interaction.options.getString('category',true).trim();
-        const names=interaction.options.getString('channels',true).split(/\\r?\\n/).map(v=>v.trim()).filter(Boolean);
+        const names=interaction.options.getString('channels',true).split(String.fromCharCode(10)).map(v=>v.trim()).filter(Boolean);
         if(!names.length || names.length>30) return interaction.reply({content:'أدخل من قناة إلى 30 قناة، كل اسم في سطر.',ephemeral:true});
         const cat=await guild.channels.create({name:catName,type:ChannelType.GuildCategory,reason:'C.I.A structure setup'});
         const made=[];
         for(const name of names){const ch=await guild.channels.create({name:name.slice(0,90),type:ChannelType.GuildText,parent:cat.id,reason:'C.I.A structure setup'});made.push(ch);}
         logAction(interaction.user.id,'إنشاء قسم وقنوات',cat.name+' — '+made.length);
-        return interaction.reply({content:'تم إنشاء القسم **'+cat.name+'** والقنوات التالية:\\n'+made.map(c=>'• '+c).join('\\n'),ephemeral:true});
+        return interaction.reply({content:'تم إنشاء القسم **'+cat.name+'** والقنوات التالية:'+String.fromCharCode(10)+made.map(c=>'• '+c).join(String.fromCharCode(10)),ephemeral:true});
       }
       if(cmd==='server' && sub==='delete-category'){
         const cat=interaction.options.getChannel('category',true), n=cat.name;
@@ -184,9 +184,9 @@ client.on('interactionCreate', async interaction => {
       }
       if(cmd==='roles' && sub==='group'){
         const name=interaction.options.getString('name',true).trim(), color=interaction.options.getString('color',true).trim();
-        const ids=[...new Set(interaction.options.getString('role_ids',true).split(/[ ,\\n]+/).map(v=>v.replace(/[<@&>]/g,'').trim()).filter(Boolean))];
+        const ids=[...new Set(interaction.options.getString('role_ids',true).split(/[ ,]+/).map(v=>v.replace(/[<@&>]/g,'').trim()).filter(Boolean))];
         if(!/^#[0-9A-Fa-f]{6}$/.test(color)) return interaction.reply({content:'صيغة اللون غير صحيحة.',ephemeral:true});
-        if(ids.length<2 || ids.length>20 || ids.some(v=>!/^\\d{17,22}$/.test(v))) return interaction.reply({content:'أدخل معرّفات رتبتين على الأقل (حتى 20) مفصولة بفواصل.',ephemeral:true});
+        if(ids.length<2 || ids.length>20 || ids.some(v=>! /^[0-9]{17,22}$/.test(v))) return interaction.reply({content:'أدخل معرّفات رتبتين على الأقل (حتى 20) مفصولة بفواصل.',ephemeral:true});
         const roles=ids.map(v=>guild.roles.cache.get(v));
         if(roles.some(r=>!r || r.managed || r.id===guild.id)) return interaction.reply({content:'تأكد من صحة جميع معرّفات الرتب.',ephemeral:true});
         for(const role of roles) await role.edit({color,reason:'C.I.A role group color'});
