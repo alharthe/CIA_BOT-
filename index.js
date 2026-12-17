@@ -370,8 +370,7 @@ client.on('interactionCreate', async interaction => {
           row(button('attendance_menu', 'الحضور والانصراف'), button('applications_menu', 'طلبات الانضمام')),
           row(button('finance_menu', 'البنك والميزانية'), button('fleet_menu', 'الأسطول')),
           row(button('server_menu', 'إدارة السيرفر'), button('design_menu', 'التصميم')),
-          row(button('logs_view', 'السجلات', ButtonStyle.Secondary)),
-          row(button('cia_test_mode', 'تجربة أوامر البوت', ButtonStyle.Secondary))
+          row(button('logs_view', 'السجلات', ButtonStyle.Secondary), button('cia_test_mode', 'تجربة أوامر البوت', ButtonStyle.Secondary))
         ]});
       }
       if (id === 'cia_test_mode') {
