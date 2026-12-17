@@ -191,15 +191,16 @@ client.on('interactionCreate', async interaction => {
         const menu = new StringSelectMenuBuilder().setCustomId('application_pick').setPlaceholder('اختر طلبًا لمراجعته').addOptions(pending.map(a => ({ label: (a.character || 'متقدم') + ' — ' + (a.status || ''), description: 'طلب من ' + a.userId, value: String(a.index) })));
         return safeReply(interaction, { ephemeral: true, embeds: [panelEmbed('طلبات الانضمام', 'اختر طلبًا من القائمة لمراجعته.')], components: [row(menu)] });
       }
-      if (id === 'application_approve' || id === 'application_reject') {
+      if (id.startsWith('app_decide_approve_') || id.startsWith('app_decide_reject_')) {
         if (!adminOnly(interaction)) return;
-        const idx = Number(interaction.message?.embeds?.[0]?.footer?.text?.match(/APP:(\\d+)/)?.[1]);
-        if (!Number.isInteger(idx) || !db.applications[idx]) return safeReply(interaction, { content: 'تعذر تحديد الطلب. افتح قائمة الطلبات مجددًا.', ephemeral: true });
-        const app = db.applications[idx];
-        app.status = id === 'application_approve' ? 'مقبول' : 'مرفوض';
+        const approve = id.startsWith('app_decide_approve_');
+        const appId = id.slice(approve ? 'app_decide_approve_'.length : 'app_decide_reject_'.length);
+        const app = db.applications.find(x => x.id === appId);
+        if (!app) return safeReply(interaction, { content: 'تعذر العثور على الطلب.', ephemeral: true });
+        app.status = approve ? 'مقبول' : 'مرفوض';
         app.reviewedBy = interaction.user.id;
         app.reviewedAt = new Date().toISOString();
-        saveDb(); logAction(interaction.user.id, id === 'application_approve' ? 'قبول طلب انضمام' : 'رفض طلب انضمام', app.userId);
+        saveDb(); logAction(interaction.user.id, approve ? 'قبول طلب انضمام' : 'رفض طلب انضمام', app.userId);
         return safeReply(interaction, { content: 'تم تحديث حالة الطلب إلى: **' + app.status + '**', ephemeral: true });
       }
       if (id === 'logs_view') {
@@ -216,13 +217,14 @@ client.on('interactionCreate', async interaction => {
       if (!app) return interaction.reply({ content: 'هذا الطلب لم يعد متاحًا.', ephemeral: true });
       const embed = panelEmbed('مراجعة طلب انضمام', '**المتقدم:** <@' + app.userId + '>\\n**الشخصية:** ' + app.character + '\\n**عمر الشخصية:** ' + app.age + '\\n**سبب التقديم:** ' + app.reason + '\\n**الحالة:** ' + app.status);
       embed.setFooter({ text: 'APP:' + idx });
-      return interaction.reply({ ephemeral: true, embeds: [embed], components: [row(button('application_approve', 'قبول', ButtonStyle.Success), button('application_reject', 'رفض', ButtonStyle.Danger))] });
+      return interaction.reply({ ephemeral: true, embeds: [embed], components: [row(button('app_decide_approve_' + app.id, 'قبول', ButtonStyle.Success), button('app_decide_reject_' + app.id, 'رفض', ButtonStyle.Danger))] });
     }
 
     if (interaction.isModalSubmit()) {
       const id = interaction.customId;
       if (id === 'application_modal') {
         db.applications.unshift({
+          id: String(Date.now()),
           userId: interaction.user.id,
           character: interaction.fields.getTextInputValue('app_character'),
           age: interaction.fields.getTextInputValue('app_age'),
