@@ -101,7 +101,7 @@ client.on('interactionCreate', async interaction => {
       const embed = panelEmbed('نظام الإدارة المركزي', 'اختر القسم المطلوب من الأزرار أدناه.\n\n🟡 إدارة الموظفين والملفات\n🟡 القطاعات والرتب\n🟡 الحضور والانصراف\n🟡 طلبات الانضمام\n🟡 السجلات الإدارية');
       return interaction.reply({ embeds: [embed], components: [
         row(button('staff_menu', 'الموظفون', ButtonStyle.Primary, '👥'), button('org_menu', 'القطاعات والرتب', ButtonStyle.Secondary, '🏢'), button('attendance_menu', 'الحضور', ButtonStyle.Secondary, '🕒')),
-        row(button('apply_open', 'طلب انضمام', ButtonStyle.Success, '📨'), button('logs_view', 'السجلات', ButtonStyle.Secondary, '📑'))
+        row(button('apply_open', 'طلب انضمام', ButtonStyle.Success, '📨'), button('applications_view', 'مراجعة الطلبات', ButtonStyle.Secondary, '📋'), button('logs_view', 'السجلات', ButtonStyle.Secondary, '📑'))
       ] });
     }
 
@@ -184,11 +184,39 @@ client.on('interactionCreate', async interaction => {
         modal.addComponents(row(new TextInputBuilder().setCustomId('item_name').setLabel(isSector ? 'اسم القطاع الجديد' : 'اسم الرتبة الجديدة').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(60)));
         return interaction.showModal(modal);
       }
+      if (id === 'applications_view') {
+        if (!adminOnly(interaction)) return;
+        const pending = db.applications.map((a, i) => ({ ...a, index: i })).filter(a => a.status === 'قيد المراجعة').slice(0, 25);
+        if (!pending.length) return safeReply(interaction, { content: 'لا توجد طلبات قيد المراجعة.', ephemeral: true });
+        const menu = new StringSelectMenuBuilder().setCustomId('application_pick').setPlaceholder('اختر طلبًا لمراجعته').addOptions(pending.map(a => ({ label: (a.character || 'متقدم') + ' — ' + (a.status || ''), description: 'طلب من ' + a.userId, value: String(a.index) })));
+        return safeReply(interaction, { ephemeral: true, embeds: [panelEmbed('طلبات الانضمام', 'اختر طلبًا من القائمة لمراجعته.')], components: [row(menu)] });
+      }
+      if (id === 'application_approve' || id === 'application_reject') {
+        if (!adminOnly(interaction)) return;
+        const idx = Number(interaction.message?.embeds?.[0]?.footer?.text?.match(/APP:(\\d+)/)?.[1]);
+        if (!Number.isInteger(idx) || !db.applications[idx]) return safeReply(interaction, { content: 'تعذر تحديد الطلب. افتح قائمة الطلبات مجددًا.', ephemeral: true });
+        const app = db.applications[idx];
+        app.status = id === 'application_approve' ? 'مقبول' : 'مرفوض';
+        app.reviewedBy = interaction.user.id;
+        app.reviewedAt = new Date().toISOString();
+        saveDb(); logAction(interaction.user.id, id === 'application_approve' ? 'قبول طلب انضمام' : 'رفض طلب انضمام', app.userId);
+        return safeReply(interaction, { content: 'تم تحديث حالة الطلب إلى: **' + app.status + '**', ephemeral: true });
+      }
       if (id === 'logs_view') {
         if (!adminOnly(interaction)) return;
         const lines = db.logs.slice(0, 12).map(x => '• <t:' + Math.floor(new Date(x.at).getTime() / 1000) + ':R> — <@' + x.userId + '> — **' + x.action + '** ' + (x.detail || ''));
         return safeReply(interaction, { ephemeral: true, embeds: [panelEmbed('آخر السجلات الإدارية', lines.join('\n') || 'لا توجد سجلات بعد.')] });
       }
+    }
+
+    if (interaction.isStringSelectMenu() && interaction.customId === 'application_pick') {
+      if (!adminOnly(interaction)) return;
+      const idx = Number(interaction.values[0]);
+      const app = db.applications[idx];
+      if (!app) return interaction.reply({ content: 'هذا الطلب لم يعد متاحًا.', ephemeral: true });
+      const embed = panelEmbed('مراجعة طلب انضمام', '**المتقدم:** <@' + app.userId + '>\\n**الشخصية:** ' + app.character + '\\n**عمر الشخصية:** ' + app.age + '\\n**سبب التقديم:** ' + app.reason + '\\n**الحالة:** ' + app.status);
+      embed.setFooter({ text: 'APP:' + idx });
+      return interaction.reply({ ephemeral: true, embeds: [embed], components: [row(button('application_approve', 'قبول', ButtonStyle.Success), button('application_reject', 'رفض', ButtonStyle.Danger))] });
     }
 
     if (interaction.isModalSubmit()) {
