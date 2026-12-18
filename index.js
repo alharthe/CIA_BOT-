@@ -512,7 +512,7 @@ client.on('interactionCreate', async interaction => {
         if (!interaction.guild || !interaction.guild.members.me?.permissions.has(PermissionFlagsBits.ManageChannels)) {
           return interaction.reply({ content: '⚠️ أحتاج صلاحية إدارة القنوات.', ephemeral: true });
         }
-        await interaction.deferUpdate();
+        await interaction.deferReply({ ephemeral: true });
         const guild = interaction.guild;
         let deleted = 0, failed = [];
         for (const channel of [...guild.channels.cache.values()].sort((a,b) => (a.type === ChannelType.GuildCategory ? 1 : 0) - (b.type === ChannelType.GuildCategory ? 1 : 0))) {
