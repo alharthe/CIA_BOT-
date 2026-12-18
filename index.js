@@ -826,7 +826,8 @@ client.on('interactionCreate', async interaction => {
       }
     }
 
-    if (interaction.isStringSelectMenu() && interaction.customId === 'role_create_color_pick') {\n      return interaction.reply({ content: '👑 إدارة الرتب متروكة لك. لم يتم إنشاء أي رتبة.', ephemeral: true });
+    if (interaction.isStringSelectMenu() && interaction.customId === 'role_create_color_pick') {
+      return interaction.reply({ content: '👑 إدارة الرتب متروكة لك. لم يتم إنشاء أي رتبة.', ephemeral: true });
       if (!adminOnly(interaction)) return;
       const pending = pendingRoleCreations.get(interaction.user.id);
       if (!pending || !Array.isArray(pending.names) || pending.index >= pending.names.length) {
@@ -871,7 +872,8 @@ client.on('interactionCreate', async interaction => {
       return interaction.update({ content: 'تمت إضافة **'+added.length+'** رتبة تحت عنوان **'+group.title+'**:\\n'+added.map(name=>'• '+name).join('\\n'), components: [] });
     }
 
-    if (interaction.isStringSelectMenu() && interaction.customId === 'role_edit_pick') {\n      return interaction.reply({ content: '👑 إدارة الرتب متروكة لك. لم يتم تعديل أي رتبة.', ephemeral: true });
+    if (interaction.isStringSelectMenu() && interaction.customId === 'role_edit_pick') {
+      return interaction.reply({ content: '👑 إدارة الرتب متروكة لك. لم يتم تعديل أي رتبة.', ephemeral: true });
       if (!adminOnly(interaction)) return;
       const role = interaction.guild.roles.cache.get(interaction.values[0]);
       if (!role || role.managed) return interaction.reply({ content: 'تعذر العثور على الرتبة أو لا يمكن تعديلها.', ephemeral: true });
@@ -882,7 +884,8 @@ client.on('interactionCreate', async interaction => {
       );
       return interaction.showModal(modal);
     }
-    if (interaction.isStringSelectMenu() && interaction.customId === 'role_group_pick') {\n      return interaction.reply({ content: '👑 ألوان الرتب متروكة لك. لم يتم تغيير أي لون.', ephemeral: true });
+    if (interaction.isStringSelectMenu() && interaction.customId === 'role_group_pick') {
+      return interaction.reply({ content: '👑 ألوان الرتب متروكة لك. لم يتم تغيير أي لون.', ephemeral: true });
       if (!adminOnly(interaction)) return;
       pendingRoleGroups.set(interaction.user.id, interaction.values);
       const modal = new ModalBuilder().setCustomId('role_group_modal').setTitle('حفظ مجموعة الرتب');
@@ -1019,7 +1022,8 @@ client.on('interactionCreate', async interaction => {
         }
         return startVisibilityFlow(interaction, { kind: 'channel', channelName: name, channelType: type, categoryId });
       }
-      if (id === 'discord_role_create_modal') {\n        return interaction.reply({ content: '👑 إدارة الرتب متروكة لك. لم يتم إنشاء أي رتبة.', ephemeral: true });
+      if (id === 'discord_role_create_modal') {
+        return interaction.reply({ content: '👑 إدارة الرتب متروكة لك. لم يتم إنشاء أي رتبة.', ephemeral: true });
         if (!adminOnly(interaction)) return;
         const raw = interaction.fields.getTextInputValue('role_names');
         const names = [...new Set(raw.split(/\r?\n/).map(x => x.trim()).filter(Boolean))];
@@ -1051,7 +1055,8 @@ client.on('interactionCreate', async interaction => {
         saveDb(); logAction(interaction.user.id, 'تعديل تصميم اللوحات', color + ' glow=' + glow);
         return interaction.reply({ content: 'تم حفظ لون اللوحات ' + color + '، ' + (glow === 'on' ? 'وتم تفعيل الزخرفة اللامعة ✦ في عناوين اللوحات.' : 'وتم إيقاف الزخرفة اللامعة في عناوين اللوحات.') + ' ملاحظة: هذا تأثير بصري زخرفي داخل رسائل البوت، وليس توهجًا حقيقيًا لرتب Discord.', ephemeral: true });
       }
-      if (id.startsWith('role_edit_modal_')) {\n        return interaction.reply({ content: '👑 إدارة الرتب متروكة لك. لم يتم تعديل أي رتبة.', ephemeral: true });
+      if (id.startsWith('role_edit_modal_')) {
+        return interaction.reply({ content: '👑 إدارة الرتب متروكة لك. لم يتم تعديل أي رتبة.', ephemeral: true });
         if (!adminOnly(interaction)) return;
         const roleId = id.slice('role_edit_modal_'.length);
         const role = interaction.guild.roles.cache.get(roleId);
@@ -1062,7 +1067,8 @@ client.on('interactionCreate', async interaction => {
         logAction(interaction.user.id, 'تعديل رتبة ديسكورد', name + ' ' + color);
         return interaction.reply({ content: 'تم تعديل الرتبة: ' + name + ' — ' + color, ephemeral: true });
       }
-      if (id === 'role_group_modal') {\n        return interaction.reply({ content: '👑 ألوان الرتب متروكة لك. لم يتم تغيير أي لون.', ephemeral: true });
+      if (id === 'role_group_modal') {
+        return interaction.reply({ content: '👑 ألوان الرتب متروكة لك. لم يتم تغيير أي لون.', ephemeral: true });
         if (!adminOnly(interaction)) return;
         const roleIds = pendingRoleGroups.get(interaction.user.id) || [];
         pendingRoleGroups.delete(interaction.user.id);
