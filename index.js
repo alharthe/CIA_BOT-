@@ -32,6 +32,12 @@ const pendingRoleConfig = new Map();
 const pendingRoleColors = new Map();
 const pendingRoleTitleSelection = new Map();
 
+function rankDefaultColor(title) {
+  const t = String(title || '').toLowerCase();
+  if (/القيادة|الإدارة العليا|قادة|leadership|executive/.test(t)) return '#D6A642';
+  if (/cia|الاستخبارات|intelligence|agency/.test(t)) return '#232323';
+  return '#232323';
+}
 function roleColorPalette() {
   return [
     ['ذهبي ملكي','#FFD700'], ['ذهبي داكن','#C9A227'],
@@ -467,7 +473,7 @@ client.on('interactionCreate', async interaction => {
         applications: { title: 'طلبات الانضمام', actions: [['apply_open','تقديم طلب انضمام'],['applications_view','مراجعة الطلبات']] },
         finance: { title: 'البنك والميزانية', actions: [['bank_balance_btn','عرض رصيدي'],['bank_transfer_btn','تحويل رصيد'],['bank_add_btn','إضافة رصيد'],['bank_deduct_btn','خصم رصيد'],['budget_view_btn','عرض الميزانية'],['budget_add_btn','إيداع للميزانية'],['budget_spend_btn','تسجيل مصروف']] },
         fleet: { title: 'الأسطول', actions: [['fleet_list_btn','عرض المركبات'],['fleet_add_btn','إضافة مركبة']] },
-        server: { title: 'إدارة السيرفر والرتب', actions: [['discord_role_create','➕ إضافة الرتب'],['roles_configure','تحديد صلاحيات وظهور الرتب'],['role_edit','تعديل اسم ولون رتبة'],['role_group','توحيد لون عدة رتب'],['server_structure_btn','إنشاء قسم وقنواته'],['channel_create','إنشاء قناة']] },
+        server: { title: 'إدارة السيرفر والرتب', actions: [['cia_seed_roles','إنشاء رتب CIA الأساسية'],['discord_role_create','➕ إضافة الرتب'],['roles_configure','تحديد صلاحيات وظهور الرتب'],['role_edit','تعديل اسم ولون رتبة'],['role_group','توحيد لون عدة رتب'],['server_structure_btn','إنشاء قسم وقنواته'],['channel_create','إنشاء قناة']] },
         design: { title: 'التصميم', actions: [['panel_image','تغيير صورة اللوحات'],['panel_style','تغيير الألوان والزخرفة']] },
         services: { title: 'خدمات الأعضاء', actions: [['tickets_panel','إعداد ونشر التذاكر'],['activation_panel','نشر لوحة التفعيل'],['identity_panel','نشر لوحة الهويات'],['activation_review','مراجعة طلبات التفعيل'],['summons_create','إرسال استدعاء'],['welcome_setup','إعداد الترحيب']] },
         rules: { title: 'قوانين القطاعات', actions: [['sector_rules_edit','إضافة / تعديل قوانين قطاع'],['sector_rules_view','عرض قوانين قطاع'],['sector_rules_publish','نشر قوانين قطاع']] },
@@ -679,6 +685,35 @@ client.on('interactionCreate', async interaction => {
         modal.addComponents(row(new TextInputBuilder().setCustomId('group_title').setLabel('مثال: الضباط أو الأفراد').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(60)));
         return interaction.showModal(modal);
       }
+      if (id === 'cia_seed_roles') {
+        if (!adminOnly(interaction)) return;
+        await interaction.deferReply({ ephemeral: true });
+        const groupTitle = 'C.I.A AGENCY';
+        const rankNames = ['AGENT RECRUIT','TRAINEE AGENT','JUNIOR AGENT','SECRET AGENT','DEEP COVER AGENT','UNDERCOVER AGENT','DOUBLE AGENT','INTELLIGENCE AGENT','FIELD AGENT','SENIOR AGENT','CASE OFFICER','SPECIAL AGENT','SENIOR SPECIAL AGENT','DEPUTY CHIEF','CHIEF OF OPERATIONS','ASSISTANT DIRECTOR','DEPUTY DIRECTOR','DIRECTOR'];
+        db.rankGroups = db.rankGroups || [];
+        let group = db.rankGroups.find(g => String(g.title).toLowerCase() === groupTitle.toLowerCase());
+        if (!group) { group = { title: groupTitle, ranks: [], roleName: '『 ✦ C.I.A AGENCY ✦ 』', defaultColor: '#232323' }; db.rankGroups.push(group); }
+        const headerColor = db.settings.rankHeaderColor || '#D6A642';
+        let header = group.roleId && interaction.guild.roles.cache.get(group.roleId);
+        if (!header) {
+          header = interaction.guild.roles.cache.find(r => r.name === group.roleName && !r.managed);
+          if (!header) header = await interaction.guild.roles.create({ name: group.roleName, color: headerColor, reason: 'C.I.A main heading role' });
+          else if (header.editable) await header.edit({ color: headerColor, reason: 'C.I.A main heading color' });
+          group.roleId = header.id; group.roleName = header.name;
+        }
+        group.ranks = group.ranks || [];
+        const made = [];
+        for (const name of rankNames) {
+          let role = interaction.guild.roles.cache.find(r => r.name.toLowerCase() === name.toLowerCase() && !r.managed);
+          if (!role) role = await interaction.guild.roles.create({ name, color: '#232323', reason: 'C.I.A base rank' });
+          else if (role.editable && role.hexColor.toLowerCase() !== '#232323') await role.edit({ color: '#232323', reason: 'C.I.A base rank color' });
+          if (!group.ranks.some(x => (typeof x === 'string' ? x : x.name).toLowerCase() === name.toLowerCase())) group.ranks.push({ name: role.name, roleId: role.id });
+          if (!db.ranks.some(x => x.toLowerCase() === name.toLowerCase())) db.ranks.push(name);
+          made.push(role.name);
+        }
+        saveDb(); logAction(interaction.user.id, 'تهيئة رتب CIA الأساسية', made.length + ' رتبة — أسود');
+        return interaction.editReply({ embeds: [panelEmbed('اكتملت تهيئة رتب CIA', 'تم تجهيز العنوان الرئيسي بالذهبي: ' + header.name + '\\nتم إنشاء أو تحديث **' + made.length + '** رتبة بالأسود.\\n\\n' + made.map(n => '• ' + n).join('\\n'))] });
+      }
       if (id === 'discord_role_create') {
         if (!adminOnly(interaction)) return;
         db.rankGroups = db.rankGroups || [];
@@ -834,8 +869,8 @@ client.on('interactionCreate', async interaction => {
       if (!pending || !Array.isArray(pending.names) || pending.index >= pending.names.length) {
         return interaction.reply({ content: 'انتهت صلاحية الطلب. أعد إنشاء الرتب.', ephemeral: true });
       }
-      const color = interaction.values[0];
       const entry = pending.names[pending.index];
+      const color = interaction.values[0] || entry.defaultColor || rankDefaultColor(entry.groupTitle);
       const name = typeof entry === 'string' ? entry : entry.name;
       const role = await interaction.guild.roles.create({ name, color, reason: 'C.I.A bot admin panel — subordinate rank color' });
       pending.created.push({ name: role.name, color });
@@ -852,7 +887,7 @@ client.on('interactionCreate', async interaction => {
         const nextMenu = new StringSelectMenuBuilder()
           .setCustomId('role_create_color_pick')
           .setPlaceholder('اختر لون الرتبة التالية')
-          .addOptions(roleColorPalette().map(([label, value]) => ({ label, value, description: value })));
+          .addOptions(roleColorPalette().map(([label, value]) => ({ label, value, description: value, default: value.toLowerCase() === String(entry.defaultColor || rankDefaultColor(entry.groupTitle)).toLowerCase() }))));
         return interaction.update({
           content: 'تم إنشاء **' + role.name + '** بلون ' + color + '.\\nاختر لون الرتبة التالية **' + (typeof pending.names[pending.index] === 'string' ? pending.names[pending.index] : pending.names[pending.index].name) + '** (' + (pending.index + 1) + '/' + pending.names.length + ').',
           components: [row(nextMenu)]
@@ -1128,7 +1163,7 @@ client.on('interactionCreate', async interaction => {
           const groupIndex = chosenTitles.findIndex(x=>x.toLowerCase()===title.toLowerCase());
           if (groupIndex < 0) return interaction.reply({ content:'العنوان «'+title+'» غير موجود ضمن العناوين التي اخترتها.',ephemeral:true});
           if (!name || name.length > 100) return interaction.reply({ content:'اسم رتبة فارغ أو أطول من 100 حرف.',ephemeral:true});
-          children.push({name,groupIndex,groupTitle:groups[groupIndex].title});
+          children.push({name,groupIndex,groupTitle:groups[groupIndex].title,defaultColor:rankDefaultColor(groups[groupIndex].title)});
         }
         const names = children.map(x=>x.name);
         const existing = new Set(interaction.guild.roles.cache.map(r=>r.name.toLowerCase()));
@@ -1149,7 +1184,8 @@ client.on('interactionCreate', async interaction => {
         saveDb();
         pendingRoleCreations.set(interaction.user.id,{names:children,index:0,created:[],groups});
         const first = children[0];
-        const menu = new StringSelectMenuBuilder().setCustomId('role_create_color_pick').setPlaceholder('اختر لون الرتبة الأولى').addOptions(roleColorPalette().map(([label,value])=>({label,value,description:value})));
+        const firstDefault = first.defaultColor || rankDefaultColor(first.groupTitle);
+        const menu = new StringSelectMenuBuilder().setCustomId('role_create_color_pick').setPlaceholder('اختر لون الرتبة الأولى').addOptions(roleColorPalette().map(([label,value])=>({label,value,description:value,default:value.toLowerCase()===firstDefault.toLowerCase()})));
         return interaction.reply({content:'تم تجهيز **'+children.length+'** رتبة تحت **'+groups.length+'** عنوان رئيسي. اختر لون كل رتبة على حدة.\n'+children.map(x=>'• '+x.name+' ← '+x.groupTitle).join('\n')+'\n\nلون الرتبة الأولى: **'+first.name+'**',components:[row(menu)],ephemeral:true});
       }
       if (id === 'rank_header_color_modal') {
