@@ -28,6 +28,7 @@ const pendingRoleGroups = new Map();
 const pendingRoleCreations = new Map();
 const pendingRankAdds = new Map();
 const pendingVisibility = new Map();
+const pendingRoleConfig = new Map();
 
 function roleColorPalette() {
   return [
@@ -613,9 +614,29 @@ client.on('interactionCreate', async interaction => {
           row(button('budget_view_btn','عرض الميزانية'),button('budget_add_btn','إيداع للميزانية',ButtonStyle.Success),button('budget_spend_btn','تسجيل مصروف',ButtonStyle.Secondary))
         ]});
       }
+      if (id === 'roles_delete_all') {
+        if (!adminOnly(interaction)) return;
+        const candidates = interaction.guild.roles.cache.filter(role => role.id !== interaction.guild.id && !role.managed && role.editable);
+        return interaction.reply({ ephemeral: true, embeds: [panelEmbed('تأكيد حذف الرتب القديمة', 'سيتم حذف **' + candidates.size + '** رتبة قابلة للإدارة. لن تُحذف @everyone أو الرتب المُدارة من Discord أو الرتب الأعلى من رتبة البوت. هذا الإجراء لا يمكن التراجع عنه.')], components: [row(button('roles_delete_all_confirm', 'تأكيد حذف الرتب', ButtonStyle.Danger), button('roles_delete_all_cancel', 'إلغاء', ButtonStyle.Secondary))] });
+      }
+      if (id === 'roles_delete_all_cancel') {
+        return interaction.update({ content: 'تم إلغاء حذف الرتب. لم يتغير شيء.', embeds: [], components: [] });
+      }
+      if (id === 'roles_delete_all_confirm') {
+        if (!adminOnly(interaction)) return;
+        await interaction.deferReply({ ephemeral: true });
+        const roles = interaction.guild.roles.cache.filter(role => role.id !== interaction.guild.id && !role.managed && role.editable);
+        let deleted = 0, failed = 0;
+        for (const role of roles.values()) {
+          try { await role.delete('NIGHT CITY role reset confirmed by administrator'); deleted++; }
+          catch { failed++; }
+        }
+        logAction(interaction.user.id, 'حذف الرتب القديمة', 'حذف ' + deleted + '، تعذر ' + failed);
+        return interaction.editReply({ content: 'اكتمل حذف الرتب القابلة للإدارة: **' + deleted + '**. تعذر حذف: **' + failed + '**. @everyone والرتب المُدارة والرتب الأعلى من البوت بقيت كما هي.' });
+      }
       if (id === 'server_menu') {
         if (!adminOnly(interaction)) return;
-        return interaction.reply({ephemeral:true,embeds:[panelEmbed('إدارة السيرفر','إنشاء قسم مع عدة قنوات، أو إنشاء قناة منفردة، وإدارة رتب ديسكورد من لوحة القطاعات والرتب.')],components:[row(button('server_full_setup','إنشاء سيرفر كامل',ButtonStyle.Success)),row(button('server_structure_btn','إنشاء قسم وقنواته',ButtonStyle.Secondary),button('channel_create','إنشاء قناة',ButtonStyle.Primary))]});
+        return interaction.reply({ephemeral:true,embeds:[panelEmbed('إدارة السيرفر','إنشاء قسم مع عدة قنوات، أو إنشاء قناة منفردة، وإدارة رتب ديسكورد من لوحة القطاعات والرتب.')],components:[row(button('discord_role_create','إنشاء رتب بالنسخ واللصق',ButtonStyle.Success),button('roles_delete_all','حذف الرتب القديمة',ButtonStyle.Danger)),row(button('server_structure_btn','إنشاء قسم وقنواته',ButtonStyle.Secondary),button('channel_create','إنشاء قناة',ButtonStyle.Primary))]});
       }
       if (id === 'design_menu') {
         if (!adminOnly(interaction)) return;
@@ -695,10 +716,9 @@ client.on('interactionCreate', async interaction => {
         return interaction.showModal(modal);
       }
       if (id === 'discord_role_create') {
-        return safeReply(interaction, { content: '👑 إنشاء الرتب وألوانها متروك لك؛ البوت لا ينشئ أو يعدل أو يحذف الرتب.', ephemeral: true });
         if (!adminOnly(interaction)) return;
-        const modal = new ModalBuilder().setCustomId('discord_role_create_modal').setTitle('إضافة الرتب');
-        modal.addComponents(row(new TextInputBuilder().setCustomId('role_names').setLabel('كل سطر يمثل رتبة مستقلة').setStyle(TextInputStyle.Paragraph).setPlaceholder('مدير\nنائب مدير\nمشرف').setRequired(true).setMaxLength(1800)));
+        const modal = new ModalBuilder().setCustomId('discord_role_create_modal').setTitle('إنشاء رتب متعددة');
+        modal.addComponents(row(new TextInputBuilder().setCustomId('role_names').setLabel('كل سطر يمثل رتبة مستقلة').setStyle(TextInputStyle.Paragraph).setPlaceholder('╔══『 👑 الإدارة 』══╗\\n╔══『 🛡️ الإشراف 』══╗').setRequired(true).setMaxLength(1800)));
         return interaction.showModal(modal);
       }
       if (id === 'discord_role_finish') {
@@ -832,7 +852,6 @@ client.on('interactionCreate', async interaction => {
     }
 
     if (interaction.isStringSelectMenu() && interaction.customId === 'role_create_color_pick') {
-      return interaction.reply({ content: '👑 إدارة الرتب متروكة لك. لم يتم إنشاء أي رتبة.', ephemeral: true });
       if (!adminOnly(interaction)) return;
       const pending = pendingRoleCreations.get(interaction.user.id);
       if (!pending || !Array.isArray(pending.names) || pending.index >= pending.names.length) {
@@ -878,7 +897,6 @@ client.on('interactionCreate', async interaction => {
     }
 
     if (interaction.isStringSelectMenu() && interaction.customId === 'role_edit_pick') {
-      return interaction.reply({ content: '👑 إدارة الرتب متروكة لك. لم يتم تعديل أي رتبة.', ephemeral: true });
       if (!adminOnly(interaction)) return;
       const role = interaction.guild.roles.cache.get(interaction.values[0]);
       if (!role || role.managed) return interaction.reply({ content: 'تعذر العثور على الرتبة أو لا يمكن تعديلها.', ephemeral: true });
@@ -890,7 +908,6 @@ client.on('interactionCreate', async interaction => {
       return interaction.showModal(modal);
     }
     if (interaction.isStringSelectMenu() && interaction.customId === 'role_group_pick') {
-      return interaction.reply({ content: '👑 ألوان الرتب متروكة لك. لم يتم تغيير أي لون.', ephemeral: true });
       if (!adminOnly(interaction)) return;
       pendingRoleGroups.set(interaction.user.id, interaction.values);
       const modal = new ModalBuilder().setCustomId('role_group_modal').setTitle('حفظ مجموعة الرتب');
@@ -1028,7 +1045,6 @@ client.on('interactionCreate', async interaction => {
         return startVisibilityFlow(interaction, { kind: 'channel', channelName: name, channelType: type, categoryId });
       }
       if (id === 'discord_role_create_modal') {
-        return interaction.reply({ content: '👑 إدارة الرتب متروكة لك. لم يتم إنشاء أي رتبة.', ephemeral: true });
         if (!adminOnly(interaction)) return;
         const raw = interaction.fields.getTextInputValue('role_names');
         const names = [...new Set(raw.split(/\r?\n/).map(x => x.trim()).filter(Boolean))];
@@ -1061,7 +1077,6 @@ client.on('interactionCreate', async interaction => {
         return interaction.reply({ content: 'تم حفظ لون اللوحات ' + color + '، ' + (glow === 'on' ? 'وتم تفعيل الزخرفة اللامعة ✦ في عناوين اللوحات.' : 'وتم إيقاف الزخرفة اللامعة في عناوين اللوحات.') + ' ملاحظة: هذا تأثير بصري زخرفي داخل رسائل البوت، وليس توهجًا حقيقيًا لرتب Discord.', ephemeral: true });
       }
       if (id.startsWith('role_edit_modal_')) {
-        return interaction.reply({ content: '👑 إدارة الرتب متروكة لك. لم يتم تعديل أي رتبة.', ephemeral: true });
         if (!adminOnly(interaction)) return;
         const roleId = id.slice('role_edit_modal_'.length);
         const role = interaction.guild.roles.cache.get(roleId);
@@ -1073,7 +1088,6 @@ client.on('interactionCreate', async interaction => {
         return interaction.reply({ content: 'تم تعديل الرتبة: ' + name + ' — ' + color, ephemeral: true });
       }
       if (id === 'role_group_modal') {
-        return interaction.reply({ content: '👑 ألوان الرتب متروكة لك. لم يتم تغيير أي لون.', ephemeral: true });
         if (!adminOnly(interaction)) return;
         const roleIds = pendingRoleGroups.get(interaction.user.id) || [];
         pendingRoleGroups.delete(interaction.user.id);
