@@ -463,7 +463,7 @@ client.on('interactionCreate', async interaction => {
         applications: { title: 'طلبات الانضمام', actions: [['apply_open','تقديم طلب انضمام'],['applications_view','مراجعة الطلبات']] },
         finance: { title: 'البنك والميزانية', actions: [['bank_balance_btn','عرض رصيدي'],['bank_transfer_btn','تحويل رصيد'],['bank_add_btn','إضافة رصيد'],['bank_deduct_btn','خصم رصيد'],['budget_view_btn','عرض الميزانية'],['budget_add_btn','إيداع للميزانية'],['budget_spend_btn','تسجيل مصروف']] },
         fleet: { title: 'الأسطول', actions: [['fleet_list_btn','عرض المركبات'],['fleet_add_btn','إضافة مركبة']] },
-        server: { title: 'إدارة السيرفر', actions: [['server_full_setup','🏙️ إنشاء سيرفر كامل'],['server_structure_btn','🏗️ إنشاء قسم وقنواته'],['channel_create','➕ إنشاء قناة']] },
+        server: { title: 'إدارة السيرفر والرتب', actions: [['discord_role_create','إنشاء رتب متعددة بالنسخ واللصق'],['roles_configure','تحديد صلاحيات وظهور الرتب'],['role_edit','تعديل اسم ولون رتبة'],['role_group','توحيد لون عدة رتب'],['server_structure_btn','إنشاء قسم وقنواته'],['channel_create','إنشاء قناة']] },
         design: { title: 'التصميم', actions: [['panel_image','تغيير صورة اللوحات'],['panel_style','تغيير الألوان والزخرفة']] },
         services: { title: 'خدمات الأعضاء', actions: [['tickets_panel','إعداد ونشر التذاكر'],['activation_panel','نشر لوحة التفعيل'],['identity_panel','نشر لوحة الهويات'],['activation_review','مراجعة طلبات التفعيل'],['summons_create','إرسال استدعاء'],['welcome_setup','إعداد الترحيب']] },
         rules: { title: 'قوانين القطاعات', actions: [['sector_rules_edit','إضافة / تعديل قوانين قطاع'],['sector_rules_view','عرض قوانين قطاع'],['sector_rules_publish','نشر قوانين قطاع']] },
@@ -756,7 +756,6 @@ client.on('interactionCreate', async interaction => {
         return interaction.showModal(modal);
       }
       if (id === 'role_edit' || id === 'role_group') {
-        return safeReply(interaction, { content: '👑 إدارة الرتب وألوانها متروكة لك؛ لن يغيّر البوت أي رتبة.', ephemeral: true });
         if (!adminOnly(interaction)) return;
         const roles = interaction.guild.roles.cache.filter(r => r.id !== interaction.guild.id && !r.managed).sort((a,b) => b.position-a.position).first(25);
         if (!roles.length) return safeReply(interaction, { content: 'لا توجد رتب قابلة للإدارة.', ephemeral: true });
