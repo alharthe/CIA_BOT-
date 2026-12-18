@@ -910,7 +910,7 @@ client.on('interactionCreate', async interaction => {
       for (const value of interaction.values) permissions |= BigInt(value);
       await role.setPermissions(permissions, 'Role permissions configured by server administrator');
       pendingRoleConfig.set(interaction.user.id, { roleId: role.id, stage: 'visible' });
-      const menu = new ChannelSelectMenuBuilder().setCustomId('roles_visible_channels').setPlaceholder('اختر القنوات التي تظهر لهذه الرتبة').setMinValues(1).setMaxValues(25).setChannelTypes(ChannelType.GuildText, ChannelType.GuildVoice);
+      const menu = new ChannelSelectMenuBuilder().setCustomId('roles_visible_channels').setPlaceholder('اختر القنوات التي تظهر لهذه الرتبة').setMinValues(1).setMaxValues(25).setChannelTypes(ChannelType.GuildText, ChannelType.GuildVoice, ChannelType.GuildCategory);
       return interaction.update({ embeds: [panelEmbed('قنوات الظهور — ' + role.name, 'اختر القنوات التي تريد السماح لهذه الرتبة برؤيتها. بعدها ستحدد القنوات المخفية عنها.')], components: [row(menu)] });
     }
     if (interaction.isChannelSelectMenu() && interaction.customId === 'roles_visible_channels') {
@@ -933,11 +933,11 @@ client.on('interactionCreate', async interaction => {
       for (const channelId of visible) {
         if (hidden.has(channelId)) continue;
         const channel = interaction.guild.channels.cache.get(channelId);
-        if (channel) await channel.permissionOverwrites.edit(role.id, { ViewChannel: true }, { reason: 'Role channel visibility configured' });
+        if (channel) await channel.permissionOverwrites.edit(role.id, { ViewChannel: true }, 'Role channel visibility configured');
       }
       for (const channelId of hidden) {
         const channel = interaction.guild.channels.cache.get(channelId);
-        if (channel) await channel.permissionOverwrites.edit(role.id, { ViewChannel: false }, { reason: 'Role channel visibility configured' });
+        if (channel) await channel.permissionOverwrites.edit(role.id, { ViewChannel: false }, 'Role channel visibility configured');
       }
       pendingRoleConfig.delete(interaction.user.id);
       logAction(interaction.user.id, 'إعداد صلاحيات وظهور رتبة', role.name + ' — ظاهرة: ' + visible.size + ' — مخفية: ' + hidden.size);
