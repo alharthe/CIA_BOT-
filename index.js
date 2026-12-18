@@ -458,7 +458,7 @@ client.on('interactionCreate', async interaction => {
         staff: { title: 'الموظفون', actions: [['staff_add','تسجيل موظف'],['staff_view','عرض ملف موظف'],['staff_update','تعديل / ترقية موظف'],['staff_remove','إنهاء خدمة موظف']] },
         org: { title: 'القطاعات والرتب', actions: [['sector_add','إضافة قطاع'],['rank_group_add','إضافة عنوان للرتب'],['rank_add','إضافة رتبة داخل عنوان'],['channel_create','إنشاء قناة'],['org_refresh','عرض القطاعات والرتب'],['panel_image','تغيير صورة اللوحات'],['panel_style','الألوان والزخرفة']] },
         attendance: { title: 'الحضور والانصراف', actions: [['clock_in','تسجيل حضور'],['clock_out','تسجيل انصراف']] },
-        applications: { title: 'طلبات الانضمام', actions: [['apply_open','تقديم طلب انضمام'],['applications_view','مراجعة الطلبات']] },
+        trips: { title: '✈️ الرحلات والتقارير', actions: [['trip_finish','إنهاء رحلة وكتابة التقرير'],['gang_manage','إدارة العصابات']] },\n        applications: { title: 'طلبات الانضمام', actions: [['apply_open','تقديم طلب انضمام'],['applications_view','مراجعة الطلبات']] },
         finance: { title: 'البنك والميزانية', actions: [['bank_balance_btn','عرض رصيدي'],['bank_transfer_btn','تحويل رصيد'],['bank_add_btn','إضافة رصيد'],['bank_deduct_btn','خصم رصيد'],['budget_view_btn','عرض الميزانية'],['budget_add_btn','إيداع للميزانية'],['budget_spend_btn','تسجيل مصروف']] },
         fleet: { title: 'الأسطول', actions: [['fleet_list_btn','عرض المركبات'],['fleet_add_btn','إضافة مركبة']] },
         server: { title: 'إدارة السيرفر', actions: [['server_full_setup','🏙️ إنشاء سيرفر كامل'],['server_structure_btn','🏗️ إنشاء قسم وقنواته'],['channel_create','➕ إنشاء قناة']] },
@@ -475,7 +475,7 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.isButton() && interaction.customId === 'cia_more') {
       const menu = new StringSelectMenuBuilder().setCustomId('cia_category_select').setPlaceholder('اضغط هنا لاختيار القسم').addOptions([
-        { label: 'الموظفون', value: 'staff', description: 'إدارة ملفات الموظفين والترقيات' },
+        { label: 'الموظفون', value: 'staff', description: 'إدارة ملفات الموظفين والترقيات' },\n        { label: '✈️ الرحلات والتقارير', value: 'trips', description: 'إنهاء الرحلات وحفظ تقارير الجهات وإدارة العصابات' },
         { label: 'القطاعات والرتب', value: 'org', description: 'إدارة القطاعات والرتب والقنوات' },
         { label: 'الحضور والانصراف', value: 'attendance', description: 'تسجيل بداية ونهاية الدوام' },
         { label: 'طلبات الانضمام', value: 'applications', description: 'التقديم ومراجعة الطلبات' },
@@ -554,6 +554,24 @@ client.on('interactionCreate', async interaction => {
         logAction(interaction.user.id, 'إعادة بناء هيكل NIGHT CITY', 'حذف ' + deleted + ' قناة/قسم وإنشاء الهيكل الجديد');
         const summary = '🗑️ العناصر القديمة المحذوفة: **' + deleted + '**\n🏗️ تم إنشاء الأقسام العامة والجهات المستقلة وقنواتها الصوتية.\n👥 الجهات: C.I.A، وزارة الداخلية، ' + db.gangs.join('، ') + '.\n✈️ الرحلات: أخبار الرحلات، الرحلات الحالية، سجل الرحلات.\n👑 الرتب وألوانها لم يتم لمسها.';
         return interaction.editReply({ embeds: [panelEmbed(failed.length ? 'اكتمل الإنشاء مع تنبيهات' : 'تم إنشاء NIGHT CITY', summary + (failed.length ? '\n\n⚠️ تعذر حذف بعض العناصر:\n' + failed.slice(0,8).join('\n') : ''))], components: [] });
+      }
+      if (id === 'trip_finish') {
+        if (!adminOnly(interaction)) return;
+        const modal = new ModalBuilder().setCustomId('trip_report_modal').setTitle('✈️ تقرير انتهاء الرحلة');
+        modal.addComponents(
+          row(new TextInputBuilder().setCustomId('trip_general').setLabel('🗺️ ماذا حدث في الرحلة؟').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(900)),
+          row(new TextInputBuilder().setCustomId('trip_ministry').setLabel('🛡️ وزارة الداخلية: الأحداث والأشخاص').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(900)),
+          row(new TextInputBuilder().setCustomId('trip_cia').setLabel('🕵️ C.I.A: الأحداث والأشخاص').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(900)),
+          row(new TextInputBuilder().setCustomId('trip_gangs').setLabel('🏴 العصابات: لكل عصابة الأحداث والأشخاص').setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(1800)),
+          row(new TextInputBuilder().setCustomId('trip_summary').setLabel('📋 ملخص ونتيجة الرحلة').setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(700))
+        );
+        return interaction.showModal(modal);
+      }
+      if (id === 'gang_manage') {
+        if (!adminOnly(interaction)) return;
+        const modal = new ModalBuilder().setCustomId('gang_manage_modal').setTitle('🏴 إدارة العصابات');
+        modal.addComponents(row(new TextInputBuilder().setCustomId('gang_names').setLabel('اسم كل عصابة في سطر (احذف السطر لحذفها)').setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(900).setValue((db.gangs || []).join('\n'))));
+        return interaction.showModal(modal);
       }
       if (id === 'cia_test_mode') {
         return interaction.reply({ ephemeral: true, embeds: [panelEmbed('وضع تجربة الأوامر', 'هذا الوضع للمعاينة فقط. اختر قسمًا لترى أسماء أوامره وما يظهر عند فتحها. لن يتم إنشاء أو حذف أو تعديل أي شيء.')], components: [
@@ -947,6 +965,39 @@ client.on('interactionCreate', async interaction => {
         if(db.fleet.some(v=>v.plate.toLowerCase()===plate.toLowerCase())) return interaction.reply({content:'رقم اللوحة مسجل مسبقًا.',ephemeral:true});
         db.fleet.push({name,plate,assignedTo:null,createdAt:new Date().toISOString()}); saveDb(); logAction(interaction.user.id,'إضافة مركبة للأسطول',name+' — '+plate);
         return interaction.reply({content:'تمت إضافة المركبة **'+name+'** إلى الأسطول.',ephemeral:true});
+      }
+      if (id === 'trip_report_modal') {
+        if (!adminOnly(interaction)) return;
+        const report = {
+          id: String(Date.now()), createdAt: new Date().toISOString(), createdBy: interaction.user.id,
+          general: interaction.fields.getTextInputValue('trip_general'),
+          ministry: interaction.fields.getTextInputValue('trip_ministry'),
+          cia: interaction.fields.getTextInputValue('trip_cia'),
+          gangs: interaction.fields.getTextInputValue('trip_gangs'),
+          summary: interaction.fields.getTextInputValue('trip_summary')
+        };
+        db.tripReports = db.tripReports || [];
+        db.tripReports.unshift(report); db.tripReports = db.tripReports.slice(0,100); saveDb();
+        const embed = panelEmbed('✈️ تقرير انتهاء رحلة', [
+          '🗺️ **أحداث الرحلة العامة**\n' + report.general,
+          '🛡️ **وزارة الداخلية — الأحداث والأشخاص**\n' + report.ministry,
+          '🕵️ **C.I.A — الأحداث والأشخاص**\n' + report.cia,
+          (db.gangs || []).length ? '🏴 **العصابات — ' + db.gangs.join('، ') + '**\n' + (report.gangs || 'لم يتم تسجيل تفاصيل.') : '🏴 **العصابات:** لا توجد عصابات مضافة.',
+          '📋 **الملخص والنتيجة**\n' + (report.summary || 'لم يضف ملخص.')
+        ].join('\n\n'));
+        const logChannel = interaction.guild.channels.cache.find(c => c.name === '📋・سجل-الرحلات' && c.isTextBased());
+        if (logChannel) await logChannel.send({ embeds: [embed] });
+        logAction(interaction.user.id, 'إنهاء رحلة وحفظ تقرير', report.id);
+        return interaction.reply({ content: logChannel ? '✅ تم حفظ التقرير ونشره في ' + logChannel + '.' : '✅ تم حفظ التقرير في قاعدة بيانات البوت، لكن لم أجد قناة سجل الرحلات للنشر.', ephemeral: true });
+      }
+      if (id === 'gang_manage_modal') {
+        if (!adminOnly(interaction)) return;
+        const names = [...new Set(interaction.fields.getTextInputValue('gang_names').split(/\\r?\\n/).map(x => x.trim()).filter(Boolean))];
+        if (names.length > 20 || names.some(x => x.length > 80)) return interaction.reply({ content: '⚠️ الحد الأقصى 20 عصابة، و80 حرفًا للاسم الواحد.', ephemeral: true });
+        const previous = db.gangs || [];
+        db.gangs = names; saveDb();
+        logAction(interaction.user.id, 'تحديث قائمة العصابات', 'قبل: ' + previous.join('، ') + ' | بعد: ' + names.join('، '));
+        return interaction.reply({ content: '✅ تم تحديث العصابات. الحالية: ' + (names.join('، ') || 'لا توجد عصابات') + '\\nالتغيير يؤثر على التقارير الجديدة فقط؛ التقارير القديمة تبقى محفوظة.', ephemeral: true });
       }
       if (id === 'server_structure_modal') {
         if (!adminOnly(interaction)) return;
