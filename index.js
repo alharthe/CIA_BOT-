@@ -536,9 +536,14 @@ client.on('interactionCreate', async interaction => {
         const agencies = ['C.I.A','وزارة الداخلية'];
         for (const gang of (db.gangs || ['العصابات الأولى','العصابات الثانية','العصابات الثالثة'])) agencies.push(gang);
         db.gangs = agencies.filter(x => x.startsWith('العصابات'));
+        const decorateChannelName = (raw) => {
+          const parts = raw.split('・');
+          if (parts.length > 1) return '『' + parts[0] + '』・『' + parts.slice(1).join('・') + '』';
+          return '『✦』・『' + raw + '』';
+        };
         for (const [categoryName, channels] of publicPlan) {
           const category = await guild.channels.create({ name: categoryName, type: ChannelType.GuildCategory, reason: 'NIGHT CITY full server setup' });
-          for (const [name,type] of channels) await guild.channels.create({ name, type: type === 'voice' ? ChannelType.GuildVoice : ChannelType.GuildText, parent: category.id, reason: 'NIGHT CITY full server setup' });
+          for (const [name,type] of channels) await guild.channels.create({ name: decorateChannelName(name), type: type === 'voice' ? ChannelType.GuildVoice : ChannelType.GuildText, parent: category.id, reason: 'NIGHT CITY full server setup' });
         }
         for (const agency of agencies) {
           const privateOverwrites = [
@@ -546,10 +551,10 @@ client.on('interactionCreate', async interaction => {
             ...guild.roles.cache.filter(role => role.permissions.has(PermissionFlagsBits.Administrator)).map(role => ({ id: role.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.Connect, PermissionFlagsBits.Speak] }))
           ];
           const category = await guild.channels.create({ name: '「 🏢 」・『 ' + agency + ' 』', type: ChannelType.GuildCategory, permissionOverwrites: privateOverwrites, reason: 'NIGHT CITY private agency setup' });
-          for (const [name,type] of agencyChannels) await guild.channels.create({ name, type: type === 'voice' ? ChannelType.GuildVoice : ChannelType.GuildText, parent: category.id, permissionOverwrites: privateOverwrites, reason: 'NIGHT CITY private agency setup' });
+          for (const [name,type] of agencyChannels) await guild.channels.create({ name: decorateChannelName(name), type: type === 'voice' ? ChannelType.GuildVoice : ChannelType.GuildText, parent: category.id, permissionOverwrites: privateOverwrites, reason: 'NIGHT CITY private agency setup' });
         }
         const ownerCategory = await guild.channels.create({ name: '「 👑 」・『 إدارة المالك 』', type: ChannelType.GuildCategory, permissionOverwrites: [{ id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] }, { id: guild.ownerId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageChannels] }, { id: client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageChannels] }], reason: 'NIGHT CITY owner area' });
-        for (const name of ['👑・لوحة-المالك','⚙️・إعدادات-المالك','📋・سجل-المالك']) await guild.channels.create({ name, type: ChannelType.GuildText, parent: ownerCategory.id, reason: 'NIGHT CITY owner area' });
+        for (const name of ['👑・لوحة-المالك','⚙️・إعدادات-المالك','📋・سجل-المالك']) await guild.channels.create({ name: decorateChannelName(name), type: ChannelType.GuildText, parent: ownerCategory.id, reason: 'NIGHT CITY owner area' });
         db.tripReports = db.tripReports || [];
         saveDb();
         logAction(interaction.user.id, 'إعادة بناء هيكل NIGHT CITY', 'حذف ' + deleted + ' قناة/قسم وإنشاء الهيكل الجديد');
