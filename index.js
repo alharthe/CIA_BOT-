@@ -482,6 +482,7 @@ client.on('interactionCreate', async interaction => {
     if (interaction.isButton() && interaction.customId === 'cia_more') {
       const menu = new StringSelectMenuBuilder().setCustomId('cia_category_select').setPlaceholder('اضغط هنا لاختيار القسم').addOptions([
         { label: 'الموظفون', value: 'staff', description: 'إدارة ملفات الموظفين والترقيات' },
+        { label: 'الهيكل الإداري والقطاعات والرتب', value: 'org', description: 'إضافة القطاعات والعناوين والرتب وتغيير لون العناوين' },
         { label: '✈️ الرحلات والتقارير', value: 'trips', description: 'إنهاء الرحلات وحفظ تقارير الجهات وإدارة العصابات' },
         { label: 'الحضور والانصراف', value: 'attendance', description: 'تسجيل بداية ونهاية الدوام' },
         { label: 'طلبات الانضمام', value: 'applications', description: 'التقديم ومراجعة الطلبات' },
