@@ -729,10 +729,10 @@ client.on('interactionCreate', async interaction => {
         const groups = db.rankGroups || [];
         if (!groups.length) return safeReply(interaction, { content: 'لا توجد مجموعات رتب محفوظة لحذفها.', ephemeral: true });
         const menu = new StringSelectMenuBuilder().setCustomId('rank_group_delete_pick')
-          .setPlaceholder('اختر مجموعة الرتب المراد حذفها')
-          .setMinValues(1).setMaxValues(1)
-          .addOptions(groups.slice(0,25).map((g,i)=>({ label:String(g.title).slice(0,100), value:String(i), description:'حذف العنوان والرتب التابعة له' })));
-        return safeReply(interaction, { ephemeral:true, embeds:[panelEmbed('حذف مجموعة رتب كاملة', 'اختر العنوان. سيحذف البوت فقط الرتب المسجلة داخل هذه المجموعة وعنوانها، ولن يلمس الرتب الأخرى.')], components:[row(menu)] });
+          .setPlaceholder('اختر عنوانًا أو عدة عناوين للحذف')
+          .setMinValues(1).setMaxValues(Math.min(25, groups.length))
+          .addOptions(groups.slice(0,25).map((g,i)=>({ label:String(g.title).slice(0,100), value:String(i), description:'حذف العنوان وجميع الرتب التابعة له' })));
+        return safeReply(interaction, { ephemeral:true, embeds:[panelEmbed('الحذف السريع للعناوين', 'اختر عنوانًا واحدًا أو عدة عناوين. سيعرض البوت ملخصًا ثم يطلب التأكيد قبل حذف العناوين ورتبها التابعة فقط.')], components:[row(menu)] });
       }
       if (id === 'rank_group_add') {
         if (!adminOnly(interaction)) return;
@@ -881,12 +881,13 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.isStringSelectMenu() && interaction.customId === 'rank_group_delete_pick') {
       if (!adminOnly(interaction)) return;
-      const groupIndex = Number(interaction.values[0]);
-      const group = db.rankGroups?.[groupIndex];
-      if (!group) return interaction.reply({ content:'لم يتم العثور على مجموعة الرتب.', ephemeral:true });
-      pendingRankGroupDeletes.set(interaction.user.id, group.title);
-      const childNames = (group.ranks || []).map(x => typeof x === 'string' ? x : x.name).filter(Boolean);
-      return interaction.reply({ ephemeral:true, embeds:[panelEmbed('تأكيد حذف مجموعة الرتب', 'المجموعة: **'+group.title+'**\\nعدد الرتب التابعة: **'+childNames.length+'**\\nسيتم حذف الرتب المسجلة لهذه المجموعة وعنوانها فقط. لا يمكن التراجع عن حذف رتب Discord.')], components:[row(button('rank_group_delete_confirm','تأكيد حذف المجموعة',ButtonStyle.Danger),button('rank_group_delete_cancel','إلغاء',ButtonStyle.Secondary))] });
+      const selectedGroups = interaction.values.map(value => db.rankGroups?.[Number(value)]).filter(Boolean);
+      if (!selectedGroups.length) return interaction.reply({ content:'لم يتم العثور على العناوين المختارة.', ephemeral:true });
+      const selectedTitles = selectedGroups.map(group => group.title);
+      pendingRankGroupDeletes.set(interaction.user.id, selectedTitles);
+      const summary = selectedGroups.map(group => '• **'+group.title+'** — '+(group.ranks || []).length+' رتبة').join('\\n');
+      const totalRanks = selectedGroups.reduce((sum, group) => sum + (group.ranks || []).length, 0);
+      return interaction.reply({ ephemeral:true, embeds:[panelEmbed('تأكيد الحذف السريع', 'العناوين المحددة:\\n'+summary+'\\n\\nإجمالي الرتب التابعة: **'+totalRanks+'**\\nسيتم حذف رتب Discord المسجلة لهذه العناوين وعناوينها فقط. لا يمكن التراجع عن الحذف.')], components:[row(button('rank_group_delete_confirm','تأكيد حذف المحدد',ButtonStyle.Danger),button('rank_group_delete_cancel','إلغاء',ButtonStyle.Secondary))] });
     }
 
     if (interaction.isButton() && interaction.customId === 'rank_group_delete_cancel') {
@@ -896,29 +897,35 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.isButton() && interaction.customId === 'rank_group_delete_confirm') {
       if (!adminOnly(interaction)) return;
-      const title = pendingRankGroupDeletes.get(interaction.user.id);
+      const titles = pendingRankGroupDeletes.get(interaction.user.id);
       pendingRankGroupDeletes.delete(interaction.user.id);
-      const groupIndex = (db.rankGroups || []).findIndex(g => g.title === title);
-      if (groupIndex < 0) return interaction.update({ content:'المجموعة لم تعد موجودة. لم يتم حذف شيء.', embeds:[], components:[] });
+      if (!Array.isArray(titles) || !titles.length) return interaction.update({ content:'انتهى طلب الحذف. لم يتم حذف شيء؛ أعد الاختيار.', embeds:[], components:[] });
+      const selected = (db.rankGroups || []).filter(group => titles.includes(group.title));
+      if (!selected.length) return interaction.update({ content:'العناوين لم تعد موجودة. لم يتم حذف شيء.', embeds:[], components:[] });
       await interaction.deferUpdate();
-      const group = db.rankGroups[groupIndex];
       const ids = new Set();
-      if (group.roleId) ids.add(group.roleId);
-      for (const item of (group.ranks || [])) if (item && typeof item === 'object' && item.roleId) ids.add(item.roleId);
+      const names = new Set();
+      for (const group of selected) {
+        if (group.roleId) ids.add(group.roleId);
+        for (const item of (group.ranks || [])) {
+          const name = typeof item === 'string' ? item : item?.name;
+          if (name) names.add(String(name).toLowerCase());
+          if (item && typeof item === 'object' && item.roleId) ids.add(item.roleId);
+        }
+      }
       let deleted = 0, skipped = 0;
       for (const roleId of ids) {
         const role = interaction.guild.roles.cache.get(roleId);
         if (!role) { skipped++; continue; }
         if (role.managed || !role.editable || role.id === interaction.guild.id) { skipped++; continue; }
-        try { await role.delete('C.I.A administrator deleted rank group: '+title); deleted++; }
+        try { await role.delete('C.I.A administrator deleted selected rank groups: '+titles.join(', ')); deleted++; }
         catch { skipped++; }
       }
-      const names = new Set((group.ranks || []).map(x => String(typeof x === 'string' ? x : x.name || '').toLowerCase()).filter(Boolean));
       db.ranks = (db.ranks || []).filter(name => !names.has(String(name).toLowerCase()));
-      db.rankGroups.splice(groupIndex,1);
+      db.rankGroups = (db.rankGroups || []).filter(group => !titles.includes(group.title));
       saveDb();
-      logAction(interaction.user.id,'حذف مجموعة رتب كاملة',title+' — حذف '+deleted+' وتعذر '+skipped);
-      return interaction.editReply({ content:'تم حذف مجموعة **'+title+'** من إعدادات البوت.\\nرتب Discord المحذوفة: **'+deleted+'**\\nالرتب التي تعذر حذفها أو لم تعد موجودة: **'+skipped+'**.' , embeds:[], components:[] });
+      logAction(interaction.user.id,'حذف سريع لمجموعات الرتب',titles.join('، ')+' — حذف '+deleted+' وتعذر '+skipped);
+      return interaction.editReply({ content:'اكتمل الحذف المحدد.\\nالعناوين المحذوفة من لوحة البوت: **'+selected.length+'**\\nرتب Discord المحذوفة: **'+deleted+'**\\nالرتب التي تعذر حذفها أو لم تعد موجودة: **'+skipped+'**.' , embeds:[], components:[] });
     }
 
     if (interaction.isStringSelectMenu() && interaction.customId === 'role_create_titles_pick') {
