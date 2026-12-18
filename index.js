@@ -1152,7 +1152,7 @@ client.on('interactionCreate', async interaction => {
           const roleId = item && typeof item === 'object' ? item.roleId : null;
           const name = typeof item === 'string' ? item : item?.name;
           return (roleId && interaction.guild.roles.cache.get(roleId)) || (name && interaction.guild.roles.cache.find(r => r.name === name));
-        }).filter((role,index,all) => role && all.findIndex(x => x.id === role.id) === index);
+        }).filter((role,index,all) => role && all.findIndex(x => x && x.id === role.id) === index);
         let changed = 0, skipped = 0;
         for (const role of roles) {
           if (role.managed || !role.editable || role.id === interaction.guild.id) { skipped++; continue; }
