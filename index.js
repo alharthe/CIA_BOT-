@@ -966,8 +966,9 @@ client.on('interactionCreate', async interaction => {
       pendingRoleCreations.delete(interaction.user.id);
       logAction(interaction.user.id, 'إنشاء عدة رتب بألوان مستقلة', pending.created.map(r => r.name + ' ' + r.color).join('، '));
       return interaction.update({
-        content: 'اكتمل إنشاء **' + pending.created.length + '** رتب مستقلة، ولكل رتبة لونها الخاص:\\n' +
-          pending.created.map(r => '• ' + r.name + ' — ' + r.color).join('\\n'),
+        content: 'اكتمل إنشاء **' + pending.created.length + '** رتب مستقلة، ولكل رتبة لونها الخاص.\\nتم استبعاد الأسماء المكررة أو الموجودة مسبقًا: **' + (pending.skippedDuplicates || []).length + '**.\\n' +
+          pending.created.map(r => '• ' + r.name + ' — ' + r.color).join('\\n') +
+          ((pending.skippedDuplicates || []).length ? '\\n\\nالمستبعد: ' + pending.skippedDuplicates.join('، ') : ''),
         components: []
       });
     }
@@ -1235,10 +1236,19 @@ client.on('interactionCreate', async interaction => {
           if (!name || name.length > 100) return interaction.reply({ content:'اسم رتبة فارغ أو أطول من 100 حرف.',ephemeral:true});
           children.push({name,groupIndex,groupTitle:groups[groupIndex].title,defaultColor:rankDefaultColor(groups[groupIndex].title)});
         }
-        const names = children.map(x=>x.name);
-        const existing = new Set(interaction.guild.roles.cache.map(r=>r.name.toLowerCase()));
-        const duplicate = names.find((x,i)=>existing.has(x.toLowerCase()) || names.findIndex(y=>y.toLowerCase()===x.toLowerCase())!==i);
-        if (duplicate) return interaction.reply({content:'اسم رتبة مكرر أو موجود مسبقًا في السيرفر: '+duplicate,ephemeral:true});
+        const existing = new Set(interaction.guild.roles.cache.map(r=>r.name.trim().toLowerCase()));
+        const seen = new Set();
+        const skippedDuplicates = [];
+        const freshChildren = children.filter(item => {
+          const key = item.name.trim().toLowerCase();
+          if (existing.has(key) || seen.has(key)) {
+            skippedDuplicates.push(item.name);
+            return false;
+          }
+          seen.add(key);
+          return true;
+        });
+        if (!freshChildren.length) return interaction.reply({content:'تم استبعاد جميع الأسماء لأنها مكررة أو موجودة مسبقًا. لا توجد رتب جديدة لإنشائها، ولم يتم حذف أي رتبة موجودة في السيرفر.',ephemeral:true});
         const headerColor = db.settings.rankHeaderColor || '#D6A642';
         for (const group of groups) {
           let header = group.roleId && interaction.guild.roles.cache.get(group.roleId);
@@ -1252,11 +1262,11 @@ client.on('interactionCreate', async interaction => {
           }
         }
         saveDb();
-        pendingRoleCreations.set(interaction.user.id,{names:children,index:0,created:[],groups});
-        const first = children[0];
+        pendingRoleCreations.set(interaction.user.id,{names:freshChildren,index:0,created:[],groups,skippedDuplicates});
+        const first = freshChildren[0];
         const firstDefault = first.defaultColor || rankDefaultColor(first.groupTitle);
         const menu = new StringSelectMenuBuilder().setCustomId('role_create_color_pick').setPlaceholder('اختر لون الرتبة الأولى').addOptions(roleColorPalette().map(([label,value])=>({label,value,description:value,default:value.toLowerCase()===firstDefault.toLowerCase()})));
-        return interaction.reply({content:'تم تجهيز **'+children.length+'** رتبة تحت **'+groups.length+'** عنوان رئيسي. اختر لون كل رتبة على حدة.\n'+children.map(x=>'• '+x.name+' ← '+x.groupTitle).join('\n')+'\n\nلون الرتبة الأولى: **'+first.name+'**',components:[row(menu)],ephemeral:true});
+        return interaction.reply({content:'تم تجهيز **'+freshChildren.length+'** رتبة جديدة تحت **'+groups.length+'** عنوان رئيسي. تم استبعاد **'+skippedDuplicates.length+'** اسم مكرر أو موجود مسبقًا وسيستمر الإنشاء دون توقف.\n'+freshChildren.map(x=>'• '+x.name+' ← '+x.groupTitle).join('\n')+(skippedDuplicates.length?'\n\nالمستبعد: '+skippedDuplicates.join('، '):'')+'\n\nلون الرتبة الأولى: **'+first.name+'**',components:[row(menu)],ephemeral:true});
       }
       if (id === 'rank_header_color_modal') {
         if (!adminOnly(interaction)) return;
