@@ -688,31 +688,36 @@ client.on('interactionCreate', async interaction => {
       if (id === 'cia_seed_roles') {
         if (!adminOnly(interaction)) return;
         await interaction.deferReply({ ephemeral: true });
-        const groupTitle = 'C.I.A AGENCY';
-        const rankNames = ['AGENT RECRUIT','TRAINEE AGENT','JUNIOR AGENT','SECRET AGENT','DEEP COVER AGENT','UNDERCOVER AGENT','DOUBLE AGENT','INTELLIGENCE AGENT','FIELD AGENT','SENIOR AGENT','CASE OFFICER','SPECIAL AGENT','SENIOR SPECIAL AGENT','DEPUTY CHIEF','CHIEF OF OPERATIONS','ASSISTANT DIRECTOR','DEPUTY DIRECTOR','DIRECTOR'];
+        const definitions = [
+          { title: 'القيادة العليا', roleName: '『 ✦ القيادة العليا ✦ 』', color: '#D6A642',
+            ranks: ['DEPUTY CHIEF','CHIEF OF OPERATIONS','ASSISTANT DIRECTOR','DEPUTY DIRECTOR','DIRECTOR'] },
+          { title: 'C.I.A AGENCY', roleName: '『 ✦ C.I.A AGENCY ✦ 』', color: '#232323',
+            ranks: ['AGENT RECRUIT','TRAINEE AGENT','JUNIOR AGENT','SECRET AGENT','DEEP COVER AGENT','UNDERCOVER AGENT','DOUBLE AGENT','INTELLIGENCE AGENT','FIELD AGENT','SENIOR AGENT','CASE OFFICER','SPECIAL AGENT','SENIOR SPECIAL AGENT'] }
+        ];
         db.rankGroups = db.rankGroups || [];
-        let group = db.rankGroups.find(g => String(g.title).toLowerCase() === groupTitle.toLowerCase());
-        if (!group) { group = { title: groupTitle, ranks: [], roleName: '『 ✦ C.I.A AGENCY ✦ 』', defaultColor: '#232323' }; db.rankGroups.push(group); }
-        const headerColor = db.settings.rankHeaderColor || '#D6A642';
-        let header = group.roleId && interaction.guild.roles.cache.get(group.roleId);
-        if (!header) {
-          header = interaction.guild.roles.cache.find(r => r.name === group.roleName && !r.managed);
-          if (!header) header = await interaction.guild.roles.create({ name: group.roleName, color: headerColor, reason: 'C.I.A main heading role' });
-          else if (header.editable) await header.edit({ color: headerColor, reason: 'C.I.A main heading color' });
-          group.roleId = header.id; group.roleName = header.name;
-        }
-        group.ranks = group.ranks || [];
         const made = [];
-        for (const name of rankNames) {
-          let role = interaction.guild.roles.cache.find(r => r.name.toLowerCase() === name.toLowerCase() && !r.managed);
-          if (!role) role = await interaction.guild.roles.create({ name, color: '#232323', reason: 'C.I.A base rank' });
-          else if (role.editable && role.hexColor.toLowerCase() !== '#232323') await role.edit({ color: '#232323', reason: 'C.I.A base rank color' });
-          if (!group.ranks.some(x => (typeof x === 'string' ? x : x.name).toLowerCase() === name.toLowerCase())) group.ranks.push({ name: role.name, roleId: role.id });
-          if (!db.ranks.some(x => x.toLowerCase() === name.toLowerCase())) db.ranks.push(name);
-          made.push(role.name);
+        for (const def of definitions) {
+          let group = db.rankGroups.find(g => String(g.title).toLowerCase() === def.title.toLowerCase());
+          if (!group) { group = { title: def.title, ranks: [], roleName: def.roleName, defaultColor: def.color }; db.rankGroups.push(group); }
+          group.roleName = def.roleName;
+          group.defaultColor = def.color;
+          let header = group.roleId && interaction.guild.roles.cache.get(group.roleId);
+          if (!header) header = interaction.guild.roles.cache.find(r => r.name === def.roleName && !r.managed);
+          if (!header) header = await interaction.guild.roles.create({ name: def.roleName, color: '#D6A642', reason: 'C.I.A rank heading' });
+          else if (header.editable && header.hexColor.toLowerCase() !== '#d6a642') await header.edit({ color: '#D6A642', reason: 'C.I.A rank heading color' });
+          group.roleId = header.id;
+          group.ranks = group.ranks || [];
+          for (const name of def.ranks) {
+            let role = interaction.guild.roles.cache.find(r => r.name.toLowerCase() === name.toLowerCase() && !r.managed);
+            if (!role) role = await interaction.guild.roles.create({ name, color: def.color, reason: 'C.I.A base rank' });
+            else if (role.editable && role.hexColor.toLowerCase() !== def.color.toLowerCase()) await role.edit({ color: def.color, reason: 'C.I.A rank color standard' });
+            if (!group.ranks.some(x => String(typeof x === 'string' ? x : x.name).toLowerCase() === name.toLowerCase())) group.ranks.push({ name: role.name, roleId: role.id });
+            if (!db.ranks.some(x => x.toLowerCase() === name.toLowerCase())) db.ranks.push(name);
+            made.push({ name: role.name, color: def.color, group: def.title });
+          }
         }
-        saveDb(); logAction(interaction.user.id, 'تهيئة رتب CIA الأساسية', made.length + ' رتبة — أسود');
-        return interaction.editReply({ embeds: [panelEmbed('اكتملت تهيئة رتب CIA', 'تم تجهيز العنوان الرئيسي بالذهبي: ' + header.name + '\\nتم إنشاء أو تحديث **' + made.length + '** رتبة بالأسود.\\n\\n' + made.map(n => '• ' + n).join('\\n'))] });
+        saveDb(); logAction(interaction.user.id, 'تهيئة رتب CIA والقيادة', made.length + ' رتبة — القيادة ذهبي / CIA أسود');
+        return interaction.editReply({ embeds: [panelEmbed('اكتملت تهيئة الرتب', 'القيادة العليا: **ذهبي #D6A642**\\nرتب وكالة C.I.A: **أسود #232323**\\nتم إنشاء أو تحديث **' + made.length + '** رتبة.\\n\\n' + made.map(x => '• ' + x.name + ' — ' + x.group).join('\\n'))] });
       }
       if (id === 'discord_role_create') {
         if (!adminOnly(interaction)) return;
@@ -884,10 +889,12 @@ client.on('interactionCreate', async interaction => {
       pending.index += 1;
       if (pending.index < pending.names.length) {
         pendingRoleCreations.set(interaction.user.id, pending);
+        const nextEntry = pending.names[pending.index];
+        const nextDefault = nextEntry.defaultColor || rankDefaultColor(nextEntry.groupTitle);
         const nextMenu = new StringSelectMenuBuilder()
           .setCustomId('role_create_color_pick')
           .setPlaceholder('اختر لون الرتبة التالية')
-          .addOptions(roleColorPalette().map(([label, value]) => ({ label, value, description: value, default: value.toLowerCase() === String(entry.defaultColor || rankDefaultColor(entry.groupTitle)).toLowerCase() }))));
+          .addOptions(roleColorPalette().map(([label, value]) => ({ label, value, description: value, default: value.toLowerCase() === nextDefault.toLowerCase() })));
         return interaction.update({
           content: 'تم إنشاء **' + role.name + '** بلون ' + color + '.\\nاختر لون الرتبة التالية **' + (typeof pending.names[pending.index] === 'string' ? pending.names[pending.index] : pending.names[pending.index].name) + '** (' + (pending.index + 1) + '/' + pending.names.length + ').',
           components: [row(nextMenu)]
