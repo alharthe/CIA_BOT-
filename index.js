@@ -999,30 +999,9 @@ client.on('interactionCreate', async interaction => {
       const group = (db.rankGroups || [])[Number(interaction.values[0])];
       if (!group) return interaction.reply({ content:'العنوان المختار غير موجود. أعد المحاولة.', ephemeral:true });
       pendingRankGroupColor.set(interaction.user.id, group.title);
-      const menu = new StringSelectMenuBuilder().setCustomId('rank_group_color_palette_pick').setPlaceholder('اختر لون جميع الرتب داخل العنوان').addOptions(roleColorPalette().map(([label,value])=>({label,value,description:value})));
-      return interaction.update({ embeds:[panelEmbed('لون رتب: '+group.title, 'اختر اللون، وسيُطبّق على كل الرتب التابعة لهذا العنوان دفعة واحدة. سيبقى لون العنوان الرئيسي كما هو.')], components:[row(menu)] });
-    }
-
-    if (interaction.isStringSelectMenu() && interaction.customId === 'rank_group_color_palette_pick') {
-      if (!adminOnly(interaction)) return;
-      const title = pendingRankGroupColor.get(interaction.user.id);
-      pendingRankGroupColor.delete(interaction.user.id);
-      const group = (db.rankGroups || []).find(g=>g.title===title);
-      const color = interaction.values[0];
-      if (!group || !/^#[0-9A-Fa-f]{6}$/.test(color)) return interaction.reply({content:'انتهى الاختيار أو لم يعد العنوان موجودًا. أعد المحاولة.',ephemeral:true});
-      const roles = (group.ranks || []).map(item => {
-        const id = item && typeof item === 'object' ? item.roleId : null;
-        const name = typeof item === 'string' ? item : item?.name;
-        return (id && interaction.guild.roles.cache.get(id)) || (name && interaction.guild.roles.cache.find(r=>r.name===name));
-      }).filter((role,index,all)=>role && all.findIndex(x=>x.id===role.id)===index);
-      let changed = 0, skipped = 0;
-      for (const role of roles) {
-        if (role.managed || !role.editable || role.id===interaction.guild.id) { skipped++; continue; }
-        try { await role.edit({color,reason:'C.I.A change all ranks color under title: '+title}); changed++; }
-        catch { skipped++; }
-      }
-      logAction(interaction.user.id,'تغيير لون رتب عنوان كامل',title+' — '+color+' — تم '+changed+' — تعذر '+skipped);
-      return interaction.update({embeds:[panelEmbed('تم تحديث ألوان المجموعة', '**العنوان:** '+title+'\\n**اللون:** `'+color+'`\\n**الرتب التي تغيّر لونها:** '+changed+'\\n**الرتب التي تعذر تعديلها:** '+skipped+'\\n\\nلم يتغير لون العنوان الرئيسي أو أسماء الرتب.')],components:[]});
+      const modal = new ModalBuilder().setCustomId('rank_group_color_input_modal').setTitle('كتابة لون رتب العنوان');
+      modal.addComponents(row(new TextInputBuilder().setCustomId('group_hex_color').setLabel('اكتب HEX مثل #D6A642').setStyle(TextInputStyle.Short).setPlaceholder('#D6A642').setRequired(true).setMaxLength(7)));
+      return interaction.showModal(modal);
     }
 
     if (interaction.isRoleSelectMenu() && interaction.customId === 'roles_configure_pick') {
@@ -1160,7 +1139,29 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.isModalSubmit()) {
       const id = interaction.customId;
-      if (id.startsWith('finance_modal_')) {
+      if (id === 'rank_group_color_input_modal') {
+        if (!adminOnly(interaction)) return;
+        const title = pendingRankGroupColor.get(interaction.user.id);
+        pendingRankGroupColor.delete(interaction.user.id);
+        const group = (db.rankGroups || []).find(g => g.title === title);
+        let color = interaction.fields.getTextInputValue('group_hex_color').trim();
+        if (/^[0-9A-Fa-f]{6}$/.test(color)) color = '#' + color;
+        if (!group) return interaction.reply({ content:'العنوان لم يعد موجودًا. أعد المحاولة.', ephemeral:true });
+        if (!/^#[0-9A-Fa-f]{6}$/.test(color)) return interaction.reply({ content:'صيغة اللون غير صحيحة. اكتب HEX من 6 خانات، مثال #D6A642 أو D6A642.', ephemeral:true });
+        const roles = (group.ranks || []).map(item => {
+          const roleId = item && typeof item === 'object' ? item.roleId : null;
+          const name = typeof item === 'string' ? item : item?.name;
+          return (roleId && interaction.guild.roles.cache.get(roleId)) || (name && interaction.guild.roles.cache.find(r => r.name === name));
+        }).filter((role,index,all) => role && all.findIndex(x => x.id === role.id) === index);
+        let changed = 0, skipped = 0;
+        for (const role of roles) {
+          if (role.managed || !role.editable || role.id === interaction.guild.id) { skipped++; continue; }
+          try { await role.edit({ color, reason:'C.I.A change all ranks color under title: ' + title }); changed++; }
+          catch { skipped++; }
+        }
+        logAction(interaction.user.id, 'تغيير لون رتب عنوان كامل', title + ' — ' + color + ' — تم ' + changed + ' — تعذر ' + skipped);
+        return interaction.reply({ content:'تم تحديث لون رتب العنوان **' + title + '** إلى ' + color + '.\nالرتب التي تغيّر لونها: **' + changed + '**\nالرتب التي تعذر تعديلها: **' + skipped + '**.\nلون العنوان الرئيسي لم يتغير.', ephemeral:true });
+      }      if (id.startsWith('finance_modal_')) {
         const action=id.slice('finance_modal_'.length), amount=Number(interaction.fields.getTextInputValue('amount'));
         if(!Number.isSafeInteger(amount)||amount<1||amount>1000000000) return interaction.reply({content:'المبلغ غير صحيح.',ephemeral:true});
         if(action.startsWith('budget_')){
