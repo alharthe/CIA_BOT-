@@ -476,13 +476,13 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.isButton() && interaction.customId === 'cia_more') {
       const menu = new StringSelectMenuBuilder().setCustomId('cia_category_select').setPlaceholder('اضغط هنا لاختيار القسم').addOptions([
-        { label: 'الموظفون', value: 'staff', description: 'إدارة ملفات الموظفين والترقيات' },\n        { label: '✈️ الرحلات والتقارير', value: 'trips', description: 'إنهاء الرحلات وحفظ تقارير الجهات وإدارة العصابات' },
-        { label: 'القطاعات والرتب', value: 'org', description: 'إدارة القطاعات والرتب والقنوات' },
+        { label: 'الموظفون', value: 'staff', description: 'إدارة ملفات الموظفين والترقيات' },
+        { label: '✈️ الرحلات والتقارير', value: 'trips', description: 'إنهاء الرحلات وحفظ تقارير الجهات وإدارة العصابات' },
         { label: 'الحضور والانصراف', value: 'attendance', description: 'تسجيل بداية ونهاية الدوام' },
         { label: 'طلبات الانضمام', value: 'applications', description: 'التقديم ومراجعة الطلبات' },
         { label: 'البنك والميزانية', value: 'finance', description: 'الأرصدة والتحويلات والميزانية' },
         { label: 'الأسطول', value: 'fleet', description: 'عرض المركبات وإضافتها' },
-        { label: 'إدارة السيرفر', value: 'server', description: 'إنشاء الأقسام والقنوات والرتب' },
+        { label: 'إدارة السيرفر', value: 'server', description: 'إنشاء الأقسام والقنوات فقط؛ الرتب عليك' },
         { label: 'التصميم', value: 'design', description: 'الصورة والألوان والزخرفة' },
         { label: 'خدمات الأعضاء', value: 'services', description: 'التذاكر والتفعيل والهويات والاستدعاءات والترحيب' },
         { label: 'قوانين القطاعات', value: 'rules', description: 'إضافة وتعديل وعرض ونشر قوانين كل قطاع' },
