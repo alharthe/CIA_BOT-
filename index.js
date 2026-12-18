@@ -547,8 +547,8 @@ client.on('interactionCreate', async interaction => {
           const category = await guild.channels.create({ name: '「 🏢 」・『 ' + agency + ' 』', type: ChannelType.GuildCategory, permissionOverwrites: privateOverwrites, reason: 'NIGHT CITY private agency setup' });
           for (const [name,type] of agencyChannels) await guild.channels.create({ name, type: type === 'voice' ? ChannelType.GuildVoice : ChannelType.GuildText, parent: category.id, permissionOverwrites: privateOverwrites, reason: 'NIGHT CITY private agency setup' });
         }
-        const ownerCategory = await guild.channels.create({ name: '「 👑 」・『 إدارة المالك 』', type: ChannelType.GuildCategory, permissionOverwrites: [{ id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] }, ...guild.roles.cache.filter(role => role.permissions.has(PermissionFlagsBits.Administrator)).map(role => ({ id: role.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] }))], reason: 'NIGHT CITY owner area' });
-        for (const name of ['👑・لوحة-المالك','⚙️・إعدادات-المالك','📋・سجل-المالك']) await guild.channels.create({ name, type: ChannelType.GuildText, parent: ownerCategory.id, permissionOverwrites: ownerCategory.permissionOverwrites.cache.map(o => ({ id: o.id, allow: o.allow.bitfield, deny: o.deny.bitfield })), reason: 'NIGHT CITY owner area' });
+        const ownerCategory = await guild.channels.create({ name: '「 👑 」・『 إدارة المالك 』', type: ChannelType.GuildCategory, permissionOverwrites: [{ id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] }, { id: guild.ownerId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageChannels] }, { id: client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageChannels] }], reason: 'NIGHT CITY owner area' });
+        for (const name of ['👑・لوحة-المالك','⚙️・إعدادات-المالك','📋・سجل-المالك']) await guild.channels.create({ name, type: ChannelType.GuildText, parent: ownerCategory.id, reason: 'NIGHT CITY owner area' });
         db.tripReports = db.tripReports || [];
         saveDb();
         logAction(interaction.user.id, 'إعادة بناء هيكل NIGHT CITY', 'حذف ' + deleted + ' قناة/قسم وإنشاء الهيكل الجديد');
@@ -992,7 +992,7 @@ client.on('interactionCreate', async interaction => {
       }
       if (id === 'gang_manage_modal') {
         if (!adminOnly(interaction)) return;
-        const names = [...new Set(interaction.fields.getTextInputValue('gang_names').split(/\\r?\\n/).map(x => x.trim()).filter(Boolean))];
+        const names = [...new Set(interaction.fields.getTextInputValue('gang_names').split(/\r?\n/).map(x => x.trim()).filter(Boolean))];
         if (names.length > 20 || names.some(x => x.length > 80)) return interaction.reply({ content: '⚠️ الحد الأقصى 20 عصابة، و80 حرفًا للاسم الواحد.', ephemeral: true });
         const previous = db.gangs || [];
         db.gangs = names; saveDb();
