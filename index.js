@@ -725,7 +725,8 @@ client.on('interactionCreate', async interaction => {
         }
         return interaction.showModal(modal);
       }
-      if (id === 'role_edit' || id === 'role_group') {\n        return safeReply(interaction, { content: '👑 إدارة الرتب وألوانها متروكة لك؛ لن يغيّر البوت أي رتبة.', ephemeral: true });
+      if (id === 'role_edit' || id === 'role_group') {
+        return safeReply(interaction, { content: '👑 إدارة الرتب وألوانها متروكة لك؛ لن يغيّر البوت أي رتبة.', ephemeral: true });
         if (!adminOnly(interaction)) return;
         const roles = interaction.guild.roles.cache.filter(r => r.id !== interaction.guild.id && !r.managed).sort((a,b) => b.position-a.position).first(25);
         if (!roles.length) return safeReply(interaction, { content: 'لا توجد رتب قابلة للإدارة.', ephemeral: true });
