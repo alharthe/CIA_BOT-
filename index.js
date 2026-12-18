@@ -22,7 +22,7 @@ if (!TOKEN || !CLIENT_ID) {
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers] });
 require('./cia-features')(client);
 require('./cia-rules')(client);
-const blankDb = () => ({ gangs: ['العصابات الأولى', 'العصابات الثانية', 'العصابات الثالثة'], tripReports: [], sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], rankGroups: [], staff: {}, attendance: {}, applications: [], logs: [], budgetBalance: 0, budgetTransactions: [], bankAccounts: {}, fleet: [], settings: { panelImage: '', panelColor: '#343434', glow: true }, roleGroups: [] });
+const blankDb = () => ({ gangs: ['العصابات الأولى', 'العصابات الثانية', 'العصابات الثالثة'], tripReports: [], sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], rankGroups: [], staff: {}, attendance: {}, applications: [], logs: [], budgetBalance: 0, budgetTransactions: [], bankAccounts: {}, fleet: [], settings: { panelImage: '', panelColor: '#343434', rankHeaderColor: '#D6A642', glow: true }, roleGroups: [] });
 let db = blankDb();
 const pendingRoleGroups = new Map();
 const pendingRoleCreations = new Map();
@@ -347,7 +347,7 @@ client.on('interactionCreate', async interaction => {
       if(cmd==='sectors'||cmd==='ranks'){
         if(sub==='list'){
           const list=cmd==='sectors'?db.sectors:db.ranks;
-          const rankBody=(db.rankGroups||[]).map(g=>'**'+g.title+'**\\n'+(g.ranks||[]).map(x=>'• '+x).join('\\n\\n')).join('\\n\\n');
+          const rankBody=(db.rankGroups||[]).map(g=>'**'+(g.roleName||('『 ✦ '+g.title+' ✦ 』'))+'**\\n'+(g.ranks||[]).map(x=>'• '+(typeof x==='string'?x:x.name)).join('\\n\\n')).join('\\n\\n');
           return interaction.reply({ephemeral:true,embeds:[panelEmbed(cmd==='sectors'?'القطاعات':'الرتب',cmd==='sectors'?(list.map((x,i)=>(i+1)+'. '+x).join(String.fromCharCode(10))||'لا توجد عناصر مسجلة.'):(rankBody||list.map((x,i)=>(i+1)+'. '+x).join(String.fromCharCode(10))||'لا توجد عناصر مسجلة.'))]});
         }
         if(!adminOnly(interaction)) return;
@@ -705,7 +705,7 @@ client.on('interactionCreate', async interaction => {
         ] });
       }
       if (id === 'org_menu') {
-        return safeReply(interaction, { ephemeral: true, embeds: [panelEmbed('الهيكل الإداري', '**القطاعات:**\n' + db.sectors.map(x => '• ' + x).join('\n') + '\n\n' + ((db.rankGroups||[]).map(g => '**' + g.title + '**\n' + (g.ranks||[]).map(x => '• ' + x).join('\n')).join('\n\n') || '**الرتب:**\n' + db.ranks.map(x => '• ' + x).join('\n')))], components: [
+        return safeReply(interaction, { ephemeral: true, embeds: [panelEmbed('الهيكل الإداري', '**القطاعات:**\n' + db.sectors.map(x => '• ' + x).join('\n') + '\n\n' + ((db.rankGroups||[]).map(g => '**' + (g.roleName || ('『 ✦ ' + g.title + ' ✦ 』')) + '**\n' + (g.ranks||[]).map(x => '• ' + (typeof x === 'string' ? x : x.name)).join('\n')).join('\n\n') || '**الرتب:**\n' + db.ranks.map(x => '• ' + x).join('\n')))], components: [
           row(button('channel_create', '➕ إنشاء قناة', ButtonStyle.Primary)),
           row(button('panel_image', '🖼️ تغيير الصور', ButtonStyle.Secondary), button('panel_style', '🎨 ألوان اللوحات', ButtonStyle.Secondary)),
           row(button('org_refresh', '🔄 تحديث القائمة', ButtonStyle.Secondary))
@@ -862,9 +862,17 @@ client.on('interactionCreate', async interaction => {
         return interaction.reply({ content: 'انتهت صلاحية الطلب. أعد إنشاء الرتب.', ephemeral: true });
       }
       const color = interaction.values[0];
-      const name = pending.names[pending.index];
-      const role = await interaction.guild.roles.create({ name, color, reason: 'C.I.A bot admin panel — individual rank color' });
+      const entry = pending.names[pending.index];
+      const name = typeof entry === 'string' ? entry : entry.name;
+      const role = await interaction.guild.roles.create({ name, color, reason: 'C.I.A bot admin panel — subordinate rank color' });
       pending.created.push({ name: role.name, color });
+      if (typeof entry === 'object' && pending.groups?.[entry.groupIndex]) {
+        const group = pending.groups[entry.groupIndex];
+        const savedGroup = db.rankGroups.find(g => g.roleId === group.roleId);
+        if (savedGroup) savedGroup.ranks.push({ name: role.name, roleId: role.id });
+        db.ranks.push(role.name);
+        saveDb();
+      }
       pending.index += 1;
       if (pending.index < pending.names.length) {
         pendingRoleCreations.set(interaction.user.id, pending);
@@ -1107,17 +1115,41 @@ client.on('interactionCreate', async interaction => {
       }
       if (id === 'discord_role_create_modal') {
         if (!adminOnly(interaction)) return;
-        const raw = interaction.fields.getTextInputValue('role_names');
-        const names = [...new Set(raw.split(/\r?\n/).map(x => x.trim()).filter(Boolean))];
-        if (!names.length) return interaction.reply({ content: 'اكتب اسم رتبة واحدة على الأقل، كل رتبة في سطر مستقل.', ephemeral: true });
-        if (names.length > 20) return interaction.reply({ content: 'الحد الأقصى 20 رتبة في الدفعة الواحدة. احذف بعض الأسطر وحاول مجددًا.', ephemeral: true });
+        const lines = interaction.fields.getTextInputValue('role_names').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+        if (!lines.length) return interaction.reply({ content: 'اكتب عنوانًا رئيسيًا، ثم الرتب التابعة له بنقطة في بداية السطر.', ephemeral: true });
+        if (lines.length > 40) return interaction.reply({ content: 'الحد الأقصى 40 سطرًا في الدفعة الواحدة.', ephemeral: true });
+        const groups = [];
+        let current = null;
+        for (const line of lines) {
+          if (line.startsWith('.')) {
+            const child = line.slice(1).trim();
+            if (!current || !child) return interaction.reply({ content: 'اكتب العنوان بدون نقطة، والرتبة التابعة بنقطة ثم اسمها.', ephemeral: true });
+            current.ranks.push(child);
+          } else {
+            current = { title: line, roleName: '『 ✦ ' + line + ' ✦ 』', ranks: [], roleId: null };
+            groups.push(current);
+          }
+        }
+        const allNames = groups.flatMap(g => [g.roleName, ...g.ranks]);
         const existing = new Set(interaction.guild.roles.cache.map(r => r.name.toLowerCase()));
-        const fresh = names.filter(x => !existing.has(x.toLowerCase()));
-        if (!fresh.length) return interaction.reply({ content: 'كل أسماء الرتب موجودة مسبقًا في السيرفر.', ephemeral: true });
-        pendingRoleCreations.set(interaction.user.id, { names: fresh, index: 0, created: [] });
-        const palette = roleColorPalette();
-        const menu = new StringSelectMenuBuilder().setCustomId('role_create_color_pick').setPlaceholder('اختر لون جميع الرتب').addOptions(palette.map(([label,value])=>({label,value,description:value})));
-        return interaction.reply({ content: 'تم تجهيز **'+fresh.length+'** رتبة، كل سطر رتبة مستقلة. اختر اللون ليتم إنشاؤها دفعة واحدة:\\n'+fresh.map((x,i)=>(i+1)+'. '+x).join('\\n'), components: [row(menu)], ephemeral: true });
+        const duplicate = allNames.find((x,i) => existing.has(x.toLowerCase()) || allNames.findIndex(y => y.toLowerCase() === x.toLowerCase()) !== i);
+        if (duplicate) return interaction.reply({ content: 'اسم مكرر أو موجود مسبقًا في السيرفر: ' + duplicate, ephemeral: true });
+        const headerColor = db.settings.rankHeaderColor || '#D6A642';
+        db.rankGroups = db.rankGroups || [];
+        for (const group of groups) {
+          const header = await interaction.guild.roles.create({ name: group.roleName, color: headerColor, reason: 'C.I.A grouped rank heading' });
+          group.roleId = header.id;
+          db.rankGroups.push({ title: group.title, roleName: group.roleName, roleId: header.id, ranks: [] });
+        }
+        const children = groups.flatMap((g, groupIndex) => g.ranks.map(name => ({ name, groupIndex, groupTitle: g.title })));
+        saveDb();
+        if (!children.length) {
+          logAction(interaction.user.id, 'إنشاء عناوين الرتب', groups.map(g => g.title).join('، '));
+          return interaction.reply({ content: 'تم إنشاء ' + groups.length + ' عنوانًا رئيسيًا باللون الموحد ' + headerColor + '.', ephemeral: true });
+        }
+        pendingRoleCreations.set(interaction.user.id, { names: children, index: 0, created: [], groups });
+        const menu = new StringSelectMenuBuilder().setCustomId('role_create_color_pick').setPlaceholder('اختر لون الرتبة التابعة الأولى').addOptions(roleColorPalette().map(([label,value])=>({label,value,description:value})));
+        return interaction.reply({ content: 'تم إنشاء العناوين الرئيسية باللون الموحد ' + headerColor + '. اختر لون كل رتبة تابعة على حدة:\n' + children.map(x => '• ' + x.name + ' ← ' + x.groupTitle).join('\n'), components: [row(menu)], ephemeral: true });
       }
       if (id === 'panel_image_modal') {
         if (!adminOnly(interaction)) return;
