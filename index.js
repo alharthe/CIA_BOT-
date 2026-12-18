@@ -463,7 +463,7 @@ client.on('interactionCreate', async interaction => {
         applications: { title: 'طلبات الانضمام', actions: [['apply_open','تقديم طلب انضمام'],['applications_view','مراجعة الطلبات']] },
         finance: { title: 'البنك والميزانية', actions: [['bank_balance_btn','عرض رصيدي'],['bank_transfer_btn','تحويل رصيد'],['bank_add_btn','إضافة رصيد'],['bank_deduct_btn','خصم رصيد'],['budget_view_btn','عرض الميزانية'],['budget_add_btn','إيداع للميزانية'],['budget_spend_btn','تسجيل مصروف']] },
         fleet: { title: 'الأسطول', actions: [['fleet_list_btn','عرض المركبات'],['fleet_add_btn','إضافة مركبة']] },
-        server: { title: 'إدارة السيرفر والرتب', actions: [['discord_role_create','إنشاء رتب متعددة بالنسخ واللصق'],['roles_configure','تحديد صلاحيات وظهور الرتب'],['role_edit','تعديل اسم ولون رتبة'],['role_group','توحيد لون عدة رتب'],['server_structure_btn','إنشاء قسم وقنواته'],['channel_create','إنشاء قناة']] },
+        server: { title: 'إدارة السيرفر والرتب', actions: [['discord_role_create','➕ إضافة الرتب'],['roles_configure','تحديد صلاحيات وظهور الرتب'],['role_edit','تعديل اسم ولون رتبة'],['role_group','توحيد لون عدة رتب'],['server_structure_btn','إنشاء قسم وقنواته'],['channel_create','إنشاء قناة']] },
         design: { title: 'التصميم', actions: [['panel_image','تغيير صورة اللوحات'],['panel_style','تغيير الألوان والزخرفة']] },
         services: { title: 'خدمات الأعضاء', actions: [['tickets_panel','إعداد ونشر التذاكر'],['activation_panel','نشر لوحة التفعيل'],['identity_panel','نشر لوحة الهويات'],['activation_review','مراجعة طلبات التفعيل'],['summons_create','إرسال استدعاء'],['welcome_setup','إعداد الترحيب']] },
         rules: { title: 'قوانين القطاعات', actions: [['sector_rules_edit','إضافة / تعديل قوانين قطاع'],['sector_rules_view','عرض قوانين قطاع'],['sector_rules_publish','نشر قوانين قطاع']] },
@@ -641,7 +641,7 @@ client.on('interactionCreate', async interaction => {
       }
       if (id === 'server_menu') {
         if (!adminOnly(interaction)) return;
-        return interaction.reply({ephemeral:true,embeds:[panelEmbed('إدارة السيرفر','إنشاء قسم مع عدة قنوات، أو إنشاء قناة منفردة، وإدارة رتب ديسكورد من لوحة القطاعات والرتب.')],components:[row(button('discord_role_create','إنشاء رتب بالنسخ واللصق',ButtonStyle.Success),button('roles_configure','صلاحيات وظهور الرتب',ButtonStyle.Primary)),row(button('roles_delete_all','حذف الرتب القديمة',ButtonStyle.Danger)),row(button('server_structure_btn','إنشاء قسم وقنواته',ButtonStyle.Secondary),button('channel_create','إنشاء قناة',ButtonStyle.Primary))]});
+        return interaction.reply({ephemeral:true,embeds:[panelEmbed('إدارة السيرفر','إنشاء قسم مع عدة قنوات، أو إنشاء قناة منفردة، وإدارة رتب ديسكورد من لوحة القطاعات والرتب.')],components:[row(button('discord_role_create','➕ إضافة الرتب',ButtonStyle.Success),button('roles_configure','صلاحيات وظهور الرتب',ButtonStyle.Primary)),row(button('roles_delete_all','حذف الرتب القديمة',ButtonStyle.Danger)),row(button('server_structure_btn','إنشاء قسم وقنواته',ButtonStyle.Secondary),button('channel_create','إنشاء قناة',ButtonStyle.Primary))]});
       }
       if (id === 'design_menu') {
         if (!adminOnly(interaction)) return;
@@ -1116,20 +1116,22 @@ client.on('interactionCreate', async interaction => {
       if (id === 'discord_role_create_modal') {
         if (!adminOnly(interaction)) return;
         const lines = interaction.fields.getTextInputValue('role_names').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
-        if (!lines.length) return interaction.reply({ content: 'اكتب عنوانًا رئيسيًا، ثم الرتب التابعة له بنقطة في بداية السطر.', ephemeral: true });
+        if (!lines.length) return interaction.reply({ content: 'أضف عنوانًا يبدأ بنقطة، ثم اكتب كل رتبة تابعة له في سطر مستقل بدون نقطة.', ephemeral: true });
         if (lines.length > 40) return interaction.reply({ content: 'الحد الأقصى 40 سطرًا في الدفعة الواحدة.', ephemeral: true });
         const groups = [];
         let current = null;
         for (const line of lines) {
           if (line.startsWith('.')) {
-            const child = line.slice(1).trim();
-            if (!current || !child) return interaction.reply({ content: 'اكتب العنوان بدون نقطة، والرتبة التابعة بنقطة ثم اسمها.', ephemeral: true });
-            current.ranks.push(child);
-          } else {
-            current = { title: line, roleName: '『 ✦ ' + line + ' ✦ 』', ranks: [], roleId: null };
+            const title = line.slice(1).trim();
+            if (!title) return interaction.reply({ content: 'اكتب اسم العنوان بعد النقطة.', ephemeral: true });
+            current = { title, roleName: '『 ✦ ' + title + ' ✦ 』', ranks: [], roleId: null };
             groups.push(current);
+          } else {
+            if (!current) return interaction.reply({ content: 'ابدأ كل مجموعة بعنوان يبدأ بنقطة، ثم اكتب الرتب تحته بدون نقطة.', ephemeral: true });
+            current.ranks.push(line);
           }
         }
+        if (groups.some(g => !g.ranks.length)) return interaction.reply({ content: 'أضف رتبة واحدة على الأقل تحت كل عنوان.', ephemeral: true });
         const allNames = groups.flatMap(g => [g.roleName, ...g.ranks]);
         const existing = new Set(interaction.guild.roles.cache.map(r => r.name.toLowerCase()));
         const duplicate = allNames.find((x,i) => existing.has(x.toLowerCase()) || allNames.findIndex(y => y.toLowerCase() === x.toLowerCase()) !== i);
@@ -1143,13 +1145,9 @@ client.on('interactionCreate', async interaction => {
         }
         const children = groups.flatMap((g, groupIndex) => g.ranks.map(name => ({ name, groupIndex, groupTitle: g.title })));
         saveDb();
-        if (!children.length) {
-          logAction(interaction.user.id, 'إنشاء عناوين الرتب', groups.map(g => g.title).join('، '));
-          return interaction.reply({ content: 'تم إنشاء ' + groups.length + ' عنوانًا رئيسيًا باللون الموحد ' + headerColor + '.', ephemeral: true });
-        }
         pendingRoleCreations.set(interaction.user.id, { names: children, index: 0, created: [], groups });
         const menu = new StringSelectMenuBuilder().setCustomId('role_create_color_pick').setPlaceholder('اختر لون الرتبة التابعة الأولى').addOptions(roleColorPalette().map(([label,value])=>({label,value,description:value})));
-        return interaction.reply({ content: 'تم إنشاء العناوين الرئيسية باللون الموحد ' + headerColor + '. اختر لون كل رتبة تابعة على حدة:\n' + children.map(x => '• ' + x.name + ' ← ' + x.groupTitle).join('\n'), components: [row(menu)], ephemeral: true });
+        return interaction.reply({ content: 'تم إنشاء العناوين الرئيسية باللون الموحد ' + headerColor + '. اختر لون كل رتبة على حدة:\\n' + children.map(x => '• ' + x.name + ' ← ' + x.groupTitle).join('\\n'), components: [row(menu)], ephemeral: true });
       }
       if (id === 'panel_image_modal') {
         if (!adminOnly(interaction)) return;
