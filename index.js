@@ -515,7 +515,7 @@ client.on('interactionCreate', async interaction => {
         await interaction.deferUpdate();
         const guild = interaction.guild;
         let deleted = 0, failed = [];
-        for (const channel of [...guild.channels.cache.values()]) {
+        for (const channel of [...guild.channels.cache.values()].sort((a,b) => (a.type === ChannelType.GuildCategory ? 1 : 0) - (b.type === ChannelType.GuildCategory ? 1 : 0))) {
           try { await channel.delete('NIGHT CITY full rebuild requested by server administrator'); deleted++; }
           catch (e) { failed.push(channel.name + ': ' + (e.message || 'تعذر الحذف')); }
         }
