@@ -881,7 +881,7 @@ client.on('interactionCreate', async interaction => {
           .setPlaceholder('اختر لون الرتبة التالية')
           .addOptions(roleColorPalette().map(([label, value]) => ({ label, value, description: value })));
         return interaction.update({
-          content: 'تم إنشاء **' + role.name + '** بلون ' + color + '.\\nاختر لون الرتبة التالية **' + pending.names[pending.index] + '** (' + (pending.index + 1) + '/' + pending.names.length + ').',
+          content: 'تم إنشاء **' + role.name + '** بلون ' + color + '.\\nاختر لون الرتبة التالية **' + (typeof pending.names[pending.index] === 'string' ? pending.names[pending.index] : pending.names[pending.index].name) + '** (' + (pending.index + 1) + '/' + pending.names.length + ').',
           components: [row(nextMenu)]
         });
       }
