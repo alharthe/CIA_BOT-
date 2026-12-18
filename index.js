@@ -461,7 +461,7 @@ client.on('interactionCreate', async interaction => {
         applications: { title: 'طلبات الانضمام', actions: [['apply_open','تقديم طلب انضمام'],['applications_view','مراجعة الطلبات']] },
         finance: { title: 'البنك والميزانية', actions: [['bank_balance_btn','عرض رصيدي'],['bank_transfer_btn','تحويل رصيد'],['bank_add_btn','إضافة رصيد'],['bank_deduct_btn','خصم رصيد'],['budget_view_btn','عرض الميزانية'],['budget_add_btn','إيداع للميزانية'],['budget_spend_btn','تسجيل مصروف']] },
         fleet: { title: 'الأسطول', actions: [['fleet_list_btn','عرض المركبات'],['fleet_add_btn','إضافة مركبة']] },
-        server: { title: 'إدارة السيرفر', actions: [['server_structure_btn','إنشاء قسم وقنواته'],['channel_create','إنشاء قناة'],['discord_role_create','إنشاء رتبة ديسكورد']] },
+        server: { title: 'إدارة السيرفر', actions: [['server_full_setup','إنشاء سيرفر كامل'],['server_structure_btn','إنشاء قسم وقنواته'],['channel_create','إنشاء قناة']] },
         design: { title: 'التصميم', actions: [['panel_image','تغيير صورة اللوحات'],['panel_style','تغيير الألوان والزخرفة']] },
         services: { title: 'خدمات الأعضاء', actions: [['tickets_panel','إعداد ونشر التذاكر'],['activation_panel','نشر لوحة التفعيل'],['identity_panel','نشر لوحة الهويات'],['activation_review','مراجعة طلبات التفعيل'],['summons_create','إرسال استدعاء'],['welcome_setup','إعداد الترحيب']] },
         rules: { title: 'قوانين القطاعات', actions: [['sector_rules_edit','إضافة / تعديل قوانين قطاع'],['sector_rules_view','عرض قوانين قطاع'],['sector_rules_publish','نشر قوانين قطاع']] },
@@ -492,6 +492,61 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.isButton() || (interaction.isStringSelectMenu() && interaction.customId === 'cia_action_select')) {
       const id = interaction.isButton() ? interaction.customId : interaction.values[0];
+      if (id === 'server_full_setup') {
+        if (!adminOnly(interaction)) return;
+        if (!interaction.guild || !interaction.guild.members.me?.permissions.has(PermissionFlagsBits.ManageChannels)) {
+          return interaction.reply({ content: 'أحتاج صلاحية Manage Channels لإنشاء الأقسام والقنوات.', ephemeral: true });
+        }
+        await interaction.deferReply({ ephemeral: true });
+        const plan = [
+          ['「 📌 」・الإعلانات', ['الإعلانات','التحديثات','الأخبار','التنبيهات']],
+          ['「 👋 」・الاستقبال', ['الترحيب','القوانين','طريقة-اللعب','التقديم']],
+          ['「 🎫 」・الدعم الفني', ['فتح-تذكرة','التذاكر-المغلقة','سجل-الدعم']],
+          ['「 🪪 」・الهويات', ['إنشاء-هوية','سجل-الهويات','طلبات-الهويات']],
+          ['「 💳 」・البنك', ['البنك','التحويلات','سجل-المعاملات']],
+          ['「 ✈️ 」・الرحلات', ['جدول-الرحلات','الرحلات-الحالية','سجل-الرحلات']],
+          ['「 📅 」・الجداول والاجتماعات', ['جدول-الاجتماعات','الاجتماعات','الحضور-والانصراف']],
+          ['「 🏢 」・القطاعات', ['القطاعات','التوظيف','الترقيات','سجل-الموظفين']],
+          ['「 🚘 」・المركبات والمتاجر', ['معرض-المركبات','المتجر','الممتلكات']],
+          ['「 📢 」・التواصل', ['الإعلانات-العامة','الاستدعاءات','التعاميم']],
+          ['「 🛡️ 」・الإدارة', ['لوحة-الإدارة','إدارة-السيرفر','إعدادات-البوت']],
+          ['「 📂 」・السجلات', ['سجل-التذاكر','سجل-الإدارة','سجل-الأنظمة']]
+        ];
+        let categoriesCreated = 0, channelsCreated = 0, categoriesReused = 0, channelsReused = 0;
+        const report = [];
+        for (const [categoryName, channelNames] of plan) {
+          let category = interaction.guild.channels.cache.find(c => c.type === ChannelType.GuildCategory && c.name === categoryName);
+          if (!category) {
+            category = await interaction.guild.channels.create({ name: categoryName, type: ChannelType.GuildCategory, reason: 'NIGHT CITY full server setup' });
+            categoriesCreated++;
+          } else categoriesReused++;
+          let made = 0, reused = 0;
+          for (const channelName of channelNames) {
+            const existing = interaction.guild.channels.cache.find(c => c.parentId === category.id && c.name === channelName);
+            if (existing) { reused++; channelsReused++; continue; }
+            await interaction.guild.channels.create({
+              name: channelName,
+              type: ChannelType.GuildText,
+              parent: category.id,
+              reason: 'NIGHT CITY full server setup'
+            });
+            made++; channelsCreated++;
+          }
+          report.push('**' + categoryName + '** — ' + made + ' قناة جديدة، ' + reused + ' موجودة مسبقاً');
+        }
+        logAction(interaction.user.id, 'تجهيز هيكل NIGHT CITY', categoriesCreated + ' أقسام، ' + channelsCreated + ' قنوات');
+        return interaction.editReply({
+          embeds: [panelEmbed('تم تجهيز هيكل NIGHT CITY', [
+            'تم إنشاء الأقسام والقنوات مع الحفاظ على الموجود.',
+            '**الأقسام الجديدة:** ' + categoriesCreated + ' | **الأقسام الموجودة:** ' + categoriesReused,
+            '**القنوات الجديدة:** ' + channelsCreated + ' | **القنوات الموجودة:** ' + channelsReused,
+            '',
+            ...report,
+            '',
+            'لم يتم إنشاء أو تعديل أو حذف أي رتبة. الرتب وألوانها عليك.'
+          ].join('\\n'))]
+        });
+      }
       if (id === 'cia_test_mode') {
         return interaction.reply({ ephemeral: true, embeds: [panelEmbed('وضع تجربة الأوامر', 'هذا الوضع للمعاينة فقط. اختر قسمًا لترى أسماء أوامره وما يظهر عند فتحها. لن يتم إنشاء أو حذف أو تعديل أي شيء.')], components: [
           row(button('test_staff', 'الموظفون'), button('test_org', 'القطاعات والرتب')),
@@ -528,7 +583,7 @@ client.on('interactionCreate', async interaction => {
       }
       if (id === 'server_menu') {
         if (!adminOnly(interaction)) return;
-        return interaction.reply({ephemeral:true,embeds:[panelEmbed('إدارة السيرفر','إنشاء قسم مع عدة قنوات، أو إنشاء قناة منفردة، وإدارة رتب ديسكورد من لوحة القطاعات والرتب.')],components:[row(button('server_structure_btn','إنشاء قسم وقنواته',ButtonStyle.Success),button('channel_create','إنشاء قناة',ButtonStyle.Primary)),row(button('org_menu','إدارة رتب ديسكورد',ButtonStyle.Secondary))]});
+        return interaction.reply({ephemeral:true,embeds:[panelEmbed('إدارة السيرفر','إنشاء قسم مع عدة قنوات، أو إنشاء قناة منفردة، وإدارة رتب ديسكورد من لوحة القطاعات والرتب.')],components:[row(button('server_full_setup','إنشاء سيرفر كامل',ButtonStyle.Success)),row(button('server_structure_btn','إنشاء قسم وقنواته',ButtonStyle.Secondary),button('channel_create','إنشاء قناة',ButtonStyle.Primary))]});
       }
       if (id === 'design_menu') {
         if (!adminOnly(interaction)) return;
