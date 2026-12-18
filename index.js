@@ -458,7 +458,8 @@ client.on('interactionCreate', async interaction => {
         staff: { title: 'الموظفون', actions: [['staff_add','تسجيل موظف'],['staff_view','عرض ملف موظف'],['staff_update','تعديل / ترقية موظف'],['staff_remove','إنهاء خدمة موظف']] },
         org: { title: 'القطاعات والرتب', actions: [['sector_add','إضافة قطاع'],['rank_group_add','إضافة عنوان للرتب'],['rank_add','إضافة رتبة داخل عنوان'],['channel_create','إنشاء قناة'],['org_refresh','عرض القطاعات والرتب'],['panel_image','تغيير صورة اللوحات'],['panel_style','الألوان والزخرفة']] },
         attendance: { title: 'الحضور والانصراف', actions: [['clock_in','تسجيل حضور'],['clock_out','تسجيل انصراف']] },
-        trips: { title: '✈️ الرحلات والتقارير', actions: [['trip_finish','إنهاء رحلة وكتابة التقرير'],['gang_manage','إدارة العصابات']] },\n        applications: { title: 'طلبات الانضمام', actions: [['apply_open','تقديم طلب انضمام'],['applications_view','مراجعة الطلبات']] },
+        trips: { title: '✈️ الرحلات والتقارير', actions: [['trip_finish','إنهاء رحلة وكتابة التقرير'],['gang_manage','إدارة العصابات']] },
+        applications: { title: 'طلبات الانضمام', actions: [['apply_open','تقديم طلب انضمام'],['applications_view','مراجعة الطلبات']] },
         finance: { title: 'البنك والميزانية', actions: [['bank_balance_btn','عرض رصيدي'],['bank_transfer_btn','تحويل رصيد'],['bank_add_btn','إضافة رصيد'],['bank_deduct_btn','خصم رصيد'],['budget_view_btn','عرض الميزانية'],['budget_add_btn','إيداع للميزانية'],['budget_spend_btn','تسجيل مصروف']] },
         fleet: { title: 'الأسطول', actions: [['fleet_list_btn','عرض المركبات'],['fleet_add_btn','إضافة مركبة']] },
         server: { title: 'إدارة السيرفر', actions: [['server_full_setup','🏙️ إنشاء سيرفر كامل'],['server_structure_btn','🏗️ إنشاء قسم وقنواته'],['channel_create','➕ إنشاء قناة']] },
@@ -562,7 +563,7 @@ client.on('interactionCreate', async interaction => {
           row(new TextInputBuilder().setCustomId('trip_general').setLabel('🗺️ ماذا حدث في الرحلة؟').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(900)),
           row(new TextInputBuilder().setCustomId('trip_ministry').setLabel('🛡️ وزارة الداخلية: الأحداث والأشخاص').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(900)),
           row(new TextInputBuilder().setCustomId('trip_cia').setLabel('🕵️ C.I.A: الأحداث والأشخاص').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(900)),
-          row(new TextInputBuilder().setCustomId('trip_gangs').setLabel('🏴 العصابات: لكل عصابة الأحداث والأشخاص').setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(1800)),
+          row(new TextInputBuilder().setCustomId('trip_gangs').setLabel('🏴 لكل عصابة: ماذا حدث؟ ومن تواجد؟').setPlaceholder((db.gangs || []).map(g => g + ': الأحداث — الأشخاص المتواجدون').join(' | ').slice(0,100)).setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(1800)),
           row(new TextInputBuilder().setCustomId('trip_summary').setLabel('📋 ملخص ونتيجة الرحلة').setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(700))
         );
         return interaction.showModal(modal);
