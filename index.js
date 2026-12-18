@@ -689,7 +689,8 @@ client.on('interactionCreate', async interaction => {
         modal.addComponents(row(new TextInputBuilder().setCustomId('group_title').setLabel('مثال: الضباط أو الأفراد').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(60)));
         return interaction.showModal(modal);
       }
-      if (id === 'discord_role_create') {\n        return safeReply(interaction, { content: '👑 إنشاء الرتب وألوانها متروك لك؛ البوت لا ينشئ أو يعدل أو يحذف الرتب.', ephemeral: true });
+      if (id === 'discord_role_create') {
+        return safeReply(interaction, { content: '👑 إنشاء الرتب وألوانها متروك لك؛ البوت لا ينشئ أو يعدل أو يحذف الرتب.', ephemeral: true });
         if (!adminOnly(interaction)) return;
         const modal = new ModalBuilder().setCustomId('discord_role_create_modal').setTitle('إضافة الرتب');
         modal.addComponents(row(new TextInputBuilder().setCustomId('role_names').setLabel('كل سطر يمثل رتبة مستقلة').setStyle(TextInputStyle.Paragraph).setPlaceholder('مدير\nنائب مدير\nمشرف').setRequired(true).setMaxLength(1800)));
