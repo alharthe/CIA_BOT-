@@ -675,14 +675,6 @@ client.on('interactionCreate', async interaction => {
         if (!adminOnly(interaction)) return;
         const guild = interaction.guild;
         const allNames = PRESET_RANK_GROUPS.flatMap(g => g.ranks);
-        const seen = new Set();
-        const duplicate = allNames.find(name => {
-          const key = name.toLocaleLowerCase('ar');
-          if (seen.has(key)) return true;
-          seen.add(key);
-          return false;
-        });
-        if (duplicate) return safeReply(interaction, { content: 'توقف الإنشاء بسبب اسم رتبة مكرر في القائمة: ' + duplicate, ephemeral: true });
         await interaction.deferReply({ ephemeral: true });
         let headersCreated = 0, ranksCreated = 0, alreadyPresent = 0;
         const serverRoles = new Map(guild.roles.cache.map(role => [role.name.toLocaleLowerCase('ar'), role]));
