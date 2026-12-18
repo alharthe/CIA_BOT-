@@ -29,6 +29,7 @@ const pendingRoleCreations = new Map();
 const pendingRankAdds = new Map();
 const pendingVisibility = new Map();
 const pendingRoleConfig = new Map();
+const pendingRoleColors = new Map();
 
 function roleColorPalette() {
   return [
@@ -463,7 +464,7 @@ client.on('interactionCreate', async interaction => {
         applications: { title: 'طلبات الانضمام', actions: [['apply_open','تقديم طلب انضمام'],['applications_view','مراجعة الطلبات']] },
         finance: { title: 'البنك والميزانية', actions: [['bank_balance_btn','عرض رصيدي'],['bank_transfer_btn','تحويل رصيد'],['bank_add_btn','إضافة رصيد'],['bank_deduct_btn','خصم رصيد'],['budget_view_btn','عرض الميزانية'],['budget_add_btn','إيداع للميزانية'],['budget_spend_btn','تسجيل مصروف']] },
         fleet: { title: 'الأسطول', actions: [['fleet_list_btn','عرض المركبات'],['fleet_add_btn','إضافة مركبة']] },
-        server: { title: 'إدارة السيرفر والرتب', actions: [['discord_role_create','➕ إضافة الرتب'],['roles_configure','تحديد صلاحيات وظهور الرتب'],['role_edit','تعديل اسم ولون رتبة'],['role_group','توحيد لون عدة رتب'],['server_structure_btn','إنشاء قسم وقنواته'],['channel_create','إنشاء قناة']] },
+        server: { title: 'إدارة السيرفر والرتب', actions: [['discord_role_create','➕ إضافة الرتب'],['roles_configure','تحديد صلاحيات وظهور الرتب'],['role_edit','تعديل اسم ولون رتبة'],['role_color_existing','🎨 تلوين الرتب الموجودة'],['role_group','توحيد لون عدة رتب'],['server_structure_btn','إنشاء قسم وقنواته'],['channel_create','إنشاء قناة']] },
         design: { title: 'التصميم', actions: [['panel_image','تغيير صورة اللوحات'],['panel_style','تغيير الألوان والزخرفة']] },
         services: { title: 'خدمات الأعضاء', actions: [['tickets_panel','إعداد ونشر التذاكر'],['activation_panel','نشر لوحة التفعيل'],['identity_panel','نشر لوحة الهويات'],['activation_review','مراجعة طلبات التفعيل'],['summons_create','إرسال استدعاء'],['welcome_setup','إعداد الترحيب']] },
         rules: { title: 'قوانين القطاعات', actions: [['sector_rules_edit','إضافة / تعديل قوانين قطاع'],['sector_rules_view','عرض قوانين قطاع'],['sector_rules_publish','نشر قوانين قطاع']] },
@@ -613,6 +614,11 @@ client.on('interactionCreate', async interaction => {
           row(button('bank_balance_btn','رصيدي'),button('bank_transfer_btn','تحويل',ButtonStyle.Primary),button('bank_add_btn','إضافة رصيد',ButtonStyle.Success),button('bank_deduct_btn','خصم رصيد',ButtonStyle.Danger)),
           row(button('budget_view_btn','عرض الميزانية'),button('budget_add_btn','إيداع للميزانية',ButtonStyle.Success),button('budget_spend_btn','تسجيل مصروف',ButtonStyle.Secondary))
         ]});
+      }
+      if (id === 'role_color_existing') {
+        if (!adminOnly(interaction)) return;
+        const menu = new RoleSelectMenuBuilder().setCustomId('role_color_existing_pick').setPlaceholder('اختر رتبة موجودة لتغيير لونها').setMinValues(1).setMaxValues(1);
+        return interaction.reply({ ephemeral: true, embeds: [panelEmbed('تلوين الرتب الموجودة', 'اختر رتبة موجودة في السيرفر. لن يتم إنشاء رتبة جديدة أو تغيير اسمها.')], components: [row(menu)] });
       }
       if (id === 'roles_configure') {
         if (!adminOnly(interaction)) return;
@@ -892,6 +898,27 @@ client.on('interactionCreate', async interaction => {
           pending.created.map(r => '• ' + r.name + ' — ' + r.color).join('\\n'),
         components: []
       });
+    }
+
+    if (interaction.isRoleSelectMenu() && interaction.customId === 'role_color_existing_pick') {
+      if (!adminOnly(interaction)) return;
+      const role = interaction.guild.roles.cache.get(interaction.values[0]);
+      if (!role || role.managed || !role.editable || role.id === interaction.guild.id) return interaction.reply({ content: 'هذه الرتبة غير قابلة للتعديل من البوت. تحقق من ترتيب رتبة البوت وصلاحياته.', ephemeral: true });
+      pendingRoleColors.set(interaction.user.id, role.id);
+      const menu = new StringSelectMenuBuilder().setCustomId('role_color_palette_pick').setPlaceholder('اختر اللون الجديد للرتبة: ' + role.name.slice(0,70)).addOptions(roleColorPalette().map(([label,value]) => ({ label, value, description: value })));
+      return interaction.reply({ ephemeral: true, embeds: [panelEmbed('اختيار لون الرتبة', '**الرتبة:** ' + role.name + '\\n**اللون الحالي:** ' + role.hexColor + '\\nاختر اللون الجديد من القائمة.')], components: [row(menu)] });
+    }
+
+    if (interaction.isStringSelectMenu() && interaction.customId === 'role_color_palette_pick') {
+      if (!adminOnly(interaction)) return;
+      const roleId = pendingRoleColors.get(interaction.user.id);
+      pendingRoleColors.delete(interaction.user.id);
+      const role = roleId && interaction.guild.roles.cache.get(roleId);
+      const color = interaction.values[0];
+      if (!role || role.managed || !role.editable || !/^#[0-9A-Fa-f]{6}$/.test(color)) return interaction.reply({ content: 'انتهى الاختيار أو لم تعد الرتبة قابلة للتعديل. أعد المحاولة.', ephemeral: true });
+      await role.edit({ color, reason: 'C.I.A existing role color update' });
+      logAction(interaction.user.id, 'تغيير لون رتبة موجودة', role.name + ' — ' + color);
+      return interaction.update({ embeds: [panelEmbed('تم تغيير لون الرتبة', '**' + role.name + '**\\nاللون الجديد: `' + color + '`')], components: [] });
     }
 
     if (interaction.isRoleSelectMenu() && interaction.customId === 'roles_configure_pick') {
