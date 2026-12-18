@@ -614,6 +614,11 @@ client.on('interactionCreate', async interaction => {
           row(button('budget_view_btn','عرض الميزانية'),button('budget_add_btn','إيداع للميزانية',ButtonStyle.Success),button('budget_spend_btn','تسجيل مصروف',ButtonStyle.Secondary))
         ]});
       }
+      if (id === 'roles_configure') {
+        if (!adminOnly(interaction)) return;
+        const menu = new RoleSelectMenuBuilder().setCustomId('roles_configure_pick').setPlaceholder('اختر رتبة لتعديل صلاحياتها وظهورها').setMinValues(1).setMaxValues(1);
+        return interaction.reply({ ephemeral: true, embeds: [panelEmbed('إعداد الرتبة', 'اختر رتبة واحدة، ثم حدد الصلاحيات والقنوات التي تظهر فيها.')], components: [row(menu)] });
+      }
       if (id === 'roles_delete_all') {
         if (!adminOnly(interaction)) return;
         const candidates = interaction.guild.roles.cache.filter(role => role.id !== interaction.guild.id && !role.managed && role.editable);
@@ -636,7 +641,7 @@ client.on('interactionCreate', async interaction => {
       }
       if (id === 'server_menu') {
         if (!adminOnly(interaction)) return;
-        return interaction.reply({ephemeral:true,embeds:[panelEmbed('إدارة السيرفر','إنشاء قسم مع عدة قنوات، أو إنشاء قناة منفردة، وإدارة رتب ديسكورد من لوحة القطاعات والرتب.')],components:[row(button('discord_role_create','إنشاء رتب بالنسخ واللصق',ButtonStyle.Success),button('roles_delete_all','حذف الرتب القديمة',ButtonStyle.Danger)),row(button('server_structure_btn','إنشاء قسم وقنواته',ButtonStyle.Secondary),button('channel_create','إنشاء قناة',ButtonStyle.Primary))]});
+        return interaction.reply({ephemeral:true,embeds:[panelEmbed('إدارة السيرفر','إنشاء قسم مع عدة قنوات، أو إنشاء قناة منفردة، وإدارة رتب ديسكورد من لوحة القطاعات والرتب.')],components:[row(button('discord_role_create','إنشاء رتب بالنسخ واللصق',ButtonStyle.Success),button('roles_configure','صلاحيات وظهور الرتب',ButtonStyle.Primary)),row(button('roles_delete_all','حذف الرتب القديمة',ButtonStyle.Danger)),row(button('server_structure_btn','إنشاء قسم وقنواته',ButtonStyle.Secondary),button('channel_create','إنشاء قناة',ButtonStyle.Primary))]});
       }
       if (id === 'design_menu') {
         if (!adminOnly(interaction)) return;
@@ -880,6 +885,63 @@ client.on('interactionCreate', async interaction => {
           pending.created.map(r => '• ' + r.name + ' — ' + r.color).join('\\n'),
         components: []
       });
+    }
+
+    if (interaction.isRoleSelectMenu() && interaction.customId === 'roles_configure_pick') {
+      if (!adminOnly(interaction)) return;
+      const role = interaction.guild.roles.cache.get(interaction.values[0]);
+      if (!role || role.managed || !role.editable) return interaction.reply({ content: 'هذه الرتبة غير قابلة للإدارة من البوت.', ephemeral: true });
+      pendingRoleConfig.set(interaction.user.id, { roleId: role.id });
+      const perms = [
+        ['عرض القنوات', 'ViewChannel'], ['إرسال الرسائل', 'SendMessages'], ['إدارة الرسائل', 'ManageMessages'],
+        ['إدارة القنوات', 'ManageChannels'], ['إدارة الرتب', 'ManageRoles'], ['طرد الأعضاء', 'KickMembers'],
+        ['حظر الأعضاء', 'BanMembers'], ['إدارة الألقاب', 'ManageNicknames'], ['إرفاق الملفات', 'AttachFiles'],
+        ['ذكر الجميع', 'MentionEveryone']
+      ];
+      const menu = new StringSelectMenuBuilder().setCustomId('roles_permissions_pick').setPlaceholder('اختر صلاحيات الرتبة (يمكن اختيار أكثر من واحدة)').setMinValues(0).setMaxValues(perms.length).addOptions(perms.map(([label,key]) => ({ label, value: PermissionFlagsBits[key].toString() })));
+      return interaction.reply({ ephemeral: true, embeds: [panelEmbed('صلاحيات ' + role.name, 'اختر الصلاحيات التي تريد منحها لهذه الرتبة. الاختيار الفارغ يعني بدون صلاحيات إضافية.')], components: [row(menu)] });
+    }
+    if (interaction.isStringSelectMenu() && interaction.customId === 'roles_permissions_pick') {
+      if (!adminOnly(interaction)) return;
+      const pending = pendingRoleConfig.get(interaction.user.id);
+      const role = pending && interaction.guild.roles.cache.get(pending.roleId);
+      if (!role || !role.editable) return interaction.reply({ content: 'انتهت صلاحية إعداد الرتبة. أعد المحاولة.', ephemeral: true });
+      let permissions = 0n;
+      for (const value of interaction.values) permissions |= BigInt(value);
+      await role.setPermissions(permissions, 'Role permissions configured by server administrator');
+      pendingRoleConfig.set(interaction.user.id, { roleId: role.id, stage: 'visible' });
+      const menu = new ChannelSelectMenuBuilder().setCustomId('roles_visible_channels').setPlaceholder('اختر القنوات التي تظهر لهذه الرتبة').setMinValues(1).setMaxValues(25).setChannelTypes(ChannelType.GuildText, ChannelType.GuildVoice);
+      return interaction.update({ embeds: [panelEmbed('قنوات الظهور — ' + role.name, 'اختر القنوات التي تريد السماح لهذه الرتبة برؤيتها. بعدها ستحدد القنوات المخفية عنها.')], components: [row(menu)] });
+    }
+    if (interaction.isChannelSelectMenu() && interaction.customId === 'roles_visible_channels') {
+      if (!adminOnly(interaction)) return;
+      const pending = pendingRoleConfig.get(interaction.user.id);
+      const role = pending && interaction.guild.roles.cache.get(pending.roleId);
+      if (!role) return interaction.reply({ content: 'انتهت صلاحية إعداد الرتبة.', ephemeral: true });
+      pending.visibleChannelIds = interaction.values;
+      pendingRoleConfig.set(interaction.user.id, pending);
+      const menu = new ChannelSelectMenuBuilder().setCustomId('roles_hidden_channels').setPlaceholder('اختر القنوات التي تُخفى عن هذه الرتبة').setMinValues(0).setMaxValues(25).setChannelTypes(ChannelType.GuildText, ChannelType.GuildVoice);
+      return interaction.update({ embeds: [panelEmbed('قنوات الإخفاء — ' + role.name, 'اختر القنوات التي تريد منع هذه الرتبة من رؤيتها. يمكنك ترك الاختيار فارغًا.')], components: [row(menu)] });
+    }
+    if (interaction.isChannelSelectMenu() && interaction.customId === 'roles_hidden_channels') {
+      if (!adminOnly(interaction)) return;
+      const pending = pendingRoleConfig.get(interaction.user.id);
+      const role = pending && interaction.guild.roles.cache.get(pending.roleId);
+      if (!role) return interaction.reply({ content: 'انتهت صلاحية إعداد الرتبة.', ephemeral: true });
+      const visible = new Set(pending.visibleChannelIds || []);
+      const hidden = new Set(interaction.values);
+      for (const channelId of visible) {
+        if (hidden.has(channelId)) continue;
+        const channel = interaction.guild.channels.cache.get(channelId);
+        if (channel) await channel.permissionOverwrites.edit(role.id, { ViewChannel: true }, { reason: 'Role channel visibility configured' });
+      }
+      for (const channelId of hidden) {
+        const channel = interaction.guild.channels.cache.get(channelId);
+        if (channel) await channel.permissionOverwrites.edit(role.id, { ViewChannel: false }, { reason: 'Role channel visibility configured' });
+      }
+      pendingRoleConfig.delete(interaction.user.id);
+      logAction(interaction.user.id, 'إعداد صلاحيات وظهور رتبة', role.name + ' — ظاهرة: ' + visible.size + ' — مخفية: ' + hidden.size);
+      return interaction.update({ embeds: [panelEmbed('تم إعداد الرتبة', '**' + role.name + '**\nالصلاحيات: تم تحديثها.\nالقنوات الظاهرة: **' + visible.size + '**\nالقنوات المخفية: **' + hidden.size + '**')], components: [] });
     }
 
     if (interaction.isStringSelectMenu() && interaction.customId === 'rank_group_assign_pick') {
