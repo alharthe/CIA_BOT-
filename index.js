@@ -193,6 +193,8 @@ async function registerCommands() {
 }
 
 client.once('clientReady', () => console.log('C.I.A BOT online as ' + client.user.tag));
+client.on('error', error => console.error('Discord client error:', error));
+process.on('unhandledRejection', error => console.error('Unhandled promise rejection:', error));
 
 client.on('interactionCreate', async interaction => {
   try {
@@ -204,7 +206,7 @@ client.on('interactionCreate', async interaction => {
       return interaction.reply({
         ephemeral: true,
         embeds: [embed],
-        components: [row(button('cia_more', 'اضغط للمزيد', ButtonStyle.Secondary))]
+        components: [row(button('cia_more', 'اضغط للمزيد', ButtonStyle.Secondary), button('cia_publish_panel', 'نشر اللوحة', ButtonStyle.Primary))]
       });
     }
 
@@ -459,13 +461,13 @@ client.on('interactionCreate', async interaction => {
     if (interaction.isStringSelectMenu() && interaction.customId === 'cia_category_select') {
       const menus = {
         staff: { title: 'الموظفون', actions: [['staff_add','تسجيل موظف'],['staff_view','عرض ملف موظف'],['staff_update','تعديل / ترقية موظف'],['staff_remove','إنهاء خدمة موظف']] },
-        org: { title: 'الهيكل الإداري', actions: [['org_refresh','عرض الهيكل الإداري'],['panel_image','تغيير صورة اللوحات'],['panel_style','الألوان والزخرفة']] },
+        org: { title: 'الهيكل الإداري', actions: [['org_refresh','عرض الهيكل الإداري'],['sector_add','إضافة قطاع'],['rank_group_add','إضافة عنوان رئيسي للرتب'],['rank_add','إضافة رتب تحت عنوان'],['rank_header_color','تغيير لون العناوين الرئيسية'],['panel_image','تغيير صورة اللوحات'],['panel_style','الألوان والزخرفة']] },
         attendance: { title: 'الحضور والانصراف', actions: [['clock_in','تسجيل حضور'],['clock_out','تسجيل انصراف']] },
         trips: { title: '✈️ الرحلات والتقارير', actions: [['trip_finish','إنهاء رحلة وكتابة التقرير'],['gang_manage','إدارة العصابات']] },
         applications: { title: 'طلبات الانضمام', actions: [['apply_open','تقديم طلب انضمام'],['applications_view','مراجعة الطلبات']] },
         finance: { title: 'البنك والميزانية', actions: [['bank_balance_btn','عرض رصيدي'],['bank_transfer_btn','تحويل رصيد'],['bank_add_btn','إضافة رصيد'],['bank_deduct_btn','خصم رصيد'],['budget_view_btn','عرض الميزانية'],['budget_add_btn','إيداع للميزانية'],['budget_spend_btn','تسجيل مصروف']] },
         fleet: { title: 'الأسطول', actions: [['fleet_list_btn','عرض المركبات'],['fleet_add_btn','إضافة مركبة']] },
-        server: { title: 'إدارة السيرفر والرتب', actions: [['discord_role_create','➕ إضافة الرتب'],['roles_configure','تحديد صلاحيات وظهور الرتب'],['role_edit','تعديل اسم ولون رتبة'],['role_color_existing','🎨 تلوين الرتب الموجودة'],['role_group','توحيد لون عدة رتب'],['server_structure_btn','إنشاء قسم وقنواته'],['channel_create','إنشاء قناة']] },
+        server: { title: 'إدارة السيرفر والرتب', actions: [['discord_role_create','➕ إضافة الرتب'],['roles_configure','تحديد صلاحيات وظهور الرتب'],['role_edit','تعديل اسم ولون رتبة'],['role_group','توحيد لون عدة رتب'],['server_structure_btn','إنشاء قسم وقنواته'],['channel_create','إنشاء قناة']] },
         design: { title: 'التصميم', actions: [['panel_image','تغيير صورة اللوحات'],['panel_style','تغيير الألوان والزخرفة']] },
         services: { title: 'خدمات الأعضاء', actions: [['tickets_panel','إعداد ونشر التذاكر'],['activation_panel','نشر لوحة التفعيل'],['identity_panel','نشر لوحة الهويات'],['activation_review','مراجعة طلبات التفعيل'],['summons_create','إرسال استدعاء'],['welcome_setup','إعداد الترحيب']] },
         rules: { title: 'قوانين القطاعات', actions: [['sector_rules_edit','إضافة / تعديل قوانين قطاع'],['sector_rules_view','عرض قوانين قطاع'],['sector_rules_publish','نشر قوانين قطاع']] },
@@ -485,7 +487,7 @@ client.on('interactionCreate', async interaction => {
         { label: 'طلبات الانضمام', value: 'applications', description: 'التقديم ومراجعة الطلبات' },
         { label: 'البنك والميزانية', value: 'finance', description: 'الأرصدة والتحويلات والميزانية' },
         { label: 'الأسطول', value: 'fleet', description: 'عرض المركبات وإضافتها' },
-        { label: 'إدارة السيرفر', value: 'server', description: 'إنشاء الأقسام والقنوات فقط؛ الرتب عليك' },
+        { label: 'إدارة السيرفر والرتب', value: 'server', description: 'إنشاء الأقسام والقنوات وإدارة الرتب' },
         { label: 'التصميم', value: 'design', description: 'الصورة والألوان والزخرفة' },
         { label: 'خدمات الأعضاء', value: 'services', description: 'التذاكر والتفعيل والهويات والاستدعاءات والترحيب' },
         { label: 'قوانين القطاعات', value: 'rules', description: 'إضافة وتعديل وعرض ونشر قوانين كل قطاع' },
@@ -496,73 +498,22 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.isButton() || (interaction.isStringSelectMenu() && interaction.customId === 'cia_action_select')) {
       const id = interaction.isButton() ? interaction.customId : interaction.values[0];
-      if (id === 'server_full_setup') {
+      if (id === 'cia_publish_panel') {
         if (!adminOnly(interaction)) return;
-        if (!interaction.guild || !interaction.guild.members.me?.permissions.has(PermissionFlagsBits.ManageChannels)) {
-          return interaction.reply({ content: '⚠️ أحتاج صلاحية إدارة القنوات لإنشاء الهيكل الكامل.', ephemeral: true });
-        }
-        return interaction.reply({
-          ephemeral: true,
-          embeds: [panelEmbed('⚠️ تأكيد إعادة بناء NIGHT CITY', 'سيتم حذف **جميع القنوات والأقسام الحالية** ثم إنشاء الهيكل الجديد.\n\n✅ الرتب وألوانها لن تتغير.\n⚠️ حذف القنوات نهائي ولا يمكن التراجع عنه.')],
-          components: [row(button('server_full_setup_confirm', 'تأكيد الحذف والإنشاء', ButtonStyle.Danger), button('server_full_setup_cancel', 'إلغاء', ButtonStyle.Secondary))]
-        });
+        const picker = new ChannelSelectMenuBuilder().setCustomId('cia_publish_channel').setPlaceholder('اختر قناة نشر لوحة C.I.A').setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement).setMinValues(1).setMaxValues(1);
+        return interaction.reply({ ephemeral: true, embeds: [panelEmbed('نشر لوحة C.I.A', 'اختر القناة التي تريد نشر لوحة التحكم فيها.')], components: [row(picker)] });
+      }
+      if (id === 'rank_header_color') {
+        if (!adminOnly(interaction)) return;
+        const modal = new ModalBuilder().setCustomId('rank_header_color_modal').setTitle('لون العناوين الرئيسية');
+        modal.addComponents(row(new TextInputBuilder().setCustomId('header_color').setLabel('لون HEX مثال #D6A642').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(7).setValue(db.settings.rankHeaderColor || '#D6A642')));
+        return interaction.showModal(modal);
+      }
+      if (id === 'server_full_setup' || id === 'server_full_setup_confirm') {
+        return interaction.reply({ content: 'تم إيقاف خيار إعادة البناء القديم؛ لا يمكنه حذف قنوات السيرفر. استخدم أدوات إنشاء الأقسام والقنوات بشكل منفصل.', ephemeral: true });
       }
       if (id === 'server_full_setup_cancel') {
-        return interaction.update({ content: 'تم إلغاء إعادة بناء السيرفر. لم يتم حذف أي قناة.', embeds: [], components: [] });
-      }
-      if (id === 'server_full_setup_confirm') {
-        if (!adminOnly(interaction)) return;
-        if (!interaction.guild || !interaction.guild.members.me?.permissions.has(PermissionFlagsBits.ManageChannels)) {
-          return interaction.reply({ content: '⚠️ أحتاج صلاحية إدارة القنوات.', ephemeral: true });
-        }
-        await interaction.deferReply({ ephemeral: true });
-        const guild = interaction.guild;
-        let deleted = 0, failed = [];
-        for (const channel of [...guild.channels.cache.values()].sort((a,b) => (a.type === ChannelType.GuildCategory ? 1 : 0) - (b.type === ChannelType.GuildCategory ? 1 : 0))) {
-          try { await channel.delete('NIGHT CITY full rebuild requested by server administrator'); deleted++; }
-          catch (e) { failed.push(channel.name + ': ' + (e.message || 'تعذر الحذف')); }
-        }
-        const publicPlan = [
-          ['「 📌 」・『 الإعلانات العامة 』', [['📢・الإعلانات', 'text'], ['📰・الأخبار', 'text'], ['🔔・التنبيهات', 'text'], ['🔄・التحديثات', 'text'], ['📜・التعاميم', 'text']]],
-          ['「 👋 」・『 الاستقبال 』', [['👋・الترحيب', 'text'], ['📕・القوانين', 'text'], ['📖・طريقة-اللعب', 'text'], ['📝・التقديم', 'text']]],
-          ['「 🎫 」・『 الدعم الفني والشكاوى 』', [['🎫・فتح-التذاكر', 'text'], ['📩・استقبال-الشكاوى', 'text'], ['📂・التذاكر-المغلقة', 'text'], ['📋・سجل-الدعم-والشكاوى', 'text']]],
-          ['「 ⚡ 」・『 التفعيل 』', [['⚡・طلبات-التفعيل', 'text'], ['📋・سجل-التفعيل', 'text'], ['🔊・مقابلات-التفعيل', 'voice']]],
-          ['「 🪪 」・『 الهويات 』', [['🪪・إنشاء-الهوية', 'text'], ['📋・سجل-الهويات', 'text'], ['📥・طلبات-الهويات', 'text']]],
-          ['「 💳 」・『 البنك 』', [['💳・البنك', 'text'], ['💸・التحويلات', 'text'], ['📊・سجل-المعاملات', 'text']]],
-          ['「 ✈️ 」・『 الرحلات 』', [['📢・أخبار-الرحلات', 'text'], ['🛫・الرحلات-الحالية', 'text'], ['📋・سجل-الرحلات', 'text']]],
-          ['「 🚘 」・『 المركبات والممتلكات 』', [['🚘・معرض-المركبات', 'text'], ['🛒・المتجر', 'text'], ['🏠・الممتلكات', 'text']]],
-          ['「 📣 」・『 الاستدعاءات 』', [['📢・الاستدعاءات', 'text'], ['📋・سجل-الاستدعاءات', 'text']]],
-          ['「 🛡️ 」・『 الإدارة العامة 』', [['⚙️・لوحة-الإدارة', 'text'], ['🧰・إدارة-السيرفر', 'text'], ['🤖・إعدادات-البوت', 'text']]],
-          ['「 📂 」・『 السجلات العامة 』', [['🎫・سجل-التذاكر', 'text'], ['🛡️・سجل-الإدارة', 'text'], ['⚙️・سجل-الأنظمة', 'text'], ['📝・سجل-التغييرات', 'text']]]
-        ];
-        const agencyChannels = [['📢・الإعلانات','text'],['👕・اللبس','text'],['🧭・التوجيه','text'],['📝・التقارير','text'],['🗓️・الجدول','text'],['📜・البروتوكولات','text'],['📝・التوظيف','text'],['🪪・الهويات','text'],['📂・السجلات','text'],['⚙️・الإدارة','text'],['🔊・الاجتماعات','voice'],['🧭・التوجيه-الصوتي','voice'],['🎙️・العمليات','voice']];
-        const agencies = ['C.I.A','وزارة الداخلية'];
-        for (const gang of (db.gangs || ['العصابات الأولى','العصابات الثانية','العصابات الثالثة'])) agencies.push(gang);
-        db.gangs = agencies.filter(x => x.startsWith('العصابات'));
-        const decorateChannelName = (raw) => {
-          const parts = raw.split('・');
-          if (parts.length > 1) return '『' + parts[0] + '』・『' + parts.slice(1).join('・') + '』';
-          return '『✦』・『' + raw + '』';
-        };
-        for (const [categoryName, channels] of publicPlan) {
-          const category = await guild.channels.create({ name: categoryName, type: ChannelType.GuildCategory, reason: 'NIGHT CITY full server setup' });
-          for (const [name,type] of channels) await guild.channels.create({ name: decorateChannelName(name), type: type === 'voice' ? ChannelType.GuildVoice : ChannelType.GuildText, parent: category.id, reason: 'NIGHT CITY full server setup' });
-        }
-        for (const agency of agencies) {
-          const privateOverwrites = [
-            { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
-            ...guild.roles.cache.filter(role => role.permissions.has(PermissionFlagsBits.Administrator)).map(role => ({ id: role.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.Connect, PermissionFlagsBits.Speak] }))
-          ];
-          const category = await guild.channels.create({ name: '「 🏢 」・『 ' + agency + ' 』', type: ChannelType.GuildCategory, permissionOverwrites: privateOverwrites, reason: 'NIGHT CITY private agency setup' });
-          for (const [name,type] of agencyChannels) await guild.channels.create({ name: decorateChannelName(name), type: type === 'voice' ? ChannelType.GuildVoice : ChannelType.GuildText, parent: category.id, permissionOverwrites: privateOverwrites, reason: 'NIGHT CITY private agency setup' });
-        }
-        const ownerCategory = await guild.channels.create({ name: '「 👑 」・『 إدارة المالك 』', type: ChannelType.GuildCategory, permissionOverwrites: [{ id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] }, { id: guild.ownerId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageChannels] }, { id: client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageChannels] }], reason: 'NIGHT CITY owner area' });
-        for (const name of ['👑・لوحة-المالك','⚙️・إعدادات-المالك','📋・سجل-المالك']) await guild.channels.create({ name: decorateChannelName(name), type: ChannelType.GuildText, parent: ownerCategory.id, reason: 'NIGHT CITY owner area' });
-        db.tripReports = db.tripReports || [];
-        saveDb();
-        logAction(interaction.user.id, 'إعادة بناء هيكل NIGHT CITY', 'حذف ' + deleted + ' قناة/قسم وإنشاء الهيكل الجديد');
-        const summary = '🗑️ العناصر القديمة المحذوفة: **' + deleted + '**\n🏗️ تم إنشاء الأقسام العامة والجهات المستقلة وقنواتها الصوتية.\n👥 الجهات: C.I.A، وزارة الداخلية، ' + db.gangs.join('، ') + '.\n✈️ الرحلات: أخبار الرحلات، الرحلات الحالية، سجل الرحلات.\n👑 الرتب وألوانها لم يتم لمسها.';
-        return interaction.editReply({ embeds: [panelEmbed(failed.length ? 'اكتمل الإنشاء مع تنبيهات' : 'تم إنشاء NIGHT CITY', summary + (failed.length ? '\n\n⚠️ تعذر حذف بعض العناصر:\n' + failed.slice(0,8).join('\n') : ''))], components: [] });
+        return interaction.update({ content: 'تم الإلغاء. لم يتم تغيير أي قناة.', embeds: [], components: [] });
       }
       if (id === 'trip_finish') {
         if (!adminOnly(interaction)) return;
@@ -1199,6 +1150,14 @@ client.on('interactionCreate', async interaction => {
         const first = children[0];
         const menu = new StringSelectMenuBuilder().setCustomId('role_create_color_pick').setPlaceholder('اختر لون الرتبة الأولى').addOptions(roleColorPalette().map(([label,value])=>({label,value,description:value})));
         return interaction.reply({content:'تم تجهيز **'+children.length+'** رتبة تحت **'+groups.length+'** عنوان رئيسي. اختر لون كل رتبة على حدة.\n'+children.map(x=>'• '+x.name+' ← '+x.groupTitle).join('\n')+'\n\nلون الرتبة الأولى: **'+first.name+'**',components:[row(menu)],ephemeral:true});
+      }
+      if (id === 'rank_header_color_modal') {
+        if (!adminOnly(interaction)) return;
+        const color = interaction.fields.getTextInputValue('header_color').trim();
+        if (!/^#[0-9A-Fa-f]{6}$/.test(color)) return interaction.reply({ content: 'صيغة اللون غير صحيحة؛ مثال #D6A642.', ephemeral: true });
+        db.settings.rankHeaderColor = color;
+        saveDb(); logAction(interaction.user.id, 'تغيير لون العناوين الرئيسية', color);
+        return interaction.reply({ content: 'تم حفظ لون العناوين الرئيسية: ' + color + '. سيُستخدم عند إنشاء العناوين الجديدة.', ephemeral: true });
       }
       if (id === 'panel_image_modal') {
         if (!adminOnly(interaction)) return;
