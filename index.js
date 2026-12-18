@@ -54,6 +54,17 @@ function roleColorPalette() {
 }
 
 
+const PRESET_RANK_GROUPS = [
+  { title: 'الإدارة العليا', color: '#D6A642', ranks: ['المدير العام','نائب المدير العام','مساعد المدير العام','رئيس الإدارة','نائب رئيس الإدارة','مستشار الإدارة العليا'] },
+  { title: 'الإدارة والمسؤوليات', color: '#C9A227', ranks: ['مدير الإدارة','نائب مدير الإدارة','مساعد مدير الإدارة','مدير شؤون الموظفين','مسؤول التوظيف','مسؤول الترقيات','مسؤول النقل والتكليف','مسؤول الانضباط','مسؤول الحضور والغياب','مسؤول الملفات والتقارير','مسؤول العمليات الإدارية'] },
+  { title: 'قيادة الاستخبارات', color: '#232323', ranks: ['مدير وكالة الاستخبارات','نائب مدير وكالة الاستخبارات','مساعد مدير الوكالة','رئيس العمليات','نائب رئيس العمليات','رئيس قسم الاستخبارات','نائب رئيس القسم','مستشار الوكالة'] },
+  { title: 'إدارة الاستخبارات', color: '#232323', ranks: ['مدير شؤون العمليات الاستخباراتية','مسؤول التخطيط الاستخباراتي','مسؤول التنسيق الميداني','مسؤول الموارد والتجهيز','مسؤول المتابعة التنفيذية'] },
+  { title: 'رؤساء الأقسام', color: '#232323', ranks: ['رئيس القسم','نائب رئيس القسم','مساعد رئيس القسم','المشرف العام للأقسام','منسق الأقسام'] },
+  { title: 'الضباط', color: '#4169E1', ranks: ['ضابط استخبارات أول','ضابط استخبارات','ضابط عمليات','ضابط ارتباط','ضابط تحليل'] },
+  { title: 'العملاء', color: '#232323', ranks: ['عميل أول','عميل محترف','عميل ميداني','عميل استخبارات','عميل مستجد'] },
+  { title: 'التقارير', color: '#708090', ranks: ['مسؤول التقارير','نائب مسؤول التقارير','محرر التقارير','مدقق التقارير','أرشيف التقارير'] }
+];
+
 function loadDb() {
   try {
     fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
@@ -468,13 +479,13 @@ client.on('interactionCreate', async interaction => {
     if (interaction.isStringSelectMenu() && interaction.customId === 'cia_category_select') {
       const menus = {
         staff: { title: 'الموظفون', actions: [['staff_add','تسجيل موظف'],['staff_view','عرض ملف موظف'],['staff_update','تعديل / ترقية موظف'],['staff_remove','إنهاء خدمة موظف']] },
-        org: { title: 'الهيكل الإداري', actions: [['org_refresh','عرض الهيكل الإداري'],['sector_add','إضافة قطاع'],['rank_group_add','إضافة عنوان رئيسي للرتب'],['rank_add','إضافة عدة رتب دفعة واحدة'],['rank_group_delete','حذف مجموعة رتب كاملة'],['rank_header_color','تغيير لون العناوين الرئيسية'],['panel_image','تغيير صورة اللوحات'],['panel_style','الألوان والزخرفة']] },
+        org: { title: 'الهيكل الإداري', actions: [['org_refresh','عرض الهيكل الإداري'],['rank_groups_create_all','إنشاء جميع مجموعات الرتب دفعة واحدة'],['sector_add','إضافة قطاع'],['rank_group_add','إضافة عنوان رئيسي للرتب'],['rank_add','إضافة عدة رتب دفعة واحدة'],['rank_group_delete','حذف مجموعة رتب كاملة'],['rank_header_color','تغيير لون العناوين الرئيسية'],['panel_image','تغيير صورة اللوحات'],['panel_style','الألوان والزخرفة']] },
         attendance: { title: 'الحضور والانصراف', actions: [['clock_in','تسجيل حضور'],['clock_out','تسجيل انصراف']] },
         trips: { title: '✈️ الرحلات والتقارير', actions: [['trip_finish','إنهاء رحلة وكتابة التقرير'],['gang_manage','إدارة العصابات']] },
         applications: { title: 'طلبات الانضمام', actions: [['apply_open','تقديم طلب انضمام'],['applications_view','مراجعة الطلبات']] },
         finance: { title: 'البنك والميزانية', actions: [['bank_balance_btn','عرض رصيدي'],['bank_transfer_btn','تحويل رصيد'],['bank_add_btn','إضافة رصيد'],['bank_deduct_btn','خصم رصيد'],['budget_view_btn','عرض الميزانية'],['budget_add_btn','إيداع للميزانية'],['budget_spend_btn','تسجيل مصروف']] },
         fleet: { title: 'الأسطول', actions: [['fleet_list_btn','عرض المركبات'],['fleet_add_btn','إضافة مركبة']] },
-        server: { title: 'إدارة السيرفر والرتب', actions: [['discord_role_create','➕ إضافة عدة رتب دفعة واحدة'],['rank_group_delete','🗑️ حذف مجموعة رتب كاملة'],['roles_configure','تحديد صلاحيات وظهور الرتب'],['role_edit','تعديل اسم ولون رتبة'],['role_group','توحيد لون عدة رتب'],['server_structure_btn','إنشاء قسم وقنواته'],['channel_create','إنشاء قناة']] },
+        server: { title: 'إدارة السيرفر والرتب', actions: [['rank_groups_create_all','إنشاء جميع مجموعات الرتب دفعة واحدة'],['discord_role_create','➕ إضافة عدة رتب دفعة واحدة'],['rank_group_delete','🗑️ حذف مجموعة رتب كاملة'],['roles_configure','تحديد صلاحيات وظهور الرتب'],['role_edit','تعديل اسم ولون رتبة'],['role_group','توحيد لون عدة رتب'],['server_structure_btn','إنشاء قسم وقنواته'],['channel_create','إنشاء قناة']] },
         design: { title: 'التصميم', actions: [['panel_image','تغيير صورة اللوحات'],['panel_style','تغيير الألوان والزخرفة']] },
         services: { title: 'خدمات الأعضاء', actions: [['tickets_panel','إعداد ونشر التذاكر'],['activation_panel','نشر لوحة التفعيل'],['identity_panel','نشر لوحة الهويات'],['activation_review','مراجعة طلبات التفعيل'],['summons_create','إرسال استدعاء'],['welcome_setup','إعداد الترحيب']] },
         rules: { title: 'قوانين القطاعات', actions: [['sector_rules_edit','إضافة / تعديل قوانين قطاع'],['sector_rules_view','عرض قوانين قطاع'],['sector_rules_publish','نشر قوانين قطاع']] },
@@ -659,6 +670,59 @@ client.on('interactionCreate', async interaction => {
       }
       if (id === 'org_refresh') {
         return safeReply(interaction, { ephemeral: true, embeds: [panelEmbed('الهيكل الإداري', '**القطاعات:**\n' + db.sectors.map(x => '• ' + x).join('\n') + '\n\n' + ((db.rankGroups||[]).map(g => '**' + g.title + '**\n' + (g.ranks||[]).map(x => '• ' + x).join('\n')).join('\n\n') || '**الرتب:**\n' + db.ranks.map(x => '• ' + x).join('\n')))] });
+      }
+      if (id === 'rank_groups_create_all') {
+        if (!adminOnly(interaction)) return;
+        const guild = interaction.guild;
+        const allNames = PRESET_RANK_GROUPS.flatMap(g => g.ranks);
+        const seen = new Set();
+        const duplicate = allNames.find(name => {
+          const key = name.toLocaleLowerCase('ar');
+          if (seen.has(key)) return true;
+          seen.add(key);
+          return false;
+        });
+        if (duplicate) return safeReply(interaction, { content: 'توقف الإنشاء بسبب اسم رتبة مكرر في القائمة: ' + duplicate, ephemeral: true });
+        await interaction.deferReply({ ephemeral: true });
+        let headersCreated = 0, ranksCreated = 0, alreadyPresent = 0;
+        const serverRoles = new Map(guild.roles.cache.map(role => [role.name.toLocaleLowerCase('ar'), role]));
+        db.rankGroups = db.rankGroups || [];
+        db.ranks = db.ranks || [];
+        for (const preset of PRESET_RANK_GROUPS) {
+          let group = db.rankGroups.find(item => item.title.toLocaleLowerCase('ar') === preset.title.toLocaleLowerCase('ar'));
+          if (!group) {
+            group = { title: preset.title, ranks: [] };
+            db.rankGroups.push(group);
+          }
+          let header = group.roleId ? guild.roles.cache.get(group.roleId) : null;
+          const headerName = group.roleName || ('『 ✦ ' + preset.title + ' ✦ 』');
+          if (!header) header = serverRoles.get(headerName.toLocaleLowerCase('ar'));
+          if (!header) {
+            header = await guild.roles.create({ name: headerName, color: db.settings.rankHeaderColor || '#D6A642', reason: 'C.I.A create all rank groups' });
+            headersCreated++;
+            serverRoles.set(header.name.toLocaleLowerCase('ar'), header);
+          } else alreadyPresent++;
+          group.roleId = header.id;
+          group.roleName = header.name;
+          group.ranks = group.ranks || [];
+          for (const name of preset.ranks) {
+            let role = serverRoles.get(name.toLocaleLowerCase('ar'));
+            if (!role) {
+              role = await guild.roles.create({ name, color: preset.color, reason: 'C.I.A create all rank groups' });
+              ranksCreated++;
+              serverRoles.set(role.name.toLocaleLowerCase('ar'), role);
+            } else {
+              alreadyPresent++;
+            }
+            if (!group.ranks.some(item => (typeof item === 'string' ? item : item.name).toLocaleLowerCase('ar') === name.toLocaleLowerCase('ar'))) {
+              group.ranks.push({ name: role.name, roleId: role.id });
+            }
+            if (!db.ranks.some(item => String(item).toLocaleLowerCase('ar') === name.toLocaleLowerCase('ar'))) db.ranks.push(name);
+          }
+        }
+        saveDb();
+        logAction(interaction.user.id, 'إنشاء جميع مجموعات الرتب', 'عناوين: ' + PRESET_RANK_GROUPS.length + '، رتب: ' + allNames.length);
+        return interaction.editReply('اكتمل إنشاء مجموعات الرتب.\nالعناوين: **' + PRESET_RANK_GROUPS.length + '**\nالرتب الجديدة: **' + ranksCreated + '**\nعناوين جديدة: **' + headersCreated + '**\nموجودة مسبقًا وتم ربطها: **' + alreadyPresent + '**\n\nتم حفظ الهيكل في لوحة الاستخبارات. ألوان الرتب موزعة حسب المجموعة، ويمكن تعديل لون أي رتبة لاحقًا من لوحة إدارة الرتب.');
       }
       if (id === 'rank_group_delete') {
         if (!adminOnly(interaction)) return;
