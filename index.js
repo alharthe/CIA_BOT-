@@ -31,6 +31,7 @@ const pendingVisibility = new Map();
 const pendingRoleConfig = new Map();
 const pendingRoleColors = new Map();
 const pendingRoleTitleSelection = new Map();
+const pendingRankGroupDeletes = new Map();
 
 function rankDefaultColor(title) {
   const t = String(title || '').toLowerCase();
@@ -467,13 +468,13 @@ client.on('interactionCreate', async interaction => {
     if (interaction.isStringSelectMenu() && interaction.customId === 'cia_category_select') {
       const menus = {
         staff: { title: 'الموظفون', actions: [['staff_add','تسجيل موظف'],['staff_view','عرض ملف موظف'],['staff_update','تعديل / ترقية موظف'],['staff_remove','إنهاء خدمة موظف']] },
-        org: { title: 'الهيكل الإداري', actions: [['org_refresh','عرض الهيكل الإداري'],['sector_add','إضافة قطاع'],['rank_group_add','إضافة عنوان رئيسي للرتب'],['rank_add','إضافة رتب تحت عنوان'],['rank_header_color','تغيير لون العناوين الرئيسية'],['panel_image','تغيير صورة اللوحات'],['panel_style','الألوان والزخرفة']] },
+        org: { title: 'الهيكل الإداري', actions: [['org_refresh','عرض الهيكل الإداري'],['sector_add','إضافة قطاع'],['rank_group_add','إضافة عنوان رئيسي للرتب'],['rank_add','إضافة عدة رتب دفعة واحدة'],['rank_group_delete','حذف مجموعة رتب كاملة'],['rank_header_color','تغيير لون العناوين الرئيسية'],['panel_image','تغيير صورة اللوحات'],['panel_style','الألوان والزخرفة']] },
         attendance: { title: 'الحضور والانصراف', actions: [['clock_in','تسجيل حضور'],['clock_out','تسجيل انصراف']] },
         trips: { title: '✈️ الرحلات والتقارير', actions: [['trip_finish','إنهاء رحلة وكتابة التقرير'],['gang_manage','إدارة العصابات']] },
         applications: { title: 'طلبات الانضمام', actions: [['apply_open','تقديم طلب انضمام'],['applications_view','مراجعة الطلبات']] },
         finance: { title: 'البنك والميزانية', actions: [['bank_balance_btn','عرض رصيدي'],['bank_transfer_btn','تحويل رصيد'],['bank_add_btn','إضافة رصيد'],['bank_deduct_btn','خصم رصيد'],['budget_view_btn','عرض الميزانية'],['budget_add_btn','إيداع للميزانية'],['budget_spend_btn','تسجيل مصروف']] },
         fleet: { title: 'الأسطول', actions: [['fleet_list_btn','عرض المركبات'],['fleet_add_btn','إضافة مركبة']] },
-        server: { title: 'إدارة السيرفر والرتب', actions: [['cia_seed_roles','إنشاء رتب CIA الأساسية'],['discord_role_create','➕ إضافة الرتب'],['roles_configure','تحديد صلاحيات وظهور الرتب'],['role_edit','تعديل اسم ولون رتبة'],['role_group','توحيد لون عدة رتب'],['server_structure_btn','إنشاء قسم وقنواته'],['channel_create','إنشاء قناة']] },
+        server: { title: 'إدارة السيرفر والرتب', actions: [['discord_role_create','➕ إضافة عدة رتب دفعة واحدة'],['rank_group_delete','🗑️ حذف مجموعة رتب كاملة'],['roles_configure','تحديد صلاحيات وظهور الرتب'],['role_edit','تعديل اسم ولون رتبة'],['role_group','توحيد لون عدة رتب'],['server_structure_btn','إنشاء قسم وقنواته'],['channel_create','إنشاء قناة']] },
         design: { title: 'التصميم', actions: [['panel_image','تغيير صورة اللوحات'],['panel_style','تغيير الألوان والزخرفة']] },
         services: { title: 'خدمات الأعضاء', actions: [['tickets_panel','إعداد ونشر التذاكر'],['activation_panel','نشر لوحة التفعيل'],['identity_panel','نشر لوحة الهويات'],['activation_review','مراجعة طلبات التفعيل'],['summons_create','إرسال استدعاء'],['welcome_setup','إعداد الترحيب']] },
         rules: { title: 'قوانين القطاعات', actions: [['sector_rules_edit','إضافة / تعديل قوانين قطاع'],['sector_rules_view','عرض قوانين قطاع'],['sector_rules_publish','نشر قوانين قطاع']] },
@@ -584,29 +585,9 @@ client.on('interactionCreate', async interaction => {
         const menu = new RoleSelectMenuBuilder().setCustomId('roles_configure_pick').setPlaceholder('اختر رتبة لتعديل صلاحياتها وظهورها').setMinValues(1).setMaxValues(1);
         return interaction.reply({ ephemeral: true, embeds: [panelEmbed('إعداد الرتبة', 'اختر رتبة واحدة، ثم حدد الصلاحيات والقنوات التي تظهر فيها.')], components: [row(menu)] });
       }
-      if (id === 'roles_delete_all') {
-        if (!adminOnly(interaction)) return;
-        const candidates = interaction.guild.roles.cache.filter(role => role.id !== interaction.guild.id && !role.managed && role.editable);
-        return interaction.reply({ ephemeral: true, embeds: [panelEmbed('تأكيد حذف الرتب القديمة', 'سيتم حذف **' + candidates.size + '** رتبة قابلة للإدارة. لن تُحذف @everyone أو الرتب المُدارة من Discord أو الرتب الأعلى من رتبة البوت. هذا الإجراء لا يمكن التراجع عنه.')], components: [row(button('roles_delete_all_confirm', 'تأكيد حذف الرتب', ButtonStyle.Danger), button('roles_delete_all_cancel', 'إلغاء', ButtonStyle.Secondary))] });
-      }
-      if (id === 'roles_delete_all_cancel') {
-        return interaction.update({ content: 'تم إلغاء حذف الرتب. لم يتغير شيء.', embeds: [], components: [] });
-      }
-      if (id === 'roles_delete_all_confirm') {
-        if (!adminOnly(interaction)) return;
-        await interaction.deferReply({ ephemeral: true });
-        const roles = interaction.guild.roles.cache.filter(role => role.id !== interaction.guild.id && !role.managed && role.editable);
-        let deleted = 0, failed = 0;
-        for (const role of roles.values()) {
-          try { await role.delete('NIGHT CITY role reset confirmed by administrator'); deleted++; }
-          catch { failed++; }
-        }
-        logAction(interaction.user.id, 'حذف الرتب القديمة', 'حذف ' + deleted + '، تعذر ' + failed);
-        return interaction.editReply({ content: 'اكتمل حذف الرتب القابلة للإدارة: **' + deleted + '**. تعذر حذف: **' + failed + '**. @everyone والرتب المُدارة والرتب الأعلى من البوت بقيت كما هي.' });
-      }
       if (id === 'server_menu') {
         if (!adminOnly(interaction)) return;
-        return interaction.reply({ephemeral:true,embeds:[panelEmbed('إدارة السيرفر','إنشاء قسم مع عدة قنوات، أو إنشاء قناة منفردة، وإدارة رتب ديسكورد من لوحة القطاعات والرتب.')],components:[row(button('discord_role_create','➕ إضافة الرتب',ButtonStyle.Success),button('roles_configure','صلاحيات وظهور الرتب',ButtonStyle.Primary)),row(button('roles_delete_all','حذف الرتب القديمة',ButtonStyle.Danger)),row(button('server_structure_btn','إنشاء قسم وقنواته',ButtonStyle.Secondary),button('channel_create','إنشاء قناة',ButtonStyle.Primary))]});
+        return interaction.reply({ephemeral:true,embeds:[panelEmbed('إدارة السيرفر','إنشاء قسم مع عدة قنوات، أو إنشاء قناة منفردة، وإدارة رتب ديسكورد من لوحة القطاعات والرتب.')],components:[row(button('discord_role_create','➕ إضافة عدة رتب',ButtonStyle.Success),button('rank_group_delete','🗑️ حذف مجموعة رتب',ButtonStyle.Danger)),row(button('roles_configure','صلاحيات وظهور الرتب',ButtonStyle.Primary)),row(button('server_structure_btn','إنشاء قسم وقنواته',ButtonStyle.Secondary),button('channel_create','إنشاء قناة',ButtonStyle.Primary))]});
       }
       if (id === 'design_menu') {
         if (!adminOnly(interaction)) return;
@@ -679,45 +660,21 @@ client.on('interactionCreate', async interaction => {
       if (id === 'org_refresh') {
         return safeReply(interaction, { ephemeral: true, embeds: [panelEmbed('الهيكل الإداري', '**القطاعات:**\n' + db.sectors.map(x => '• ' + x).join('\n') + '\n\n' + ((db.rankGroups||[]).map(g => '**' + g.title + '**\n' + (g.ranks||[]).map(x => '• ' + x).join('\n')).join('\n\n') || '**الرتب:**\n' + db.ranks.map(x => '• ' + x).join('\n')))] });
       }
+      if (id === 'rank_group_delete') {
+        if (!adminOnly(interaction)) return;
+        const groups = db.rankGroups || [];
+        if (!groups.length) return safeReply(interaction, { content: 'لا توجد مجموعات رتب محفوظة لحذفها.', ephemeral: true });
+        const menu = new StringSelectMenuBuilder().setCustomId('rank_group_delete_pick')
+          .setPlaceholder('اختر مجموعة الرتب المراد حذفها')
+          .setMinValues(1).setMaxValues(1)
+          .addOptions(groups.slice(0,25).map((g,i)=>({ label:String(g.title).slice(0,100), value:String(i), description:'حذف العنوان والرتب التابعة له' })));
+        return safeReply(interaction, { ephemeral:true, embeds:[panelEmbed('حذف مجموعة رتب كاملة', 'اختر العنوان. سيحذف البوت فقط الرتب المسجلة داخل هذه المجموعة وعنوانها، ولن يلمس الرتب الأخرى.')], components:[row(menu)] });
+      }
       if (id === 'rank_group_add') {
         if (!adminOnly(interaction)) return;
         const modal = new ModalBuilder().setCustomId('rank_group_add_modal').setTitle('إضافة عنوان رئيسي للرتب');
         modal.addComponents(row(new TextInputBuilder().setCustomId('group_title').setLabel('مثال: الضباط أو الأفراد').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(60)));
         return interaction.showModal(modal);
-      }
-      if (id === 'cia_seed_roles') {
-        if (!adminOnly(interaction)) return;
-        await interaction.deferReply({ ephemeral: true });
-        const definitions = [
-          { title: 'القيادة العليا', roleName: '『 ✦ القيادة العليا ✦ 』', color: '#D6A642',
-            ranks: ['DEPUTY CHIEF','CHIEF OF OPERATIONS','ASSISTANT DIRECTOR','DEPUTY DIRECTOR','DIRECTOR'] },
-          { title: 'C.I.A AGENCY', roleName: '『 ✦ C.I.A AGENCY ✦ 』', color: '#232323',
-            ranks: ['AGENT RECRUIT','TRAINEE AGENT','JUNIOR AGENT','SECRET AGENT','DEEP COVER AGENT','UNDERCOVER AGENT','DOUBLE AGENT','INTELLIGENCE AGENT','FIELD AGENT','SENIOR AGENT','CASE OFFICER','SPECIAL AGENT','SENIOR SPECIAL AGENT'] }
-        ];
-        db.rankGroups = db.rankGroups || [];
-        const made = [];
-        for (const def of definitions) {
-          let group = db.rankGroups.find(g => String(g.title).toLowerCase() === def.title.toLowerCase());
-          if (!group) { group = { title: def.title, ranks: [], roleName: def.roleName, defaultColor: def.color }; db.rankGroups.push(group); }
-          group.roleName = def.roleName;
-          group.defaultColor = def.color;
-          let header = group.roleId && interaction.guild.roles.cache.get(group.roleId);
-          if (!header) header = interaction.guild.roles.cache.find(r => r.name === def.roleName && !r.managed);
-          if (!header) header = await interaction.guild.roles.create({ name: def.roleName, color: '#D6A642', reason: 'C.I.A rank heading' });
-          else if (header.editable && header.hexColor.toLowerCase() !== '#d6a642') await header.edit({ color: '#D6A642', reason: 'C.I.A rank heading color' });
-          group.roleId = header.id;
-          group.ranks = group.ranks || [];
-          for (const name of def.ranks) {
-            let role = interaction.guild.roles.cache.find(r => r.name.toLowerCase() === name.toLowerCase() && !r.managed);
-            if (!role) role = await interaction.guild.roles.create({ name, color: def.color, reason: 'C.I.A base rank' });
-            else if (role.editable && role.hexColor.toLowerCase() !== def.color.toLowerCase()) await role.edit({ color: def.color, reason: 'C.I.A rank color standard' });
-            if (!group.ranks.some(x => String(typeof x === 'string' ? x : x.name).toLowerCase() === name.toLowerCase())) group.ranks.push({ name: role.name, roleId: role.id });
-            if (!db.ranks.some(x => x.toLowerCase() === name.toLowerCase())) db.ranks.push(name);
-            made.push({ name: role.name, color: def.color, group: def.title });
-          }
-        }
-        saveDb(); logAction(interaction.user.id, 'تهيئة رتب CIA والقيادة', made.length + ' رتبة — القيادة ذهبي / CIA أسود');
-        return interaction.editReply({ embeds: [panelEmbed('اكتملت تهيئة الرتب', 'القيادة العليا: **ذهبي #D6A642**\\nرتب وكالة C.I.A: **أسود #232323**\\nتم إنشاء أو تحديث **' + made.length + '** رتبة.\\n\\n' + made.map(x => '• ' + x.name + ' — ' + x.group).join('\\n'))] });
       }
       if (id === 'discord_role_create') {
         if (!adminOnly(interaction)) return;
@@ -856,6 +813,48 @@ client.on('interactionCreate', async interaction => {
         const lines = db.logs.slice(0, 12).map(x => '• <t:' + Math.floor(new Date(x.at).getTime() / 1000) + ':R> — <@' + x.userId + '> — **' + x.action + '** ' + (x.detail || ''));
         return safeReply(interaction, { ephemeral: true, embeds: [panelEmbed('آخر السجلات الإدارية', lines.join('\n') || 'لا توجد سجلات بعد.')] });
       }
+    }
+
+    if (interaction.isStringSelectMenu() && interaction.customId === 'rank_group_delete_pick') {
+      if (!adminOnly(interaction)) return;
+      const groupIndex = Number(interaction.values[0]);
+      const group = db.rankGroups?.[groupIndex];
+      if (!group) return interaction.reply({ content:'لم يتم العثور على مجموعة الرتب.', ephemeral:true });
+      pendingRankGroupDeletes.set(interaction.user.id, group.title);
+      const childNames = (group.ranks || []).map(x => typeof x === 'string' ? x : x.name).filter(Boolean);
+      return interaction.reply({ ephemeral:true, embeds:[panelEmbed('تأكيد حذف مجموعة الرتب', 'المجموعة: **'+group.title+'**\\nعدد الرتب التابعة: **'+childNames.length+'**\\nسيتم حذف الرتب المسجلة لهذه المجموعة وعنوانها فقط. لا يمكن التراجع عن حذف رتب Discord.')], components:[row(button('rank_group_delete_confirm','تأكيد حذف المجموعة',ButtonStyle.Danger),button('rank_group_delete_cancel','إلغاء',ButtonStyle.Secondary))] });
+    }
+
+    if (interaction.isButton() && interaction.customId === 'rank_group_delete_cancel') {
+      pendingRankGroupDeletes.delete(interaction.user.id);
+      return interaction.update({ content:'تم إلغاء الحذف، ولم تتغير الرتب.', embeds:[], components:[] });
+    }
+
+    if (interaction.isButton() && interaction.customId === 'rank_group_delete_confirm') {
+      if (!adminOnly(interaction)) return;
+      const title = pendingRankGroupDeletes.get(interaction.user.id);
+      pendingRankGroupDeletes.delete(interaction.user.id);
+      const groupIndex = (db.rankGroups || []).findIndex(g => g.title === title);
+      if (groupIndex < 0) return interaction.update({ content:'المجموعة لم تعد موجودة. لم يتم حذف شيء.', embeds:[], components:[] });
+      await interaction.deferUpdate();
+      const group = db.rankGroups[groupIndex];
+      const ids = new Set();
+      if (group.roleId) ids.add(group.roleId);
+      for (const item of (group.ranks || [])) if (item && typeof item === 'object' && item.roleId) ids.add(item.roleId);
+      let deleted = 0, skipped = 0;
+      for (const roleId of ids) {
+        const role = interaction.guild.roles.cache.get(roleId);
+        if (!role) { skipped++; continue; }
+        if (role.managed || !role.editable || role.id === interaction.guild.id) { skipped++; continue; }
+        try { await role.delete('C.I.A administrator deleted rank group: '+title); deleted++; }
+        catch { skipped++; }
+      }
+      const names = new Set((group.ranks || []).map(x => String(typeof x === 'string' ? x : x.name || '').toLowerCase()).filter(Boolean));
+      db.ranks = (db.ranks || []).filter(name => !names.has(String(name).toLowerCase()));
+      db.rankGroups.splice(groupIndex,1);
+      saveDb();
+      logAction(interaction.user.id,'حذف مجموعة رتب كاملة',title+' — حذف '+deleted+' وتعذر '+skipped);
+      return interaction.editReply({ content:'تم حذف مجموعة **'+title+'** من إعدادات البوت.\\nرتب Discord المحذوفة: **'+deleted+'**\\nالرتب التي تعذر حذفها أو لم تعد موجودة: **'+skipped+'**.' , embeds:[], components:[] });
     }
 
     if (interaction.isStringSelectMenu() && interaction.customId === 'role_create_titles_pick') {
