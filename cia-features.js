@@ -446,6 +446,10 @@ module.exports = function registerCIAFeatures(client) {
           );
           return i.showModal(m);
         }
+        if (id === 'world_my_deeds') {
+          const deeds = Object.values(world.deeds).filter(d => d.ownerId === i.user.id && d.status === 'ساري');
+          return i.reply({ ephemeral:true, embeds:[worldEmbed('صكوكي العقارية', deeds.length ? deeds.map(d => '**' + d.propertyName + '** — ' + d.type + '\nرقم الصك: ' + d.id + '\nالسعر: ' + d.price + ' RP').join('\n\n') : 'لا توجد صكوك مسجلة باسمك.')] });
+        }
         if (id === 'world_property_list') {
           const list=Object.values(world.properties).slice(0,20);
           return i.reply({ephemeral:true,embeds:[worldEmbed('سجل العقارات',list.length?list.map(p=>p.id+' — **'+p.name+'** — '+p.type+' — '+p.price+' RP — '+p.status).join('\n'):'لا توجد عقارات مسجلة.')]});
@@ -508,8 +512,8 @@ module.exports = function registerCIAFeatures(client) {
         const ch=i.guild.channels.cache.get(i.values[0]);
         if (!ch || ![ChannelType.GuildText,ChannelType.GuildAnnouncement].includes(ch.type)) return i.reply({content:'القناة غير صالحة.',ephemeral:true});
         await ch.send({embeds:[worldEmbed('الخدمات المركزية للأعضاء','أنشئ هويتك، اطلب الإنعاش، أو استعرض العقارات.')],
-          components:[worldRow(worldBtn('world_identity_create','إنشاء هوية',ButtonStyle.Success),worldBtn('world_identity_view','عرض هويتي')),
-            worldRow(worldBtn('world_rescue_request','طلب إنعاش',ButtonStyle.Danger),worldBtn('world_property_list','عرض العقارات'))]});
+          components:[worldRow(worldBtn('world_identity_create','إنشاء هوية',ButtonStyle.Success),worldBtn('world_identity_view','عرض هويتي'),worldBtn('world_my_deeds','صكوكي')),
+            worldRow(worldBtn('world_rescue_request','طلب إنعاش',ButtonStyle.Danger),worldBtn('world_property_list','عرض العقارات'),worldBtn('world_property_buy','طلب شراء'))]});
         return i.reply({content:'تم نشر لوحة الأعضاء في '+ch+'.',ephemeral:true});
       }
 
