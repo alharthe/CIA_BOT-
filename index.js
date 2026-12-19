@@ -487,7 +487,7 @@ client.on('interactionCreate', async interaction => {
           description: section.description.slice(0, 100)
         })));
       const embed = new EmbedBuilder().setColor('#292929').setAuthor({name:'C E N T R A L   I N T E L L I G E N C E   A G E N C Y'}).setTitle('مركز القيادة والتحكم').setDescription('━━━━━━━━━━━━━━━━━━━━━━━━\n**C.I.A COMMAND CENTER**\n\nإدارة الوكالة من لوحة واحدة.\nاختر **للمزيد** لعرض جميع الأقسام والأوامر الفرعية.\n\n━━━━━━━━━━━━━━━━━━━━━━━━').setFooter({text:'CENTRAL INTELLIGENCE AGENCY • SECURE CONSOLE'});
-      return interaction.reply({ ephemeral:true, embeds:[embed], components:[row(button('cia_more','للمزيد',ButtonStyle.Secondary,'➜'))] });
+      return interaction.reply({ ephemeral:true, embeds:[embed], components:[row(button('cia_more','للمزيد',ButtonStyle.Secondary))] });
     }
 
     if (interaction.isChatInputCommand() && ['server','channels','roles'].includes(interaction.commandName)) {
