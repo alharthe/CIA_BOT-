@@ -301,7 +301,7 @@ module.exports = function registerCIAFeatures(client) {
     const sharp = require('sharp'), size = 900;
     const esc = v => String(v || '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
     const base = await sharp(photoBuffer).rotate().resize(size,size,{fit:'cover',position:sharp.strategy.attention}).png().toBuffer();
-    const isId = kind === 'identity', title = isId ? 'هــويــة' : 'رخصــة';
+    const isId = kind === 'identity', title = isId ? 'الأحوال المدنية' : 'رخصــة';
     const fields = isId ? [['الاسم',data.name],['رقم الهوية',data.number],['العمر',data.age],['أفراد العائلة',data.family],['البصمة',data.fingerprint]] : [['الاسم',data.name],['نوع الرخصة',data.type],['رقم الرخصة',data.key],['الحالة',data.status]];
     const rows = fields.map((v,n)=>'<text x="55" y="'+(665+n*48)+'" font-size="27" fill="#f7e7bf">'+esc(v[0])+': '+esc(v[1])+'</text>').join('');
     const svg = Buffer.from('<svg width="900" height="900" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#080b12"/><stop offset="1" stop-color="#292015"/></linearGradient></defs><rect x="12" y="12" width="876" height="876" rx="42" fill="none" stroke="#c9a227" stroke-width="12"/><rect x="28" y="28" width="844" height="140" rx="28" fill="url(#g)"/><text x="450" y="83" text-anchor="middle" font-size="48" font-weight="bold" fill="#e7c46c">'+title+'</text><text x="450" y="128" text-anchor="middle" font-size="25" fill="#f5e6c5">NIGHT CITY • ROLEPLAY</text><rect x="28" y="610" width="844" height="262" rx="28" fill="url(#g)"/><rect x="45" y="625" width="810" height="232" rx="20" fill="none" stroke="#c9a227" stroke-width="2"/>'+rows+'</svg>');
@@ -588,7 +588,7 @@ module.exports = function registerCIAFeatures(client) {
         const id=i.customId;
         if (id==='world_identity_modal') {
           const name=i.fields.getTextInputValue('full_name').trim(), age=i.fields.getTextInputValue('age').trim(), family=i.fields.getTextInputValue('family').trim(), birthCity=i.fields.getTextInputValue('birth_city').trim();
-          if (!/^\\d{1,3}$/.test(age) || Number(age)<1 || Number(age)>120) return i.reply({content:'العمر يجب أن يكون رقماً صحيحاً.',ephemeral:true});
+          if (!/^\d{1,3}$/.test(age) || Number(age)<1 || Number(age)>120) return i.reply({content:'العمر يجب أن يكون رقماً صحيحاً.',ephemeral:true});
           if (worldIdentityList(i.user.id).length>=3) return i.reply({content:'الحد الأقصى 3 هويات لكل عضو.',ephemeral:true});
           if (!await worldReviewChannel(i.guild)) return i.reply({content:'قناة مراجعة الطلبات غير محددة. اطلب من الإدارة ضبطها أولاً.',ephemeral:true});
           const number=worldId('NC-','identity',6), crypto=require('node:crypto'), fingerprint='FP-'+crypto.randomBytes(5).toString('hex').toUpperCase(), requestId=worldId('REQ-','request',6);
@@ -629,10 +629,7 @@ module.exports = function registerCIAFeatures(client) {
           const uid=i.fields.getTextInputValue('member_id').trim();
           let member; try { member=await i.guild.members.fetch(uid); } catch { return i.reply({content:'لم يتم العثور على العضو.',ephemeral:true}); }
           const identity=worldIdentityList(uid).find(x=>x.active && x.portraitUrl);
-          if (!identity?.portraitUrl) {
-            pendingWorldPhotos.set(i.user.id,{kind:'license',memberId:uid,licenseType:i.fields.getTextInputValue('license_type').trim(),licenseNote:i.fields.getTextInputValue('license_note').trim(),channelId:i.channelId,guildId:i.guildId,expires:Date.now()+10*60*1000});
-            return i.reply({ephemeral:true,content:'أرسل صورة شخصية العضو كمرفق صورة في هذه القناة خلال 10 دقائق لإكمال رخصة NIGHT CITY.'});
-          }
+          if (!identity?.portraitUrl) return i.reply({content:'لا توجد هوية معتمدة بصورة لهذا العضو. أنشئ الهوية واعتمدها أولاً.',ephemeral:true});
           const key='LIC-'+Date.now().toString().slice(-8), license={key,memberId:uid,type:i.fields.getTextInputValue('license_type').trim(),
             note:i.fields.getTextInputValue('license_note').trim(),portraitUrl:identity.portraitUrl,issuedBy:i.user.id,issuedAt:new Date().toISOString(),status:'سارية'};
           world.licenses[key]=license; worldLog(i.user.id,'إصدار رخصة NIGHT CITY',key+' — '+uid);
