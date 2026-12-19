@@ -412,52 +412,59 @@ client.on('interactionCreate', async interaction => {
       }
       if(cmd==='server' && sub==='delete-category'){
         const cat=interaction.options.getChannel('category',true), n=cat.name;
+        await interaction.deferReply({ephemeral:true});
         await cat.delete('C.I.A admin category deletion'); logAction(interaction.user.id,'حذف قسم',n);
-        return interaction.reply({content:'تم حذف القسم **'+n+'**. القنوات التابعة تبقى في السيرفر خارج القسم.',ephemeral:true});
+        return interaction.editReply({content:'تم حذف القسم **'+n+'**. القنوات التابعة تبقى في السيرفر خارج القسم.'});
       }
       if(cmd==='channels' && sub==='create'){
         const name=interaction.options.getString('name',true).trim(), type=interaction.options.getString('type',true), parent=interaction.options.getChannel('category');
+        await interaction.deferReply({ephemeral:true});
         const ch=await guild.channels.create({name,type:type==='voice'?ChannelType.GuildVoice:ChannelType.GuildText,parent:parent?.id,reason:'C.I.A channel management'});
-        logAction(interaction.user.id,'إنشاء قناة',name); return interaction.reply({content:'تم إنشاء القناة '+ch,ephemeral:true});
+        logAction(interaction.user.id,'إنشاء قناة',name); return interaction.editReply({content:'تم إنشاء القناة '+ch});
       }
       if(cmd==='channels' && sub==='delete'){
         const ch=interaction.options.getChannel('channel',true), n=ch.name;
+        await interaction.deferReply({ephemeral:true});
         await ch.delete('C.I.A admin channel deletion'); logAction(interaction.user.id,'حذف قناة',n);
-        return interaction.reply({content:'تم حذف القناة **#'+n+'**.',ephemeral:true});
+        return interaction.editReply({content:'تم حذف القناة **#'+n+'**.'});
       }
       if(cmd==='roles' && sub==='create'){
         const name=interaction.options.getString('name',true).trim(), color=interaction.options.getString('color',true).trim();
         if(!/^#[0-9A-Fa-f]{6}$/.test(color)) return interaction.reply({content:'صيغة اللون غير صحيحة؛ مثال #C9A227.',ephemeral:true});
+        await interaction.deferReply({ephemeral:true});
         const role=await guild.roles.create({name,color,reason:'C.I.A role management'}); logAction(interaction.user.id,'إنشاء رتبة',name+' '+color);
-        return interaction.reply({content:'تم إنشاء الرتبة **'+role.name+'** باللون '+color+'.',ephemeral:true});
+        return interaction.editReply({content:'تم إنشاء الرتبة **'+role.name+'** باللون '+color+'.'});
       }
       if(cmd==='roles' && sub==='delete'){
         const role=interaction.options.getRole('role',true);
         if(role.managed || role.id===guild.id) return interaction.reply({content:'لا يمكن حذف هذه الرتبة.',ephemeral:true});
-        const n=role.name; await role.delete('C.I.A admin role deletion'); logAction(interaction.user.id,'حذف رتبة',n);
-        return interaction.reply({content:'تم حذف الرتبة **'+n+'**.',ephemeral:true});
+        const n=role.name; await interaction.deferReply({ephemeral:true}); await role.delete('C.I.A admin role deletion'); logAction(interaction.user.id,'حذف رتبة',n);
+        return interaction.editReply({content:'تم حذف الرتبة **'+n+'**.'});
       }
       if(cmd==='roles' && sub==='edit'){
         const role=interaction.options.getRole('role',true), name=interaction.options.getString('name',true).trim(), color=interaction.options.getString('color',true).trim();
         if(role.managed || !/^#[0-9A-Fa-f]{6}$/.test(color)) return interaction.reply({content:'تحقق من الرتبة واللون HEX.',ephemeral:true});
+        await interaction.deferReply({ephemeral:true});
         await role.edit({name,color,reason:'C.I.A role management'}); logAction(interaction.user.id,'تعديل رتبة',name+' '+color);
-        return interaction.reply({content:'تم تحديث الرتبة **'+name+'** باللون '+color+'.',ephemeral:true});
+        return interaction.editReply({content:'تم تحديث الرتبة **'+name+'** باللون '+color+'.'});
       }
       if(cmd==='roles' && (sub==='assign'||sub==='unassign')){
+        await interaction.deferReply({ephemeral:true});
         const member=await guild.members.fetch(interaction.options.getUser('member',true).id);
         const role=interaction.options.getRole('role',true);
         if(role.managed || role.id===guild.id || !role.editable) return interaction.reply({content:'لا يمكن للبوت إدارة هذه الرتبة بسبب نوعها أو ترتيبها.',ephemeral:true});
         if(sub==='assign') await member.roles.add(role,'C.I.A role assignment');
         else await member.roles.remove(role,'C.I.A role removal');
         logAction(interaction.user.id,sub==='assign'?'إسناد رتبة':'سحب رتبة',member.id+' — '+role.name);
-        return interaction.reply({content:sub==='assign'?'تم إسناد رتبة **'+role.name+'** إلى '+member+'.':'تم سحب رتبة **'+role.name+'** من '+member+'.',ephemeral:true});
+        return interaction.editReply({content:sub==='assign'?'تم إسناد رتبة **'+role.name+'** إلى '+member+'.':'تم سحب رتبة **'+role.name+'** من '+member+'.'});
       }
       if(cmd==='roles' && sub==='move'){
         const role=interaction.options.getRole('role',true), position=interaction.options.getInteger('position',true);
         if(role.managed || !role.editable) return interaction.reply({content:'لا يمكن تحريك هذه الرتبة. تحقق من صلاحيات البوت وترتيب رتبته.',ephemeral:true});
+        await interaction.deferReply({ephemeral:true});
         await role.setPosition(position);
         logAction(interaction.user.id,'تغيير ترتيب رتبة',role.name+' — '+position);
-        return interaction.reply({content:'تم تحديث ترتيب الرتبة **'+role.name+'**.',ephemeral:true});
+        return interaction.editReply({content:'تم تحديث ترتيب الرتبة **'+role.name+'**.'});
       }
       if(cmd==='roles' && sub==='group'){
         const name=interaction.options.getString('name',true).trim(), color=interaction.options.getString('color',true).trim();
@@ -466,10 +473,11 @@ client.on('interactionCreate', async interaction => {
         if(ids.length<2 || ids.length>20 || ids.some(v=>! /^[0-9]{17,22}$/.test(v))) return interaction.reply({content:'أدخل معرّفات رتبتين على الأقل (حتى 20) مفصولة بفواصل.',ephemeral:true});
         const roles=ids.map(v=>guild.roles.cache.get(v));
         if(roles.some(r=>!r || r.managed || r.id===guild.id)) return interaction.reply({content:'تأكد من صحة جميع معرّفات الرتب.',ephemeral:true});
+        await interaction.deferReply({ephemeral:true});
         for(const role of roles) await role.edit({color,reason:'C.I.A role group color'});
         db.roleGroups=db.roleGroups||[]; db.roleGroups.push({name,color,roleIds:ids,createdBy:interaction.user.id,createdAt:new Date().toISOString()});
         saveDb(); logAction(interaction.user.id,'إنشاء مجموعة رتب',name+' — '+roles.map(r=>r.name).join(', '));
-        return interaction.reply({content:'تم حفظ مجموعة **'+name+'** وتوحيد لون '+roles.length+' رتب إلى '+color+'. تظل كل رتبة مستقلة.',ephemeral:true});
+        return interaction.editReply({content:'تم حفظ مجموعة **'+name+'** وتوحيد لون '+roles.length+' رتب إلى '+color+'. تظل كل رتبة مستقلة.'});
       }
     }
 
@@ -752,6 +760,7 @@ client.on('interactionCreate', async interaction => {
       }
       db.settings.publishChannels = db.settings.publishChannels || {};
       db.settings.publishMessages = db.settings.publishMessages || {};
+      await interaction.deferReply({ephemeral:true});
       let publishedMessage = null;
       const previous = db.settings.publishMessages[key];
       if (previous && previous.channelId === channel.id) {
@@ -848,6 +857,7 @@ client.on('interactionCreate', async interaction => {
       if (!action || !channel || ![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(channel.type)) {
         return interaction.reply({ content: 'الأمر أو القناة المحددة غير صالحة.', ephemeral: true });
       }
+      await interaction.deferReply({ephemeral:true});
       db.settings.publishActionMessages = db.settings.publishActionMessages || {};
       const previous = db.settings.publishActionMessages[actionId];
       let message = null;
@@ -875,7 +885,7 @@ client.on('interactionCreate', async interaction => {
       db.settings.publishChannels[actionId] = channel.id;
       saveDb();
       logAction(interaction.user.id, 'نشر أو تحديث أمر مستقل', action[1] + ' — #' + channel.name);
-      return interaction.reply({ content: 'تم نشر إمبد **' + action[1] + '** في ' + channel + '. ويمكن تحديثه لاحقاً دون تكرار.', ephemeral: true });
+      return interaction.editReply({ content: 'تم نشر إمبد **' + action[1] + '** في ' + channel + '. ويمكن تحديثه لاحقاً دون تكرار.' });
     }
 
     if (interaction.isButton() || (interaction.isStringSelectMenu() && interaction.customId === 'cia_action_select')) {
