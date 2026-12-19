@@ -27,7 +27,7 @@ require('./cia-trips')(client);
 const blankDb = () => ({ gangs: ['العصابات الأولى', 'العصابات الثانية', 'العصابات الثالثة'], tripReports: [], sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], rankGroups: [], staff: {}, attendance: {}, applications: [], logs: [], budgetBalance: 0, budgetTransactions: [], bankAccounts: {}, fleet: [], warehouse: [], settings: { panelImage: '', panelColor: '#C9A227', rankHeaderColor: '#D6A642', glow: true, publishChannels: {}, publishMessages: {}, buttonLabels: {} }, roleGroups: [] });
 let db = blankDb();
 const BUTTON_LABEL_DEFAULTS = {
-  ticketPanel:'نشر لوحة التذاكر', ticketOpen:'فتح تذكرة', ticketClaim:'استلام التذكرة', ticketTransfer:'تحويل التذكرة', ticketClose:'إغلاق التذكرة',
+  ticketPanel:'نشر لوحة التذاكر', ticketOpen:'فتح تذكرة', ticketActivation:'طلب تفعيل', ticketClaim:'استلام التذكرة', ticketTransfer:'تحويل التذكرة', ticketClose:'إغلاق التذكرة',
   sectorAdd:'إضافة قطاع', sectorList:'عرض القطاعات',
   applicationApply:'التقديم على الوظيفة', applicationReview:'مراجعة طلبات التقديم', applicationApprove:'قبول', applicationReject:'رفض',
   activationPanel:'نشر لوحة التفعيل', activationApply:'طلب تفعيل', activationReview:'مراجعة طلبات التفعيل', activationApprove:'قبول', activationReject:'رفض'
@@ -362,10 +362,9 @@ function adminOnly(interaction) {
 
 const commands = [
   new SlashCommandBuilder().setName('button-labels').setDescription('تخصيص أسماء أزرار اللوحات والطلبات')
-    .addSubcommand(x => x.setName('tickets').setDescription('تغيير أزرار التذاكر'))
+    .addSubcommand(x => x.setName('tickets').setDescription('تغيير أزرار التذاكر وطلب التفعيل'))
     .addSubcommand(x => x.setName('sectors').setDescription('تغيير أزرار القطاعات'))
-    .addSubcommand(x => x.setName('applications').setDescription('تغيير أزرار التوظيف والقبول والرفض'))
-    .addSubcommand(x => x.setName('activation').setDescription('تغيير أزرار التفعيل والقبول والرفض')),
+    .addSubcommand(x => x.setName('applications').setDescription('تغيير أزرار التوظيف والقبول والرفض')),
   new SlashCommandBuilder().setName('cia').setDescription('فتح مركز التحكم الإداري العام للاستخبارات المركزية'),
   new SlashCommandBuilder().setName('trips').setDescription('فتح لوحة الرحلات والتقارير الخاصة'),
   new SlashCommandBuilder().setName('identities').setDescription('فتح لوحة الهويات والبطاقات'),
@@ -496,13 +495,12 @@ client.on('interactionCreate', async interaction => {
       if (!adminOnly(interaction)) return;
       const category = interaction.options.getSubcommand();
       const fields = {
-        tickets: [['ticketPanel','زر نشر لوحة التذاكر'],['ticketOpen','زر فتح التذكرة'],['ticketClaim','زر استلام التذكرة'],['ticketTransfer','زر تحويل التذكرة'],['ticketClose','زر إغلاق التذكرة']],
+        tickets: [['ticketPanel','زر نشر لوحة التذاكر'],['ticketOpen','زر فتح تذكرة دعم'],['ticketActivation','زر طلب تفعيل (تذكرة)'],['activationPanel','زر نشر لوحة طلبات التفعيل'],['ticketClaim','زر استلام التذكرة'],['ticketTransfer','زر تحويل التذكرة'],['ticketClose','زر إغلاق التذكرة']],
         sectors: [['sectorAdd','زر إضافة قطاع'],['sectorList','زر عرض القطاعات']],
-        applications: [['applicationApply','زر التقديم على الوظيفة'],['applicationReview','زر مراجعة الطلبات'],['applicationApprove','زر قبول الطلب'],['applicationReject','زر رفض الطلب']],
-        activation: [['activationPanel','زر نشر لوحة التفعيل'],['activationApply','زر طلب التفعيل'],['activationReview','زر مراجعة طلبات التفعيل'],['activationApprove','زر قبول التفعيل'],['activationReject','زر رفض التفعيل']]
+        applications: [['applicationApply','زر التقديم على الوظيفة'],['applicationReview','زر مراجعة الطلبات'],['applicationApprove','زر قبول الطلب'],['applicationReject','زر رفض الطلب']]
       }[category];
       if (!fields) return interaction.reply({content:'الفئة غير معروفة.',ephemeral:true});
-      const modal = new ModalBuilder().setCustomId('button_labels_modal_' + category).setTitle('تخصيص أزرار ' + ({tickets:'التذاكر',sectors:'القطاعات',applications:'التوظيف',activation:'التفعيل'}[category]));
+      const modal = new ModalBuilder().setCustomId('button_labels_modal_' + category).setTitle('تخصيص أزرار ' + ({tickets:'التذاكر وطلبات التفعيل',sectors:'القطاعات',applications:'التوظيف'}[category]));
       modal.addComponents(...fields.map(([key,label]) => row(new TextInputBuilder().setCustomId(key).setLabel(label).setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(80).setValue(client.ciaButtonLabel(key, BUTTON_LABEL_DEFAULTS[key])))));
       return interaction.showModal(modal);
     }
@@ -1718,10 +1716,9 @@ client.on('interactionCreate', async interaction => {
         if (!adminOnly(interaction)) return;
         const category = id.slice('button_labels_modal_'.length);
         const keys = {
-          tickets:['ticketPanel','ticketOpen','ticketClaim','ticketTransfer','ticketClose'],
+          tickets:['ticketPanel','ticketOpen','ticketActivation','activationPanel','ticketClaim','ticketTransfer','ticketClose'],
           sectors:['sectorAdd','sectorList'],
-          applications:['applicationApply','applicationReview','applicationApprove','applicationReject'],
-          activation:['activationPanel','activationApply','activationReview','activationApprove','activationReject']
+          applications:['applicationApply','applicationReview','applicationApprove','applicationReject']
         }[category];
         if (!keys) return interaction.reply({content:'فئة الأزرار غير صالحة.',ephemeral:true});
         db.settings.buttonLabels = db.settings.buttonLabels || {};
