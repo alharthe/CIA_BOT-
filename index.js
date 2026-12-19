@@ -452,7 +452,7 @@ client.on('interactionCreate', async interaction => {
         await interaction.deferReply({ephemeral:true});
         const member=await guild.members.fetch(interaction.options.getUser('member',true).id);
         const role=interaction.options.getRole('role',true);
-        if(role.managed || role.id===guild.id || !role.editable) return interaction.reply({content:'لا يمكن للبوت إدارة هذه الرتبة بسبب نوعها أو ترتيبها.',ephemeral:true});
+        if(role.managed || role.id===guild.id || !role.editable) return interaction.editReply({content:'لا يمكن للبوت إدارة هذه الرتبة بسبب نوعها أو ترتيبها.'});
         if(sub==='assign') await member.roles.add(role,'C.I.A role assignment');
         else await member.roles.remove(role,'C.I.A role removal');
         logAction(interaction.user.id,sub==='assign'?'إسناد رتبة':'سحب رتبة',member.id+' — '+role.name);
@@ -1495,8 +1495,9 @@ client.on('interactionCreate', async interaction => {
       pending.visibility = interaction.values[0];
       if (pending.visibility === 'public') {
         pendingVisibility.delete(interaction.user.id);
+        await interaction.deferUpdate();
         const result = await finishVisibilityCreation(interaction, pending, []);
-        return interaction.update({ embeds: [panelEmbed('تم الإنشاء', result)], components: [] });
+        return interaction.editReply({ embeds: [panelEmbed('تم الإنشاء', result)], components: [] });
       }
       const menu = new RoleSelectMenuBuilder()
         .setCustomId('visibility_roles_pick')
@@ -1515,8 +1516,9 @@ client.on('interactionCreate', async interaction => {
       if (!pending) return interaction.reply({ content: 'انتهت صلاحية الطلب. أعد إنشاء القسم أو القناة.', ephemeral: true });
       const roleIds = interaction.values;
       pendingVisibility.delete(interaction.user.id);
+      await interaction.deferUpdate();
       const result = await finishVisibilityCreation(interaction, pending, roleIds);
-      return interaction.update({ embeds: [panelEmbed('تم الإنشاء', result)], components: [] });
+      return interaction.editReply({ embeds: [panelEmbed('تم الإنشاء', result)], components: [] });
     }
 
     if (interaction.isModalSubmit()) {
@@ -1535,6 +1537,7 @@ client.on('interactionCreate', async interaction => {
           const name = typeof item === 'string' ? item : item?.name;
           return (roleId && interaction.guild.roles.cache.get(roleId)) || (name && interaction.guild.roles.cache.find(r => r.name === name));
         }).filter((role,index,all) => role && all.findIndex(x => x && x.id === role.id) === index);
+        await interaction.deferReply({ephemeral:true});
         let changed = 0, skipped = 0;
         for (const role of roles) {
           if (role.managed || !role.editable || role.id === interaction.guild.id) { skipped++; continue; }
@@ -1542,7 +1545,7 @@ client.on('interactionCreate', async interaction => {
           catch { skipped++; }
         }
         logAction(interaction.user.id, 'تغيير لون رتب عنوان كامل', title + ' — ' + color + ' — تم ' + changed + ' — تعذر ' + skipped);
-        return interaction.reply({ content:'تم تحديث لون رتب العنوان **' + title + '** إلى ' + color + '.\nالرتب التي تغيّر لونها: **' + changed + '**\nالرتب التي تعذر تعديلها: **' + skipped + '**.\nلون العنوان الرئيسي لم يتغير.', ephemeral:true });
+        return interaction.editReply({ content:'تم تحديث لون رتب العنوان **' + title + '** إلى ' + color + '.\nالرتب التي تغيّر لونها: **' + changed + '**\nالرتب التي تعذر تعديلها: **' + skipped + '**.\nلون العنوان الرئيسي لم يتغير.' });
       }      if (id.startsWith('finance_modal_')) {
         const action=id.slice('finance_modal_'.length), amount=Number(interaction.fields.getTextInputValue('amount'));
         if(!Number.isSafeInteger(amount)||amount<1||amount>1000000000) return interaction.reply({content:'المبلغ غير صحيح.',ephemeral:true});
@@ -1595,9 +1598,10 @@ client.on('interactionCreate', async interaction => {
           '📋 **الملخص والنتيجة**\n' + (report.summary || 'لم يضف ملخص.')
         ].join('\n\n'));
         const logChannel = interaction.guild.channels.cache.find(c => c.name === '📋・سجل-الرحلات' && c.isTextBased());
+        await interaction.deferReply({ephemeral:true});
         if (logChannel) await logChannel.send({ embeds: [embed] });
         logAction(interaction.user.id, 'إنهاء رحلة وحفظ تقرير', report.id);
-        return interaction.reply({ content: logChannel ? '✅ تم حفظ التقرير ونشره في ' + logChannel + '.' : '✅ تم حفظ التقرير في قاعدة بيانات البوت، لكن لم أجد قناة سجل الرحلات للنشر.', ephemeral: true });
+        return interaction.editReply({ content: logChannel ? '✅ تم حفظ التقرير ونشره في ' + logChannel + '.' : '✅ تم حفظ التقرير في قاعدة بيانات البوت، لكن لم أجد قناة سجل الرحلات للنشر.' });
       }
       if (id === 'gang_manage_modal') {
         if (!adminOnly(interaction)) return;
