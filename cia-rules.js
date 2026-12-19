@@ -91,17 +91,22 @@ module.exports = function registerCIASectorRules(client) {
   }
   function safeText(value) { return String(value || '').slice(0, 3800); }
   function generalList() { return normalizeGeneral(rules[GENERAL_KEY]); }
-  function generalEmbeds() {
+  function generalPageCount() { return Math.max(1, Math.ceil(generalList().length / 3)); }
+  function generalPageEmbed(page) {
     const list = generalList();
-    const embeds = [];
-    for (let start = 0; start < list.length; start += 10) {
-      const part = list.slice(start, start + 10);
-      const body = part.map((law, offset) =>
-        '**' + (start + offset + 1) + '. ' + law.title + '**\n' + law.body
-      ).join('\n\n');
-      embeds.push(embed(GENERAL_KEY + ' (' + (start + 1) + '–' + (start + part.length) + ')', safeText(body)));
-    }
-    return embeds.length ? embeds : [embed(GENERAL_KEY, 'لم تتم إضافة قوانين بعد.')];
+    const start = page * 3;
+    const part = list.slice(start, start + 3);
+    const body = part.map((law, offset) =>
+      '**' + (start + offset + 1) + '. ' + law.title + '**\n' + law.body
+    ).join('\n\n');
+    return embed(GENERAL_KEY + ' (' + (start + 1) + '–' + (start + part.length) + ' من ' + list.length + ')',
+      safeText(body || 'لم تتم إضافة قوانين بعد.'));
+  }
+  function generalViewComponents(page) {
+    const buttons = [];
+    if (page > 0) buttons.push(button('cia_gr_view_page_' + (page - 1), 'السابق'));
+    if (page + 1 < generalPageCount()) buttons.push(button('cia_gr_view_page_' + (page + 1), 'التالي'));
+    return buttons.length ? [row(...buttons)] : [];
   }
   function generalAdminPanel() {
     const count = generalList().length;
@@ -126,7 +131,7 @@ module.exports = function registerCIASectorRules(client) {
       .setCustomId('cia_gr_' + mode + '_pick_' + page)
       .setPlaceholder(mode === 'edit' ? 'اختر القانون الذي تريد تعديله' : 'اختر القانون الذي تريد حذفه')
       .setMinValues(1).setMaxValues(1).addOptions(options);
-    const controls = [menu];
+    const controls = [row(menu)];
     const nav = [];
     if (page > 0) nav.push(button('cia_gr_' + mode + '_page_' + (page - 1), 'السابق'));
     if (start + 25 < list.length) nav.push(button('cia_gr_' + mode + '_page_' + (page + 1), 'التالي'));
@@ -160,7 +165,7 @@ module.exports = function registerCIASectorRules(client) {
         if (action !== 'general_rules_view' && !isAdmin(i))
           return i.reply({ content: 'إدارة القوانين العامة مخصصة للإدارة.', ephemeral: true });
         if (action === 'general_rules_view')
-          return i.reply({ ephemeral: true, embeds: generalEmbeds() });
+          return i.reply({ ephemeral: true, embeds: [generalPageEmbed(0)], components: generalViewComponents(0) });
         if (action === 'general_rules_edit')
           return i.reply({ ephemeral: true, ...generalAdminPanel() });
         const picker = new ChannelSelectMenuBuilder().setCustomId('cia_general_rules_publish_channel')
@@ -264,7 +269,13 @@ module.exports = function registerCIASectorRules(client) {
       }
 
       if (i.isButton() && i.customId === 'cia_gr_view')
-        return i.reply({ ephemeral: true, embeds: generalEmbeds() });
+        return i.reply({ ephemeral: true, embeds: [generalPageEmbed(0)], components: generalViewComponents(0) });
+
+      if (i.isButton() && /^cia_gr_view_page_\\d+$/.test(i.customId)) {
+        const page = Number(i.customId.slice('cia_gr_view_page_'.length));
+        if (!Number.isInteger(page) || page < 0 || page >= generalPageCount()) return i.reply({ content: 'انتهت صلاحية الصفحة. افتح القوانين مجددًا.', ephemeral: true });
+        return i.update({ embeds: [generalPageEmbed(page)], components: generalViewComponents(page) });
+      }
 
       if (i.isButton() && i.customId === 'cia_gr_publish') {
         if (!isAdmin(i)) return i.reply({ content: 'نشر القوانين مخصص للإدارة.', ephemeral: true });
@@ -281,8 +292,11 @@ module.exports = function registerCIASectorRules(client) {
         if (!channel || ![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(channel.type))
           return i.reply({ content: 'القناة المختارة غير صالحة.', ephemeral: true });
         await i.deferReply({ ephemeral: true });
-        await channel.send({ embeds: generalEmbeds() });
-        return i.editReply({ content: 'تم نشر ' + generalList().length + ' قانونًا في ' + channel + '.' });
+        const pages = generalPageCount();
+        for (let page = 0; page < pages; page++) {
+          await channel.send({ embeds: [generalPageEmbed(page)] });
+        }
+        return i.editReply({ content: 'تم نشر ' + generalList().length + ' قانونًا على ' + pages + ' رسائل متتابعة في ' + channel + '.' });
       }
 
       if (i.isStringSelectMenu() && i.customId === 'cia_action_select' &&
@@ -325,7 +339,7 @@ module.exports = function registerCIASectorRules(client) {
       }
 
       if (i.isButton() && i.customId === 'cia_rules_show_general')
-        return i.reply({ ephemeral: true, embeds: generalEmbeds() });
+        return i.reply({ ephemeral: true, embeds: [generalPageEmbed(0)], components: generalViewComponents(0) });
 
       if (i.isStringSelectMenu() && i.customId === 'cia_rules_publish_pick') {
         if (!isAdmin(i)) return i.reply({ content: 'نشر قوانين القطاعات مخصص للإدارة.', ephemeral: true });
