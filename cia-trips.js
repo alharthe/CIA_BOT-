@@ -135,6 +135,7 @@ module.exports = function registerCIATrips(client) {
           createdBy: i.user.id, createdAt: new Date().toISOString()
         };
         db.active.unshift(trip); db.active = db.active.slice(0, 25); save();
+        await i.deferReply({ ephemeral: true });
         const current = channelName(i.guild, db.channels.current);
         const news = channelName(i.guild, db.channels.news);
         const currentEmbed = embed('✈️ رحلة حالية', '**صاحب الرحلة:** ' + trip.owner +
@@ -148,7 +149,7 @@ module.exports = function registerCIATrips(client) {
         const missing = [];
         if (!current) missing.push('الرحلات الحالية');
         if (!news) missing.push('أخبار الرحلات');
-        return i.reply({ content: 'تم تسجيل الرحلة.' +
+        return i.editReply({ content: 'تم تسجيل الرحلة.' +
           (current ? '\nنُشرت في ' + current + '.' : '') +
           (news ? '\nنُشر الإعلان في ' + news + '.' : '') +
           (missing.length ? '\nتنبيه: لم يتم تحديد قناة ' + missing.join(' و') + '. استخدم إعداد قنوات الرحلات.' : ''),
@@ -171,6 +172,7 @@ module.exports = function registerCIATrips(client) {
         };
         db.active.splice(index, 1);
         db.reports.unshift(report); db.reports = db.reports.slice(0, 100); save();
+        await i.deferReply({ ephemeral: true });
         const reportEmbed = embed('📋 تقرير انتهاء الرحلة', [
           '**اسم الرحلة:** ' + report.owner,
           '**مساعد الرحلة:** ' + report.assistant,
@@ -184,7 +186,7 @@ module.exports = function registerCIATrips(client) {
         ].join('\n\n'));
         const log = channelName(i.guild, db.channels.log);
         if (log) await log.send({ embeds: [reportEmbed] });
-        return i.reply({ content: 'تم إنهاء الرحلة وحفظ التقرير في سجل البوت.' +
+        return i.editReply({ content: 'تم إنهاء الرحلة وحفظ التقرير في سجل البوت.' +
           (log ? '\nنُشرت نسخة التقرير في ' + log + '.' : '\nلم تحدد قناة سجل الرحلات بعد؛ التقرير محفوظ ويمكن نشره بعد تحديد القناة.'),
           ephemeral: true });
       }
