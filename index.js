@@ -117,6 +117,40 @@ const PUBLISH_SECTIONS = [
   { key: 'logs', label: 'السجلات والتجربة', title: 'السجلات والتجربة', description: 'السجلات ومعاينة الأوامر.' }
 ];
 
+const PUBLISH_ACTIONS = {
+  staff: { title: 'الموظفون', actions: [['staff_add','تسجيل موظف'],['staff_view','عرض ملف موظف'],['staff_update','تعديل / ترقية موظف'],['staff_remove','إنهاء خدمة موظف']] },
+  org: { title: 'الهيكل الإداري', actions: [['org_refresh','عرض الهيكل الإداري'],['rank_groups_create_all','إنشاء جميع مجموعات الرتب دفعة واحدة'],['sector_add','إضافة قطاع'],['rank_group_add','إضافة عنوان رئيسي للرتب'],['rank_add','إضافة عدة رتب دفعة واحدة'],['rank_group_delete','حذف مجموعة رتب كاملة'],['rank_header_color','تغيير لون العناوين الرئيسية'],['rank_group_color','تغيير لون رتب عنوان كامل'],['panel_image','تغيير صورة اللوحات'],['panel_style','الألوان والزخرفة']] },
+  attendance: { title: 'الحضور والانصراف', actions: [['clock_in','تسجيل حضور'],['clock_out','تسجيل انصراف']] },
+  trips: { title: 'الرحلات والتقارير', actions: [['trip_finish','إنهاء رحلة وكتابة التقرير'],['gang_manage','إدارة العصابات']] },
+  applications: { title: 'طلبات الانضمام', actions: [['apply_open','تقديم طلب انضمام'],['applications_view','مراجعة الطلبات']] },
+  finance: { title: 'البنك والميزانية', actions: [['bank_balance_btn','عرض رصيدي'],['bank_transfer_btn','تحويل رصيد'],['bank_add_btn','إضافة رصيد'],['bank_deduct_btn','خصم رصيد'],['budget_view_btn','عرض الميزانية'],['budget_add_btn','إيداع للميزانية'],['budget_spend_btn','تسجيل مصروف']] },
+  fleet: { title: 'الأسطول', actions: [['fleet_list_btn','عرض المركبات'],['fleet_add_btn','إضافة مركبة']] },
+  server: { title: 'إدارة السيرفر والرتب', actions: [['rank_groups_create_all','إنشاء جميع مجموعات الرتب دفعة واحدة'],['discord_role_create','إضافة عدة رتب دفعة واحدة'],['rank_group_delete','حذف مجموعة رتب كاملة'],['roles_configure','تحديد صلاحيات وظهور الرتب'],['role_edit','تعديل اسم ولون رتبة'],['role_group','توحيد لون عدة رتب'],['rank_group_color','تغيير لون رتب عنوان كامل'],['server_structure_btn','إنشاء قسم وقنواته'],['channel_create','إنشاء قناة']] },
+  design: { title: 'التصميم', actions: [['panel_image','تغيير صورة اللوحات'],['panel_style','تغيير الألوان والزخرفة']] },
+  services: { title: 'خدمات الأعضاء', actions: [['tickets_panel','إعداد ونشر التذاكر'],['activation_panel','نشر لوحة التفعيل'],['identity_panel','نشر لوحة الهويات'],['activation_review','مراجعة طلبات التفعيل'],['summons_create','إرسال استدعاء'],['welcome_setup','إعداد الترحيب']] },
+  rules: { title: 'قوانين القطاعات', actions: [['sector_rules_edit','إضافة / تعديل قوانين قطاع'],['sector_rules_view','عرض قوانين قطاع'],['sector_rules_publish','نشر قوانين قطاع']] },
+  logs: { title: 'السجلات', actions: [['logs_view','عرض السجلات'],['cia_test_mode','تجربة أوامر البوت']] }
+};
+
+function sectionActionRows(key) {
+  const section = PUBLISH_ACTIONS[key];
+  if (!section) return [];
+  const rows = [];
+  for (let i = 0; i < section.actions.length; i += 5) {
+    rows.push(row(...section.actions.slice(i, i + 5).map(([id, label]) => button(id, label, ButtonStyle.Secondary))));
+  }
+  rows.push(row(button('cia_section_back_' + key, 'العودة إلى لوحة القسم', ButtonStyle.Primary)));
+  return rows;
+}
+function sectionLandingPayload(key) {
+  const section = PUBLISH_SECTIONS.find(x => x.key === key);
+  if (!section) return null;
+  return {
+    embeds: [panelEmbed(section.title, section.description + '\\n\\nاضغط **فتح الخدمات** لعرض أزرار أوامر هذا القسم.')],
+    components: [row(button('cia_open_section_' + key, 'فتح الخدمات', ButtonStyle.Primary))]
+  };
+}
+
 function button(id, label, style = ButtonStyle.Secondary, emoji) {
   const b = new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style);
   if (emoji) b.setEmoji(emoji);
@@ -496,24 +530,21 @@ client.on('interactionCreate', async interaction => {
     }
 
     if (interaction.isStringSelectMenu() && interaction.customId === 'cia_category_select') {
-      const menus = {
-        staff: { title: 'الموظفون', actions: [['staff_add','تسجيل موظف'],['staff_view','عرض ملف موظف'],['staff_update','تعديل / ترقية موظف'],['staff_remove','إنهاء خدمة موظف']] },
-        org: { title: 'الهيكل الإداري', actions: [['org_refresh','عرض الهيكل الإداري'],['rank_groups_create_all','إنشاء جميع مجموعات الرتب دفعة واحدة'],['sector_add','إضافة قطاع'],['rank_group_add','إضافة عنوان رئيسي للرتب'],['rank_add','إضافة عدة رتب دفعة واحدة'],['rank_group_delete','حذف مجموعة رتب كاملة'],['rank_header_color','تغيير لون العناوين الرئيسية'],['rank_group_color','تغيير لون رتب عنوان كامل'],['panel_image','تغيير صورة اللوحات'],['panel_style','الألوان والزخرفة']] },
-        attendance: { title: 'الحضور والانصراف', actions: [['clock_in','تسجيل حضور'],['clock_out','تسجيل انصراف']] },
-        trips: { title: '✈️ الرحلات والتقارير', actions: [['trip_finish','إنهاء رحلة وكتابة التقرير'],['gang_manage','إدارة العصابات']] },
-        applications: { title: 'طلبات الانضمام', actions: [['apply_open','تقديم طلب انضمام'],['applications_view','مراجعة الطلبات']] },
-        finance: { title: 'البنك والميزانية', actions: [['bank_balance_btn','عرض رصيدي'],['bank_transfer_btn','تحويل رصيد'],['bank_add_btn','إضافة رصيد'],['bank_deduct_btn','خصم رصيد'],['budget_view_btn','عرض الميزانية'],['budget_add_btn','إيداع للميزانية'],['budget_spend_btn','تسجيل مصروف']] },
-        fleet: { title: 'الأسطول', actions: [['fleet_list_btn','عرض المركبات'],['fleet_add_btn','إضافة مركبة']] },
-        server: { title: 'إدارة السيرفر والرتب', actions: [['rank_groups_create_all','إنشاء جميع مجموعات الرتب دفعة واحدة'],['discord_role_create','➕ إضافة عدة رتب دفعة واحدة'],['rank_group_delete','🗑️ حذف مجموعة رتب كاملة'],['roles_configure','تحديد صلاحيات وظهور الرتب'],['role_edit','تعديل اسم ولون رتبة'],['role_group','توحيد لون عدة رتب'],['rank_group_color','تغيير لون رتب عنوان كامل'],['server_structure_btn','إنشاء قسم وقنواته'],['channel_create','إنشاء قناة']] },
-        design: { title: 'التصميم', actions: [['panel_image','تغيير صورة اللوحات'],['panel_style','تغيير الألوان والزخرفة']] },
-        services: { title: 'خدمات الأعضاء', actions: [['tickets_panel','إعداد ونشر التذاكر'],['activation_panel','نشر لوحة التفعيل'],['identity_panel','نشر لوحة الهويات'],['activation_review','مراجعة طلبات التفعيل'],['summons_create','إرسال استدعاء'],['welcome_setup','إعداد الترحيب']] },
-        rules: { title: 'قوانين القطاعات', actions: [['sector_rules_edit','إضافة / تعديل قوانين قطاع'],['sector_rules_view','عرض قوانين قطاع'],['sector_rules_publish','نشر قوانين قطاع']] },
-        logs: { title: 'السجلات', actions: [['logs_view','عرض السجلات'],['cia_test_mode','تجربة أوامر البوت']] }
-      };
-      const selected = menus[interaction.values[0]];
+      const key = interaction.values[0], selected = PUBLISH_ACTIONS[key];
       if (!selected) return interaction.reply({ content: 'القسم غير متاح.', ephemeral: true });
-      const menu = new StringSelectMenuBuilder().setCustomId('cia_action_select').setPlaceholder('اختر الأمر من ' + selected.title).addOptions(selected.actions.map(([value,label]) => ({ label, value })));
-      return interaction.update({ embeds: [panelEmbed(selected.title, 'اختر الأمر المطلوب من القائمة المستطيلة بالأسفل.')], components: [row(menu)] });
+      return interaction.update({ embeds: [panelEmbed(selected.title, 'اختر الأمر المطلوب من أزرار القسم بالأسفل.')], components: sectionActionRows(key) });
+    }
+
+    if (interaction.isButton() && interaction.customId.startsWith('cia_open_section_')) {
+      const key = interaction.customId.slice('cia_open_section_'.length), selected = PUBLISH_ACTIONS[key];
+      if (!selected) return interaction.reply({ content: 'القسم غير متاح.', ephemeral: true });
+      return interaction.update({ embeds: [panelEmbed(selected.title, 'اختر الأمر المطلوب من أزرار القسم بالأسفل.')], components: sectionActionRows(key) });
+    }
+
+    if (interaction.isButton() && interaction.customId.startsWith('cia_section_back_')) {
+      const key = interaction.customId.slice('cia_section_back_'.length), payload = sectionLandingPayload(key);
+      if (!payload) return interaction.reply({ content: 'القسم غير متاح.', ephemeral: true });
+      return interaction.update(payload);
     }
 
     if (interaction.isButton() && interaction.customId === 'cia_more') {
@@ -584,14 +615,7 @@ client.on('interactionCreate', async interaction => {
       for (const section of PUBLISH_SECTIONS) {
         try {
           const channel = interaction.guild.channels.cache.get(mappings[section.key]);
-          const menu = new StringSelectMenuBuilder()
-            .setCustomId('cia_category_select')
-            .setPlaceholder('اختر أمرًا من قسم ' + section.label)
-            .addOptions([{ label: section.label, value: section.key, description: section.description.slice(0, 100) }]);
-          const payload = {
-            embeds: [panelEmbed(section.title, section.description + '\\n\\nاختر القسم من القائمة لعرض أوامره وتنفيذها.')],
-            components: [row(menu)]
-          };
+          const payload = sectionLandingPayload(section.key);
           const previous = db.settings.publishMessages[section.key];
           let message = null;
           if (previous && previous.channelId === channel.id) {
