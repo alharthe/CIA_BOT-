@@ -147,7 +147,7 @@ function sectionLandingPayload(key) {
   if (!section) return null;
   return {
     embeds: [panelEmbed(section.title, section.description + '\\n\\nاضغط **فتح الخدمات** لعرض أزرار أوامر هذا القسم.')],
-    components: [row(button('cia_open_section_' + key, 'فتح الخدمات', ButtonStyle.Primary))]
+    components: [row(button('cia_open_section_' + key, 'اضغط لمعرفة المزيد', ButtonStyle.Primary))]
   };
 }
 
@@ -596,10 +596,28 @@ client.on('interactionCreate', async interaction => {
         return interaction.reply({ content: 'القسم أو القناة المحددة غير صالحة.', ephemeral: true });
       }
       db.settings.publishChannels = db.settings.publishChannels || {};
+      db.settings.publishMessages = db.settings.publishMessages || {};
+      let publishedMessage = null;
+      const previous = db.settings.publishMessages[key];
+      if (previous && previous.channelId === channel.id) {
+        try { publishedMessage = await channel.messages.fetch(previous.messageId); } catch {}
+      }
+      if (publishedMessage) {
+        await publishedMessage.edit(sectionLandingPayload(key));
+      } else {
+        publishedMessage = await channel.send(sectionLandingPayload(key));
+        if (previous && previous.channelId !== channel.id) {
+          const oldChannel = interaction.guild.channels.cache.get(previous.channelId);
+          if (oldChannel) {
+            try { const oldMessage = await oldChannel.messages.fetch(previous.messageId); await oldMessage.delete(); } catch {}
+          }
+        }
+      }
       db.settings.publishChannels[key] = channel.id;
+      db.settings.publishMessages[key] = { channelId: channel.id, messageId: publishedMessage.id };
       saveDb();
-      logAction(interaction.user.id, 'تحديد قناة نشر قسم', section.label + ' — #' + channel.name);
-      return interaction.reply({ content: 'تم ربط قسم **' + section.label + '** بالقناة ' + channel + '. كرر الخطوة لبقية الأقسام.', ephemeral: true });
+      logAction(interaction.user.id, 'نشر أو تحديث قسم', section.label + ' — #' + channel.name);
+      return interaction.reply({ content: 'تم نشر قسم **' + section.label + '** في القناة ' + channel + '، وتم حفظ الرسالة لتحديثها لاحقاً دون تكرار.', ephemeral: true });
     }
 
     if (interaction.isButton() && interaction.customId === 'cia_publish_all') {
