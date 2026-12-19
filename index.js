@@ -159,7 +159,7 @@ function sectionActionRows(key) {
   for (let i = 0; i < section.actions.length; i += 5) {
     rows.push(row(...section.actions.slice(i, i + 5).map(([id, label]) => {
       const visual = ACTION_VISUALS[id] || ['▪️',ButtonStyle.Secondary];
-      return button('cia_publish_action_' + id, label, visual[1], visual[0]);
+      return button('cia_publish_action_' + key + '_' + id, label, visual[1], visual[0]);
     })));
   }
   rows.push(row(button('cia_section_back_' + key, '↩ العودة للأقسام', ButtonStyle.Secondary, '◀️')));
@@ -708,15 +708,15 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.isButton() && interaction.customId.startsWith('cia_publish_action_')) {
       if (!adminOnly(interaction)) return interaction.reply({ content: 'نشر الأوامر مخصص للإدارة.', ephemeral: true });
-      const actionId = interaction.customId.slice('cia_publish_action_'.length);
-      let action = null, section = null;
-      for (const [key, group] of Object.entries(PUBLISH_ACTIONS)) {
-        const found = group.actions.find(item => item[0] === actionId);
-        if (found) { action = found; section = { key, title: group.title }; break; }
-      }
+      const selected = interaction.customId.slice('cia_publish_action_'.length);
+      const splitAt = selected.indexOf('_');
+      const sectionKey = splitAt > 0 ? selected.slice(0, splitAt) : '';
+      const actionId = splitAt > 0 ? selected.slice(splitAt + 1) : '';
+      const section = PUBLISH_ACTIONS[sectionKey];
+      const action = section?.actions.find(item => item[0] === actionId);
       if (!action) return interaction.reply({ content: 'هذا الأمر غير موجود في قائمة النشر.', ephemeral: true });
       const picker = new ChannelSelectMenuBuilder()
-        .setCustomId('cia_publish_action_channel_' + actionId)
+        .setCustomId('cia_publish_action_channel_' + sectionKey + '_' + actionId)
         .setPlaceholder('اختر القناة التي سينشر فيها: ' + action[1])
         .setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
         .setMinValues(1).setMaxValues(1);
@@ -729,12 +729,12 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.isChannelSelectMenu() && interaction.customId.startsWith('cia_publish_action_channel_')) {
       if (!adminOnly(interaction)) return interaction.reply({ content: 'نشر الأوامر مخصص للإدارة.', ephemeral: true });
-      const actionId = interaction.customId.slice('cia_publish_action_channel_'.length);
-      let action = null, section = null;
-      for (const [key, group] of Object.entries(PUBLISH_ACTIONS)) {
-        const found = group.actions.find(item => item[0] === actionId);
-        if (found) { action = found; section = group; break; }
-      }
+      const selected = interaction.customId.slice('cia_publish_action_channel_'.length);
+      const splitAt = selected.indexOf('_');
+      const sectionKey = splitAt > 0 ? selected.slice(0, splitAt) : '';
+      const actionId = splitAt > 0 ? selected.slice(splitAt + 1) : '';
+      const section = PUBLISH_ACTIONS[sectionKey];
+      const action = section?.actions.find(item => item[0] === actionId);
       const channel = interaction.guild.channels.cache.get(interaction.values[0]);
       if (!action || !channel || ![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(channel.type)) {
         return interaction.reply({ content: 'الأمر أو القناة المحددة غير صالحة.', ephemeral: true });
