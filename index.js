@@ -24,7 +24,7 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBit
 require('./cia-features')(client);
 require('./cia-rules')(client);
 require('./cia-trips')(client);
-const blankDb = () => ({ gangs: ['العصابات الأولى', 'العصابات الثانية', 'العصابات الثالثة'], tripReports: [], sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], rankGroups: [], staff: {}, attendance: {}, applications: [], logs: [], budgetBalance: 0, budgetTransactions: [], bankAccounts: {}, fleet: [], settings: { panelImage: '', panelColor: '#C9A227', rankHeaderColor: '#D6A642', glow: true, publishChannels: {}, publishMessages: {} }, roleGroups: [] });
+const blankDb = () => ({ gangs: ['العصابات الأولى', 'العصابات الثانية', 'العصابات الثالثة'], tripReports: [], sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], rankGroups: [], staff: {}, attendance: {}, applications: [], logs: [], budgetBalance: 0, budgetTransactions: [], bankAccounts: {}, fleet: [], warehouse: [], settings: { panelImage: '', panelColor: '#C9A227', rankHeaderColor: '#D6A642', glow: true, publishChannels: {}, publishMessages: {} }, roleGroups: [] });
 let db = blankDb();
 const pendingRoleGroups = new Map();
 const pendingRoleCreations = new Map();
@@ -35,6 +35,7 @@ const pendingRoleColors = new Map();
 const pendingRoleTitleSelection = new Map();
 const pendingRankGroupColor = new Map();
 const pendingRankGroupDeletes = new Map();
+const pendingAnnouncements = new Map();
 
 function rankDefaultColor(title) {
   const t = String(title || '').toLowerCase();
@@ -114,11 +115,10 @@ function panelEmbed(title, description) {
   return createCIAEmbed(title, description, db.settings);
 }
 const CONTROL_SECTIONS = [
-  { key:'staff', label:'التوظيف والترقيات', description:'تسجيل الموظفين وتعديل ملفاتهم وترقياتهم وإنهاء الخدمة.' },
+  { key:'staff', label:'التوظيف والترقيات', description:'استقبال طلبات الانضمام وتسجيل الموظفين وتعديل ملفاتهم وترقياتهم وإنهاء الخدمة.' },
   { key:'inquiries', label:'الاستعلامات', description:'الاستعلام عن ملفات الموظفين والبيانات المسجلة.' },
   { key:'sectors', label:'القطاعات', description:'إضافة القطاعات واستعراضها.' },
   { key:'attendance', label:'الحضور والانصراف', description:'تسجيل الحضور والانصراف ومتابعة مدة الدوام.' },
-  { key:'applications', label:'طلبات الانضمام', description:'استقبال طلبات الانضمام ومراجعتها.' },
   { key:'bank', label:'البنك والتحويلات', description:'عرض الرصيد والتحويل والإضافة والخصم.' },
   { key:'budget', label:'الميزانية', description:'عرض الميزانية والإيداعات والمصروفات.' },
   { key:'fleet', label:'المركبات والمعارض', description:'عرض مركبات الوكالة وإضافة المركبات وتخصيصها.' },
@@ -133,18 +133,18 @@ const CONTROL_SECTIONS = [
   { key:'logs', label:'السجلات العامة', description:'عرض سجل العمليات والسجلات المركزية.' },
   { key:'rescues', label:'الإنعاشات', description:'إرسال طلبات الإنعاش ومراجعة الحالات المفتوحة.' },
   { key:'deeds', label:'العقارات والصكوك', description:'إدارة العقارات وطلبات الشراء وعرض الصكوك.' },
-  { key:'announcements', label:'الإعلانات والاستدعاءات', description:'إرسال الاستدعاءات وإعداد رسائل الترحيب.' }
+  { key:'announcements', label:'الإعلانات والتعميمات', description:'نشر تعميم في قناة تختارها وإرسال الاستدعاءات وإعداد الترحيب.' },
+  { key:'warehouse', label:'المستودعات', description:'إضافة الأصناف إلى المستودع وعرض المخزون وصرف الكميات.' }
 ];
 const PUBLISH_SECTIONS = CONTROL_SECTIONS.map(item => ({
   key:item.key, label:item.label, title:item.label, description:item.description
 }));
 
 const PUBLISH_ACTIONS = {
-  staff: { title:'التوظيف والترقيات', actions:[['staff_add','تسجيل موظف'],['staff_update','تعديل / ترقية موظف'],['staff_remove','إنهاء خدمة موظف']] },
+  staff: { title:'التوظيف والترقيات', actions:[['apply_open','استقبال طلب انضمام'],['applications_view','مراجعة طلبات الانضمام'],['staff_add','تسجيل موظف'],['staff_update','تعديل / ترقية موظف'],['staff_remove','إنهاء خدمة موظف']] },
   inquiries: { title:'الاستعلامات', actions:[['staff_view','الاستعلام عن ملف موظف']] },
   sectors: { title:'القطاعات', actions:[['sector_add','إضافة قطاع'],['sector_list','عرض القطاعات']] },
   attendance: { title:'الحضور والانصراف', actions:[['clock_in','تسجيل حضور'],['clock_out','تسجيل انصراف']] },
-  applications: { title:'طلبات الانضمام', actions:[['apply_open','تقديم طلب انضمام'],['applications_view','مراجعة الطلبات']] },
   bank: { title:'البنك والتحويلات', actions:[['bank_balance_btn','عرض رصيدي'],['bank_transfer_btn','تحويل رصيد'],['bank_add_btn','إضافة رصيد'],['bank_deduct_btn','خصم رصيد']] },
   budget: { title:'الميزانية', actions:[['budget_view_btn','عرض الميزانية'],['budget_add_btn','إيداع للميزانية'],['budget_spend_btn','تسجيل مصروف']] },
   fleet: { title:'المركبات والمعارض', actions:[['fleet_list_btn','عرض المركبات'],['fleet_add_btn','إضافة مركبة']] },
@@ -159,12 +159,14 @@ const PUBLISH_ACTIONS = {
   logs: { title:'السجلات العامة', actions:[['logs_view','عرض السجلات'],['world_audit','سجل معاملات الأنظمة']] },
   rescues: { title:'الإنعاشات', actions:[['world_rescue_request','طلب إنعاش'],['world_rescue_queue','طلبات الإنعاش']] },
   deeds: { title:'العقارات والصكوك', actions:[['world_property_add','إضافة عقار'],['world_property_list','عرض العقارات'],['world_property_buy','طلب شراء عقار'],['world_my_deeds','عرض صكوكي']] },
-  announcements: { title:'الإعلانات والاستدعاءات', actions:[['summons_create','إرسال استدعاء'],['welcome_setup','إعداد الترحيب']] }
+  announcements: { title:'الإعلانات والتعميمات', actions:[['announcement_send','نشر تعميم'],['summons_create','إرسال استدعاء'],['welcome_setup','إعداد الترحيب']] },
+  warehouse: { title:'المستودعات', actions:[['warehouse_view','عرض المخزون'],['warehouse_add','إضافة صنف'],['warehouse_remove','صرف كمية']] }
 };
 
 const ACTION_VISUALS = {
   staff_add:['🪪',ButtonStyle.Success], staff_view:['📁',ButtonStyle.Primary], staff_update:['⬆️',ButtonStyle.Primary], staff_remove:['⛔',ButtonStyle.Danger],
   sector_list:['📋',ButtonStyle.Primary], world_my_deeds:['📜',ButtonStyle.Primary],
+  announcement_send:['📢',ButtonStyle.Primary], warehouse_view:['📦',ButtonStyle.Primary], warehouse_add:['➕',ButtonStyle.Success], warehouse_remove:['📤',ButtonStyle.Danger],
   org_refresh:['🏛️',ButtonStyle.Primary], rank_groups_create_all:['🧩',ButtonStyle.Success], sector_add:['➕',ButtonStyle.Success], rank_group_add:['🏷️',ButtonStyle.Primary], rank_add:['📋',ButtonStyle.Success], rank_group_delete:['🗑️',ButtonStyle.Danger], rank_header_color:['🎨',ButtonStyle.Secondary], rank_group_color:['🌈',ButtonStyle.Secondary],
   clock_in:['🟢',ButtonStyle.Success], clock_out:['🔴',ButtonStyle.Danger],
   trip_create:['✈️',ButtonStyle.Success], trip_finish:['🏁',ButtonStyle.Danger], trip_history:['📚',ButtonStyle.Primary], trip_channels_setup:['⚙️',ButtonStyle.Secondary], gang_manage:['👥',ButtonStyle.Secondary],
@@ -750,6 +752,21 @@ client.on('interactionCreate', async interaction => {
       }
     }
 
+    if (interaction.isChannelSelectMenu() && interaction.customId === 'announcement_channel_select') {
+      if (!adminOnly(interaction)) return;
+      const draft = pendingAnnouncements.get(interaction.user.id);
+      if (!draft) return interaction.reply({content:'انتهت صلاحية التعميم. أعد إنشاءه.',ephemeral:true});
+      const channel = interaction.guild.channels.cache.get(interaction.values[0]);
+      if (!channel || ![ChannelType.GuildText,ChannelType.GuildAnnouncement].includes(channel.type)) {
+        return interaction.reply({content:'اختر قناة نصية صالحة.',ephemeral:true});
+      }
+      await interaction.deferReply({ephemeral:true});
+      await channel.send({embeds:[panelEmbed(draft.title,draft.body)]});
+      pendingAnnouncements.delete(interaction.user.id);
+      logAction(interaction.user.id,'نشر تعميم',draft.title+' — #'+channel.name);
+      return interaction.editReply({content:'تم نشر التعميم **'+draft.title+'** في '+channel+'.'});
+    }
+
     if (interaction.isChannelSelectMenu() && interaction.customId === 'cia_publish_channel') {
       if (!isAdmin(interaction.member)) return interaction.reply({ content: 'نشر لوحة التحكم مخصص للإدارة.', ephemeral: true });
       const target = interaction.guild.channels.cache.get(interaction.values[0]);
@@ -1289,6 +1306,35 @@ client.on('interactionCreate', async interaction => {
         modal.addComponents(row(new TextInputBuilder().setCustomId('member_id').setLabel('معرّف العضو في Discord').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(22)));
         return interaction.showModal(modal);
       }
+      if (id === 'announcement_send') {
+        if (!adminOnly(interaction)) return;
+        const modal = new ModalBuilder().setCustomId('announcement_modal').setTitle('إنشاء تعميم جديد');
+        modal.addComponents(
+          row(new TextInputBuilder().setCustomId('announcement_title').setLabel('عنوان التعميم').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(100)),
+          row(new TextInputBuilder().setCustomId('announcement_body').setLabel('نص التعميم').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(1800))
+        );
+        return interaction.showModal(modal);
+      }
+      if (id === 'warehouse_view') {
+        const items = Array.isArray(db.warehouse) ? db.warehouse : [];
+        const body = items.slice(0, 25).map((item, index) =>
+          (index + 1) + '. **' + item.name + '** — الكمية: **' + item.quantity.toLocaleString('en-US') + '**' +
+          (item.note ? '\\n   ' + item.note : '')
+        ).join('\\n');
+        return interaction.reply({ephemeral:true,embeds:[panelEmbed('مخزون المستودع',body || 'المستودع فارغ حاليًا.')]});
+      }
+      if (id === 'warehouse_add' || id === 'warehouse_remove') {
+        if (!adminOnly(interaction)) return;
+        const adding = id === 'warehouse_add';
+        const modal = new ModalBuilder().setCustomId(adding ? 'warehouse_add_modal' : 'warehouse_remove_modal')
+          .setTitle(adding ? 'إضافة صنف للمستودع' : 'صرف كمية من المستودع');
+        modal.addComponents(
+          row(new TextInputBuilder().setCustomId('item_name').setLabel('اسم الصنف').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(80)),
+          row(new TextInputBuilder().setCustomId('item_quantity').setLabel('الكمية بالأرقام').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(12)),
+          row(new TextInputBuilder().setCustomId('item_note').setLabel('ملاحظة (اختياري)').setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(100))
+        );
+        return interaction.showModal(modal);
+      }
       if (id === 'sector_list') {
         const body = (db.sectors || []).map((name, index) => (index + 1) + '. ' + name).join('\\n');
         return interaction.reply({ ephemeral:true, embeds:[panelEmbed('القطاعات المسجلة', body || 'لا توجد قطاعات مسجلة بعد.')] });
@@ -1826,6 +1872,49 @@ client.on('interactionCreate', async interaction => {
         });
         saveDb(); logAction(interaction.user.id, 'تقديم طلب انضمام');
         return interaction.reply({ content: 'تم استلام طلبك وهو الآن قيد المراجعة.', ephemeral: true });
+      }
+      if (id === 'announcement_modal') {
+        if (!adminOnly(interaction)) return;
+        pendingAnnouncements.set(interaction.user.id, {
+          title: interaction.fields.getTextInputValue('announcement_title').trim(),
+          body: interaction.fields.getTextInputValue('announcement_body').trim()
+        });
+        const picker = new ChannelSelectMenuBuilder().setCustomId('announcement_channel_select')
+          .setPlaceholder('اختر قناة نشر التعميم')
+          .setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+          .setMinValues(1).setMaxValues(1);
+        return interaction.reply({ephemeral:true,embeds:[panelEmbed('اختيار قناة التعميم','اختر القناة التي تريد نشر التعميم فيها.')],components:[row(picker)]});
+      }
+      if (id === 'warehouse_add_modal' || id === 'warehouse_remove_modal') {
+        if (!adminOnly(interaction)) return;
+        const name = interaction.fields.getTextInputValue('item_name').trim();
+        const quantity = Number(interaction.fields.getTextInputValue('item_quantity').trim());
+        const note = interaction.fields.getTextInputValue('item_note').trim();
+        if (!name || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000000) {
+          return interaction.reply({content:'اكتب اسم الصنف وكمية صحيحة من 1 إلى 1,000,000,000.',ephemeral:true});
+        }
+        db.warehouse = Array.isArray(db.warehouse) ? db.warehouse : [];
+        const index = db.warehouse.findIndex(item => item.name.toLowerCase() === name.toLowerCase());
+        if (id === 'warehouse_add_modal') {
+          if (index >= 0) {
+            db.warehouse[index].quantity += quantity;
+            if (note) db.warehouse[index].note = note;
+            db.warehouse[index].updatedAt = new Date().toISOString();
+          } else {
+            db.warehouse.push({name,quantity,note,addedBy:interaction.user.id,createdAt:new Date().toISOString()});
+          }
+        } else {
+          if (index < 0 || db.warehouse[index].quantity < quantity) {
+            return interaction.reply({content:'الصنف غير موجود أو الكمية الموجودة لا تكفي للصرف.',ephemeral:true});
+          }
+          db.warehouse[index].quantity -= quantity;
+          db.warehouse[index].updatedAt = new Date().toISOString();
+          if (db.warehouse[index].quantity === 0) db.warehouse.splice(index,1);
+        }
+        saveDb();
+        logAction(interaction.user.id,id === 'warehouse_add_modal' ? 'إضافة للمستودع' : 'صرف من المستودع',name+' — '+quantity);
+        const current = db.warehouse.find(item => item.name.toLowerCase() === name.toLowerCase())?.quantity || 0;
+        return interaction.reply({ephemeral:true,embeds:[panelEmbed('تم تحديث المستودع','**الصنف:** '+name+'\\n**العملية:** '+(id === 'warehouse_add_modal' ? 'إضافة' : 'صرف')+' '+quantity+'\\n**المتبقي:** '+current)]});
       }
       if (id === 'staff_add_modal' || id === 'staff_update_modal') {
         if (!adminOnly(interaction)) return;
