@@ -278,6 +278,10 @@ module.exports = function registerCIAFeatures(client) {
       console.error('CIA feature interaction error:', error);
       if (i.isRepliable() && !i.replied && !i.deferred) {
         i.reply({ content: 'تعذر تنفيذ العملية. تحقق من صلاحيات البوت وسجلات الاستضافة.', ephemeral: true }).catch(() => {});
+      } else if (i.isRepliable() && i.deferred) {
+        i.editReply({ content: 'تعذر إكمال العملية. تم تسجيل الخطأ في سجلات البوت.' }).catch(() => {});
+      } else if (i.isRepliable() && i.replied) {
+        i.followUp({ content: 'تعذر إكمال العملية. تم تسجيل الخطأ في سجلات البوت.', ephemeral: true }).catch(() => {});
       }
     }
   });
@@ -787,6 +791,8 @@ module.exports = function registerCIAFeatures(client) {
     } catch (error) {
       console.error('Central RP systems error:',error);
       if (i.isRepliable()&&!i.replied&&!i.deferred) i.reply({content:'تعذر تنفيذ العملية. تحقق من صلاحيات البوت وسجلات الاستضافة.',ephemeral:true}).catch(()=>{});
+      else if (i.isRepliable()&&i.deferred) i.editReply({content:'تعذر إكمال العملية. تم تسجيل الخطأ في سجلات البوت.'}).catch(()=>{});
+      else if (i.isRepliable()&&i.replied) i.followUp({content:'تعذر إكمال العملية. تم تسجيل الخطأ في سجلات البوت.',ephemeral:true}).catch(()=>{});
     }
   });
   worldLoad();
