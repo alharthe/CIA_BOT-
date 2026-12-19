@@ -89,6 +89,56 @@ module.exports = function registerCIASectorRules(client) {
   client.on('interactionCreate', async i => {
     try {
       if (i.isStringSelectMenu() && i.customId === 'cia_action_select' &&
+          ['general_rules_view', 'general_rules_edit', 'general_rules_publish'].includes(i.values[0])) {
+        const action = i.values[0];
+        if (action !== 'general_rules_view' && !isAdmin(i)) {
+          return i.reply({ content: 'إدارة القوانين العامة مخصصة للإدارة.', ephemeral: true });
+        }
+        if (action === 'general_rules_view') {
+          return i.reply({ ephemeral: true, embeds: [embed('القوانين العامة لجميع القطاعات', safeText(rules['القوانين العامة لجميع القطاعات'] || GENERAL))] });
+        }
+        if (action === 'general_rules_edit') {
+          const modal = new ModalBuilder().setCustomId('cia_general_rules_edit_modal').setTitle('تعديل القوانين العامة');
+          modal.addComponents(row(
+            new TextInputBuilder().setCustomId('rules_text')
+              .setLabel('اكتب القوانين العامة (حتى 3800 حرف)')
+              .setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(3800)
+              .setValue(safeText(rules['القوانين العامة لجميع القطاعات'] || GENERAL))
+          ));
+          return i.showModal(modal);
+        }
+        const picker = new ChannelSelectMenuBuilder().setCustomId('cia_general_rules_publish_channel')
+          .setPlaceholder('اختر قناة نشر القوانين العامة')
+          .setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+          .setMinValues(1).setMaxValues(1);
+        return i.reply({
+          ephemeral: true,
+          embeds: [embed('نشر القوانين العامة', 'اختر القناة التي تريد نشر القوانين العامة فيها.')],
+          components: [row(picker)]
+        });
+      }
+
+      if (i.isChannelSelectMenu() && i.customId === 'cia_general_rules_publish_channel') {
+        if (!isAdmin(i)) return i.reply({ content: 'نشر القوانين مخصص للإدارة.', ephemeral: true });
+        const channel = i.guild.channels.cache.get(i.values[0]);
+        if (!channel || ![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(channel.type)) {
+          return i.reply({ content: 'القناة المختارة غير صالحة.', ephemeral: true });
+        }
+        const body = rules['القوانين العامة لجميع القطاعات'] || GENERAL;
+        await channel.send({ embeds: [embed('القوانين العامة لجميع القطاعات', safeText(body))] });
+        return i.reply({ content: 'تم نشر القوانين العامة في ' + channel + '.', ephemeral: true });
+      }
+
+      if (i.isModalSubmit() && i.customId === 'cia_general_rules_edit_modal') {
+        if (!isAdmin(i)) return i.reply({ content: 'هذا الإجراء مخصص للإدارة.', ephemeral: true });
+        const text = i.fields.getTextInputValue('rules_text').trim();
+        if (!text) return i.reply({ content: 'لا يمكن حفظ قوانين فارغة.', ephemeral: true });
+        rules['القوانين العامة لجميع القطاعات'] = text;
+        save();
+        return i.reply({ ephemeral: true, embeds: [embed('تم حفظ القوانين العامة', 'تم حفظ القوانين العامة بنجاح.') ] });
+      }
+
+      if (i.isStringSelectMenu() && i.customId === 'cia_action_select' &&
           ['sector_rules_edit', 'sector_rules_view', 'sector_rules_publish'].includes(i.values[0])) {
         const action = i.values[0];
         if (action === 'sector_rules_edit' && !isAdmin(i)) {
