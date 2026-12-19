@@ -617,11 +617,12 @@ module.exports = function registerCIAFeatures(client) {
         if (!adminOnly(i)) return;
         const ch=i.guild.channels.cache.get(i.values[0]);
         if (!ch || ![ChannelType.GuildText,ChannelType.GuildAnnouncement].includes(ch.type)) return i.reply({content:'القناة غير صالحة.',ephemeral:true});
+        await i.deferReply({ephemeral:true});
         await ch.send({embeds:[worldEmbed('الخدمات المركزية للأعضاء','أنشئ هويتك، اطلب الإنعاش، أو استعرض العقارات.')],
           components:[worldRow(worldBtn('world_identity_create','طلب هوية',ButtonStyle.Success),worldBtn('world_identity_view','هوياتي'),worldBtn('world_license_request','طلب رخصة'),worldBtn('world_license_view','رخصي')),
             worldRow(worldBtn('world_my_deeds','صكوكي')),
             worldRow(worldBtn('world_rescue_request','طلب إنعاش',ButtonStyle.Danger),worldBtn('world_property_list','عرض العقارات'),worldBtn('world_property_buy','طلب شراء'))]});
-        return i.reply({content:'تم نشر لوحة الأعضاء في '+ch+'.',ephemeral:true});
+        return i.editReply({content:'تم نشر لوحة الأعضاء في '+ch+'.'});
       }
 
       if (i.isModalSubmit()) {
@@ -680,23 +681,25 @@ module.exports = function registerCIAFeatures(client) {
         if (id==='world_card_modal') {
           if (!adminOnly(i)) return;
           const uid=i.fields.getTextInputValue('member_id').trim();
-          let member; try { member=await i.guild.members.fetch(uid); } catch { return i.reply({content:'لم يتم العثور على العضو.',ephemeral:true}); }
+          await i.deferReply({ephemeral:true});
+          let member; try { member=await i.guild.members.fetch(uid); } catch { return i.editReply({content:'لم يتم العثور على العضو.'}); }
           const identity=worldIdentityList(uid).find(x=>x.active), key='CARD-'+Date.now().toString().slice(-8);
           const card={key,memberId:uid,agency:i.fields.getTextInputValue('agency').trim(),department:i.fields.getTextInputValue('department').trim(),
             rank:i.fields.getTextInputValue('rank').trim(),equipment:i.fields.getTextInputValue('equipment').trim(),identityNumber:identity?.number||'غير مسجل',issuedBy:i.user.id,issuedAt:new Date().toISOString()};
           world.cards[key]=card; worldLog(i.user.id,'إصدار بطاقة وظيفية',key+' — '+uid);
-          return i.reply({ephemeral:true,embeds:[worldEmbed('بطاقة وظيفية','**الاسم:** '+(identity?.name||member.user.username)+'\n**الجهة:** '+card.agency+'\n**القسم:** '+card.department+'\n**الرتبة:** '+card.rank+'\n**بيانات RP:** '+(card.equipment||'غير محدد')+'\n**رقم الهوية:** '+card.identityNumber+'\n**رقم البطاقة:** '+key)]});
+          return i.editReply({embeds:[worldEmbed('بطاقة وظيفية','**الاسم:** '+(identity?.name||member.user.username)+'\n**الجهة:** '+card.agency+'\n**القسم:** '+card.department+'\n**الرتبة:** '+card.rank+'\n**بيانات RP:** '+(card.equipment||'غير محدد')+'\n**رقم الهوية:** '+card.identityNumber+'\n**رقم البطاقة:** '+key)]});
         }
         if (id==='world_license_modal') {
           if (!adminOnly(i)) return;
           const uid=i.fields.getTextInputValue('member_id').trim();
-          let member; try { member=await i.guild.members.fetch(uid); } catch { return i.reply({content:'لم يتم العثور على العضو.',ephemeral:true}); }
+          await i.deferReply({ephemeral:true});
+          let member; try { member=await i.guild.members.fetch(uid); } catch { return i.editReply({content:'لم يتم العثور على العضو.'}); }
           const identity=worldIdentityList(uid).find(x=>x.active && x.portraitUrl);
-          if (!identity?.portraitUrl) return i.reply({content:'لا توجد هوية معتمدة بصورة لهذا العضو. أنشئ الهوية واعتمدها أولاً.',ephemeral:true});
+          if (!identity?.portraitUrl) return i.editReply({content:'لا توجد هوية معتمدة بصورة لهذا العضو. أنشئ الهوية واعتمدها أولاً.'});
           const key='LIC-'+Date.now().toString().slice(-8), license={key,memberId:uid,type:i.fields.getTextInputValue('license_type').trim(),
             note:i.fields.getTextInputValue('license_note').trim(),portraitUrl:identity.portraitUrl,issuedBy:i.user.id,issuedAt:new Date().toISOString(),status:'سارية'};
           world.licenses[key]=license; worldLog(i.user.id,'إصدار رخصة C.I.A',key+' — '+uid);
-          return i.reply({ephemeral:true,embeds:[worldEmbed('رخصة C.I.A','**العضو:** '+member+'\n**النوع:** '+license.type+'\n**الرقم:** '+key+'\n**الحالة:** سارية',0xC9A227,identity.portraitUrl)]});
+          return i.editReply({embeds:[worldEmbed('رخصة C.I.A','**العضو:** '+member+'\n**النوع:** '+license.type+'\n**الرقم:** '+key+'\n**الحالة:** سارية',0xC9A227,identity.portraitUrl)]});
         }
         if (id.startsWith('world_review_approve_') || id.startsWith('world_review_reject_')) {
           if (!adminOnly(i)) return;
@@ -750,8 +753,9 @@ module.exports = function registerCIAFeatures(client) {
           const e=worldEmbed('تم إنعاش الحالة بنجاح','**المريض:** <@'+req.userId+'>\n**المسعف:** <@'+i.user.id+'>\n**رقم الحالة:** '+rid+'\n**الملخص:** '+(summary||'تمت الإفاقة داخل RP.'));
           if (image) e.setImage(media);
           const ch=i.guild.channels.cache.get(req.channelId)||i.channel;
+          await i.deferReply({ephemeral:true});
           await ch.send({content:image?'':'🎬 مشهد نهوض الشخصية من سرير المستشفى: '+media,embeds:[e]});
-          return i.reply({content:'تم إنهاء الإنعاش وحفظه في سجل المستشفى.',ephemeral:true});
+          return i.editReply({content:'تم إنهاء الإنعاش وحفظه في سجل المستشفى.'});
         }
         if (id==='world_property_add_modal') {
           if (!adminOnly(i)) return;
