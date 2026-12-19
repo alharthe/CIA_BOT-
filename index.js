@@ -135,7 +135,7 @@ const PUBLISH_ACTIONS = {
   inquiries: { title:'الاستعلامات', actions:[['staff_view','الاستعلام عن ملف موظف']] },
   sectors: { title:'القطاعات', actions:[['sector_add','إضافة قطاع'],['sector_list','عرض القطاعات']] },
   attendance: { title:'الحضور والانصراف', actions:[['clock_in','تسجيل حضور'],['clock_out','تسجيل انصراف']] },
-  bank: { title:'البنك والتحويلات', actions:[['bank_balance_btn','عرض رصيدي'],['bank_transfer_btn','تحويل رصيد'],['bank_add_btn','إضافة رصيد'],['bank_deduct_btn','خصم رصيد']] },
+  bank: { title:'البنك والتحويلات', actions:[['bank_balance_btn','عرض رصيدي'],['bank_transfer_btn','تحويل رصيد'],['bank_deduct_btn','خصم رصيد']] },
   budget: { title:'الميزانية', actions:[['budget_view_btn','عرض الميزانية'],['budget_add_btn','إيداع للميزانية'],['budget_spend_btn','تسجيل مصروف']] },
   fleet: { title:'المركبات والمعارض', actions:[['fleet_list_btn','عرض المركبات'],['fleet_add_btn','إضافة مركبة']] },
   trips: { title:'الرحلات والتقارير', actions:[['trip_create','إنشاء رحلة جديدة'],['trip_finish','إنهاء رحلة وكتابة التقرير'],['trip_history','سجل الرحلات'],['trip_channels_setup','إعداد قنوات الرحلات'],['gang_manage','إدارة العصابات']] },
@@ -414,11 +414,56 @@ async function registerCommands() {
   console.log('Registered commands: ' + commands.map(c => '/' + c.name).join(', '));
 }
 
+client.on('messageCreate', async message => {
+  if (message.author.bot || !message.guild || !message.content.trim().toLowerCase().startsWith('-add-money')) return;
+  if (!isAdmin(message.member)) return message.reply('ليس لديك صلاحية استخدام أمر إضافة الرصيد.');
+  const parts = message.content.trim().split(/\\s+/);
+  const target = message.mentions.members.first();
+  if (parts.length !== 2 || !target) {
+    return message.reply('الاستخدام الصحيح: `-add-money @member` ثم اختر المبلغ من القائمة.');
+  }
+  if (target.user.bot) return message.reply('لا يمكن إضافة رصيد لحساب بوت.');
+  const options = [
+    ['1,000','1000'],['5,000','5000'],['10,000','10000'],['25,000','25000'],
+    ['50,000','50000'],['100,000','100000'],['250,000','250000'],
+    ['500,000','500000'],['1,000,000','1000000'],['2,500,000','2500000'],
+    ['5,000,000','5000000']
+  ];
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId('addmoney:' + message.author.id + ':' + target.id)
+    .setPlaceholder('اختر مبلغ الإضافة')
+    .addOptions(options.map(([label,value]) => ({ label: label + ' نقطة', value })));
+  return message.reply({
+    embeds: [panelEmbed('إضافة رصيد بنكي', 'العضو المستهدف: <@' + target.id + '>\\nاختر المبلغ المطلوب إضافته. الحد الأعلى للعملية الواحدة **5,000,000** نقطة.')],
+    components: [row(menu)]
+  });
+});
+
 client.once('clientReady', () => console.log('C.I.A BOT online as ' + client.user.tag));
 client.on('error', error => console.error('Discord client error:', error));
 process.on('unhandledRejection', error => console.error('Unhandled promise rejection:', error));
 
 client.on('interactionCreate', async interaction => {
+  if (interaction.isStringSelectMenu() && interaction.customId.startsWith('addmoney:')) {
+    const [, requesterId, targetId] = interaction.customId.split(':');
+    if (interaction.user.id !== requesterId || !isAdmin(interaction.member)) {
+      return interaction.reply({content:'هذا الاختيار مخصص للمسؤول الذي بدأ العملية.',ephemeral:true});
+    }
+    const amount = Number(interaction.values[0]);
+    if (!Number.isSafeInteger(amount) || amount < 1 || amount > 5000000) {
+      return interaction.reply({content:'المبلغ المختار غير صالح.',ephemeral:true});
+    }
+    const target = await interaction.guild.members.fetch(targetId).catch(() => null);
+    if (!target || target.user.bot) return interaction.reply({content:'تعذر العثور على العضو المستهدف.',ephemeral:true});
+    db.bankAccounts = db.bankAccounts || {};
+    db.bankAccounts[targetId] = (db.bankAccounts[targetId] || 0) + amount;
+    saveDb();
+    logAction(interaction.user.id,'إضافة رصيد بنكي',targetId+' — '+amount);
+    return interaction.update({
+      embeds:[panelEmbed('تمت إضافة الرصيد','**العضو:** <@'+targetId+'>\\n**المبلغ المضاف:** '+amount.toLocaleString('en-US')+' نقطة\\n**الرصيد الجديد:** '+db.bankAccounts[targetId].toLocaleString('en-US')+' نقطة')],
+      components:[]
+    });
+  }
   // These interactions are owned by the dedicated feature modules below.
   // Do not let the main panel router apply section permissions or acknowledge them first.
   if (interaction.isButton() || interaction.isStringSelectMenu() ||
@@ -1034,7 +1079,7 @@ client.on('interactionCreate', async interaction => {
         test_org: ['معاينة: القطاعات والرتب', '• عرض القطاعات والرتب الحالية.\n• إضافة قطاع أو رتبة.\n• إنشاء قناة أو رتبة Discord.\n• تعديل رتبة Discord.\n• جمع عدة رتب وتوحيد لونها.\n• تخصيص صورة اللوحات وألوانها.'],
         test_attendance: ['معاينة: الحضور والانصراف', '• تسجيل حضور — تأكيد بداية الدوام.\n• تسجيل انصراف — عرض مدة الدوام.'],
         test_applications: ['معاينة: طلبات الانضمام', '• تقديم طلب — نموذج الاسم والعمر والسبب.\n• مراجعة الطلبات — عرض الطلبات وقبولها أو رفضها.'],
-        test_finance: ['معاينة: البنك والميزانية', '• رصيدي — عرض الرصيد.\n• تحويل — نموذج المستلم والمبلغ.\n• إضافة رصيد أو خصمه.\n• عرض الميزانية أو تسجيل إيداع ومصروف.'],
+        test_finance: ['معاينة: البنك والميزانية', '• رصيدي — عرض الرصيد.\n• تحويل — نموذج المستلم والمبلغ.\n• إضافة الرصيد عبر الأمر -add-money مع تحديد العضو والمبلغ (حتى 5,000,000).\n• خصم الرصيد من لوحة البنك.\n• عرض الميزانية أو تسجيل إيداع ومصروف.'],
         test_fleet: ['معاينة: الأسطول', '• عرض قائمة المركبات وحالتها.\n• إضافة مركبة — نموذج اسم المركبة ورقم اللوحة.'],
         test_server: ['معاينة: إدارة السيرفر', '• إنشاء قسم مع عدة قنوات.\n• إنشاء قناة منفردة.\n• إدارة رتب Discord من قسم القطاعات والرتب.'],
         test_design: ['معاينة: التصميم', '• تغيير صورة اللوحات.\n• تغيير لون اللوحات.\n• تشغيل أو إيقاف الزخرفة اللامعة في العناوين.'],
@@ -1050,7 +1095,7 @@ client.on('interactionCreate', async interaction => {
       if (id === 'finance_menu') {
         const bank=db.bankAccounts?.[interaction.user.id]||0;
         return interaction.reply({ephemeral:true,embeds:[panelEmbed('البنك والميزانية','**رصيدك:** '+bank.toLocaleString('en-US')+' نقطة رول بلاي\n**ميزانية الإدارة:** '+(db.budgetBalance||0).toLocaleString('en-US')+' نقطة رول بلاي')],components:[
-          row(button('bank_balance_btn','رصيدي'),button('bank_transfer_btn','تحويل',ButtonStyle.Primary),button('bank_add_btn','إضافة رصيد',ButtonStyle.Success),button('bank_deduct_btn','خصم رصيد',ButtonStyle.Danger)),
+          row(button('bank_balance_btn','رصيدي'),button('bank_transfer_btn','تحويل',ButtonStyle.Primary),button('bank_deduct_btn','خصم رصيد',ButtonStyle.Danger)),
           row(button('budget_view_btn','عرض الميزانية'),button('budget_add_btn','إيداع للميزانية',ButtonStyle.Success),button('budget_spend_btn','تسجيل مصروف',ButtonStyle.Secondary))
         ]});
       }
