@@ -295,5 +295,300 @@ module.exports = function registerCIAFeatures(client) {
     }
   });
 
+
+  // Shared RP identity, rescue, property deed and activity registry.
+  const WORLD_FILE = process.env.CIA_WORLD_FILE || path.join(process.env.RAILWAY_PROJECT_ID ? '/data' : path.join(__dirname, 'data'), 'cia-world.json');
+  const MEDIC_ROLE_ID = process.env.MEDIC_ROLE_ID || '';
+  const worldBlank = () => ({ identities:{}, cards:{}, licenses:{}, rescues:{}, properties:{}, deeds:{}, activities:[], audit:[], counters:{identity:0,deed:0,property:0} });
+  let world = worldBlank();
+
+  function worldSave() {
+    fs.mkdirSync(path.dirname(WORLD_FILE), { recursive:true });
+    const tmp = WORLD_FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(world, null, 2));
+    fs.renameSync(tmp, WORLD_FILE);
+  }
+  function worldLoad() {
+    try {
+      fs.mkdirSync(path.dirname(WORLD_FILE), { recursive:true });
+      if (fs.existsSync(WORLD_FILE)) {
+        const old = JSON.parse(fs.readFileSync(WORLD_FILE, 'utf8'));
+        world = { ...worldBlank(), ...old, counters:{ ...worldBlank().counters, ...(old.counters || {}) } };
+      } else worldSave();
+    } catch (e) { console.error('World data load failed:', e); world = worldBlank(); }
+  }
+  function worldLog(actorId, action, detail) {
+    world.audit.unshift({ actorId, action, detail:String(detail || '').slice(0,400), at:new Date().toISOString() });
+    world.audit = world.audit.slice(0,1000);
+    worldSave();
+  }
+  function worldId(prefix, key, digits) {
+    world.counters[key] = (world.counters[key] || 0) + 1;
+    return prefix + String(world.counters[key]).padStart(digits, '0');
+  }
+  function worldEmbed(title, body, color = 0xC9A227, imageUrl) {
+    const e = new EmbedBuilder().setColor(color).setTitle('CENTRAL ROLEPLAY SYSTEM')
+      .setDescription('**' + title + '**\n\n' + body)
+      .setFooter({ text:'C.I.A • وزارة الداخلية • السجل المركزي' }).setTimestamp();
+    if (imageUrl && /^https?:\/\//i.test(imageUrl)) e.setImage(imageUrl);
+    return e;
+  }
+  function worldBtn(id, label, style = ButtonStyle.Secondary) { return new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style); }
+  function worldRow(...items) { return new ActionRowBuilder().addComponents(...items); }
+  function worldInput(id,label,style=TextInputStyle.Short,required=true,max=100,placeholder) {
+    const x = new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(style).setRequired(required).setMaxLength(max);
+    if (placeholder) x.setPlaceholder(placeholder);
+    return x;
+  }
+  function worldUrl(s) { try { return ['http:','https:'].includes(new URL(s).protocol); } catch { return false; } }
+  function worldMedic(i) { return admin(i) || Boolean(MEDIC_ROLE_ID && i.member?.roles?.cache?.has(MEDIC_ROLE_ID)); }
+  function worldIdentityText(uid) {
+    const x = world.identities[uid];
+    if (!x) return 'لا توجد هوية مسجلة.';
+    return '**الاسم:** ' + x.name + '\n**رقم الهوية:** ' + x.number + '\n**البصمة الرقمية:** ' + x.fingerprint +
+      '\n**الميلاد:** ' + x.birthDate + ' — ' + x.birthCity + '\n**الحالة:** ' + (x.active ? 'سارية' : 'موقوفة');
+  }
+
+  client.on('interactionCreate', async i => {
+    try {
+      if (i.isButton()) {
+        const id = i.customId;
+        if (id === 'world_panel') {
+          if (!adminOnly(i)) return;
+          return i.reply({ ephemeral:true, embeds:[worldEmbed('مركز الأنظمة المركزية','الهويات والبصمات مشتركة لجميع الأعضاء. البطاقات الوظيفية والصكوك والسجلات تُدار من هنا.')],
+            components:[
+              worldRow(worldBtn('world_identity_create','إنشاء هويتي',ButtonStyle.Success),worldBtn('world_identity_view','عرض هويتي'),worldBtn('world_identity_search','سجل الهوية')),
+              worldRow(worldBtn('world_card_issue','إصدار بطاقة وظيفية'),worldBtn('world_license_issue','إصدار رخصة')),
+              worldRow(worldBtn('world_rescue_request','طلب إنعاش',ButtonStyle.Danger),worldBtn('world_rescue_queue','طلبات الإنعاش')),
+              worldRow(worldBtn('world_property_add','إضافة عقار'),worldBtn('world_property_list','العقارات'),worldBtn('world_property_buy','طلب شراء')),
+              worldRow(worldBtn('world_activity_add','موقع نشاط RP'),worldBtn('world_audit','سجل العمليات'),worldBtn('world_publish','نشر لوحة الأعضاء'))
+            ]});
+        }
+        if (id === 'world_identity_create') {
+          if (world.identities[i.user.id]?.active) return i.reply({content:'لديك هوية سارية بالفعل. راجع سجل هويتك.',ephemeral:true});
+          const m = new ModalBuilder().setCustomId('world_identity_modal').setTitle('إنشاء الهوية المركزية');
+          m.addComponents(
+            worldRow(worldInput('full_name','الاسم الكامل الرباعي',TextInputStyle.Short,true,80)),
+            worldRow(worldInput('birth_date','تاريخ الميلاد',TextInputStyle.Short,true,30)),
+            worldRow(worldInput('birth_city','مدينة الميلاد',TextInputStyle.Short,true,50)),
+            worldRow(worldInput('portrait_url','رابط صورة شخصية قراند',TextInputStyle.Short,true,300,'رابط صورة مباشر https://'))
+          );
+          return i.showModal(m);
+        }
+        if (id === 'world_identity_view') {
+          const x = world.identities[i.user.id];
+          if (!x) return i.reply({content:'لا توجد هوية مسجلة لك. أنشئ هويتك أولاً.',ephemeral:true});
+          return i.reply({ephemeral:true,embeds:[worldEmbed('الهوية المركزية',worldIdentityText(i.user.id),0xC9A227,x.portraitUrl)]});
+        }
+        if (id === 'world_identity_search') {
+          if (!adminOnly(i)) return;
+          const m = new ModalBuilder().setCustomId('world_identity_search_modal').setTitle('البحث في سجل الهويات');
+          m.addComponents(worldRow(worldInput('member_id','معرّف عضو Discord',TextInputStyle.Short,true,22)));
+          return i.showModal(m);
+        }
+        if (id === 'world_card_issue' || id === 'world_license_issue') {
+          if (!adminOnly(i)) return;
+          const card = id === 'world_card_issue';
+          const m = new ModalBuilder().setCustomId(card?'world_card_modal':'world_license_modal').setTitle(card?'إصدار بطاقة وظيفية':'إصدار رخصة RP');
+          if (card) m.addComponents(
+            worldRow(worldInput('member_id','معرّف العضو',TextInputStyle.Short,true,22)),
+            worldRow(worldInput('agency','الجهة: C.I.A أو وزارة الداخلية',TextInputStyle.Short,true,40)),
+            worldRow(worldInput('department','القطاع أو القسم',TextInputStyle.Short,true,60)),
+            worldRow(worldInput('rank','الرتبة',TextInputStyle.Short,true,60)),
+            worldRow(worldInput('equipment','بيانات RP إضافية / السلاح',TextInputStyle.Short,false,80))
+          );
+          else m.addComponents(
+            worldRow(worldInput('member_id','معرّف العضو',TextInputStyle.Short,true,22)),
+            worldRow(worldInput('license_type','نوع الرخصة',TextInputStyle.Short,true,50)),
+            worldRow(worldInput('license_note','ملاحظات أو مدة الصلاحية',TextInputStyle.Short,false,100))
+          );
+          return i.showModal(m);
+        }
+        if (id === 'world_rescue_request') {
+          const open = Object.values(world.rescues).find(x => x.userId === i.user.id && x.status !== 'مكتمل');
+          if (open) return i.reply({content:'لديك طلب إنعاش قائم: ' + open.id,ephemeral:true});
+          const req = {id:'MED-'+Date.now().toString().slice(-8),userId:i.user.id,guildId:i.guild.id,channelId:i.channelId,status:'بانتظار مسعف',createdAt:new Date().toISOString(),medicId:null};
+          world.rescues[req.id] = req; worldLog(i.user.id,'طلب إنعاش',req.id);
+          await i.reply({content:'تم إرسال طلب الإنعاش. رقم الحالة: ' + req.id,ephemeral:true});
+          return i.channel.send({embeds:[worldEmbed('طلب إنعاش جديد','**المريض:** <@'+i.user.id+'>\n**رقم الحالة:** '+req.id+'\n**الحالة:** بانتظار مسعف')],
+            components:[worldRow(worldBtn('world_rescue_claim_'+req.id,'استلام الحالة',ButtonStyle.Primary))]});
+        }
+        if (id === 'world_rescue_queue') {
+          if (!worldMedic(i)) return i.reply({content:'القائمة مخصصة للمسعفين والمسؤولين.',ephemeral:true});
+          const list = Object.values(world.rescues).filter(x=>x.status!=='مكتمل').slice(0,15);
+          return i.reply({ephemeral:true,embeds:[worldEmbed('طلبات الإنعاش المفتوحة',list.length?list.map(x=>x.id+' — <@'+x.userId+'> — '+x.status).join('\n'):'لا توجد حالات مفتوحة.')]});
+        }
+        if (id.startsWith('world_rescue_claim_')) {
+          if (!worldMedic(i)) return i.reply({content:'استلام الحالات مخصص للمسعفين.',ephemeral:true});
+          const req = world.rescues[id.slice('world_rescue_claim_'.length)];
+          if (!req || req.status!=='بانتظار مسعف') return i.reply({content:'الحالة غير متاحة.',ephemeral:true});
+          req.status='قيد الإنعاش'; req.medicId=i.user.id; req.claimedAt=new Date().toISOString(); worldLog(i.user.id,'استلام إنعاش',req.id);
+          return i.reply({content:'تم استلام الحالة. بعد إكمال مشهد الإنعاش اضغط إنهاء الإنعاش.',components:[worldRow(worldBtn('world_rescue_finish_'+req.id,'إنهاء الإنعاش',ButtonStyle.Success))]});
+        }
+        if (id.startsWith('world_rescue_finish_')) {
+          if (!worldMedic(i)) return i.reply({content:'إنهاء الحالات مخصص للمسعفين.',ephemeral:true});
+          const req=world.rescues[id.slice('world_rescue_finish_'.length)];
+          if (!req || req.status!=='قيد الإنعاش' || (req.medicId!==i.user.id && !admin(i))) return i.reply({content:'الحالة غير متاحة لك.',ephemeral:true});
+          const m=new ModalBuilder().setCustomId('world_rescue_media_'+req.id).setTitle('إنهاء الإنعاش');
+          m.addComponents(worldRow(worldInput('media_url','رابط GIF أو فيديو نهوض الشخصية',TextInputStyle.Short,true,300)),
+            worldRow(worldInput('summary','ملخص الحالة',TextInputStyle.Short,false,150)));
+          return i.showModal(m);
+        }
+        if (id === 'world_property_add') {
+          if (!adminOnly(i)) return;
+          const m=new ModalBuilder().setCustomId('world_property_add_modal').setTitle('إضافة بيت أو مقر أو عقار');
+          m.addComponents(
+            worldRow(worldInput('property_name','اسم العقار',TextInputStyle.Short,true,80)),
+            worldRow(worldInput('property_type','النوع: منزل / أرض / محل / استراحة / مقر عصابة / مقر قطاع',TextInputStyle.Short,true,60)),
+            worldRow(worldInput('price','السعر بأرصدة RP',TextInputStyle.Short,true,15)),
+            worldRow(worldInput('location','الموقع أو الوصف',TextInputStyle.Short,false,100)),
+            worldRow(worldInput('image_url','رابط صورة العقار',TextInputStyle.Short,false,300))
+          );
+          return i.showModal(m);
+        }
+        if (id === 'world_property_list') {
+          const list=Object.values(world.properties).slice(0,20);
+          return i.reply({ephemeral:true,embeds:[worldEmbed('سجل العقارات',list.length?list.map(p=>p.id+' — **'+p.name+'** — '+p.type+' — '+p.price+' RP — '+p.status).join('\n'):'لا توجد عقارات مسجلة.')]});
+        }
+        if (id === 'world_property_buy') {
+          const available=Object.values(world.properties).filter(p=>p.status==='متاح').slice(0,25);
+          if (!available.length) return i.reply({content:'لا توجد عقارات متاحة حالياً.',ephemeral:true});
+          const menu=new StringSelectMenuBuilder().setCustomId('world_property_buy_pick').setPlaceholder('اختر العقار')
+            .addOptions(available.map(p=>({label:(p.name+' — '+p.price+' RP').slice(0,100),value:p.id,description:p.type.slice(0,100)})));
+          return i.reply({ephemeral:true,embeds:[worldEmbed('طلب شراء عقار','اختر العقار لإرسال طلب شراء. اعتماد الصك يتطلب تحقق الإدارة من الدفع داخل RP.')],components:[worldRow(menu)]});
+        }
+        if (id.startsWith('world_property_approve_') || id.startsWith('world_property_reject_')) {
+          if (!adminOnly(i)) return;
+          const approve=id.startsWith('world_property_approve_');
+          const pid=id.slice(approve?'world_property_approve_'.length:'world_property_reject_'.length);
+          const p=world.properties[pid];
+          if (!p || p.status!=='طلب شراء') return i.reply({content:'طلب الشراء غير متاح.',ephemeral:true});
+          if (approve) {
+            p.status='مملوك'; p.ownerId=p.requestedBy; p.soldAt=new Date().toISOString();
+            const deedId=worldId('RE-','deed',6);
+            world.deeds[deedId]={id:deedId,propertyId:p.id,propertyName:p.name,ownerId:p.ownerId,type:p.type,price:p.price,issuedAt:p.soldAt,previousOwnerId:null,status:'ساري'};
+            p.deedId=deedId; worldLog(i.user.id,'إصدار صك ملكية',deedId+' — '+p.name);
+            return i.update({embeds:[worldEmbed('تم اعتماد الصك','العقار: **'+p.name+'**\nالمالك: <@'+p.ownerId+'>\nرقم الصك: '+deedId)],components:[]});
+          }
+          p.status='متاح'; p.requestedBy=null; worldLog(i.user.id,'رفض طلب شراء',pid);
+          return i.update({content:'تم رفض الطلب وإعادة العقار إلى قائمة المتاح.',embeds:[],components:[]});
+        }
+        if (id === 'world_activity_add') {
+          if (!adminOnly(i)) return;
+          const m=new ModalBuilder().setCustomId('world_activity_modal').setTitle('إضافة موقع نشاط RP');
+          m.addComponents(worldRow(worldInput('activity_name','اسم الموقع',TextInputStyle.Short,true,80)),
+            worldRow(worldInput('activity_type','نوع النشاط الافتراضي',TextInputStyle.Short,true,50)),
+            worldRow(worldInput('activity_location','وصف الموقع داخل اللعبة',TextInputStyle.Short,true,120)));
+          return i.showModal(m);
+        }
+        if (id === 'world_audit') {
+          if (!adminOnly(i)) return;
+          const list=world.audit.slice(0,15);
+          return i.reply({ephemeral:true,embeds:[worldEmbed('سجل العمليات',list.length?list.map(x=>'<@'+x.actorId+'> — **'+x.action+'** — '+x.detail+'\n'+new Date(x.at).toLocaleString('ar-SA')).join('\n\n'):'السجل فارغ.')]});
+        }
+        if (id === 'world_publish') {
+          if (!adminOnly(i)) return;
+          const picker=new ChannelSelectMenuBuilder().setCustomId('world_publish_channel').setPlaceholder('اختر قناة لوحة الأعضاء')
+            .setChannelTypes(ChannelType.GuildText,ChannelType.GuildAnnouncement).setMinValues(1).setMaxValues(1);
+          return i.reply({ephemeral:true,embeds:[worldEmbed('نشر لوحة الأعضاء','اختر قناة لنشر أزرار الهوية والإنعاش والعقارات.')],components:[worldRow(picker)]});
+        }
+      }
+
+      if (i.isStringSelectMenu() && i.customId==='world_property_buy_pick') {
+        const p=world.properties[i.values[0]];
+        if (!p || p.status!=='متاح') return i.reply({content:'العقار لم يعد متاحاً.',ephemeral:true});
+        p.status='طلب شراء'; p.requestedBy=i.user.id; p.requestedAt=new Date().toISOString(); worldLog(i.user.id,'طلب شراء عقار',p.id+' — '+p.name);
+        await i.channel.send({embeds:[worldEmbed('طلب شراء عقار', '**العقار:** '+p.name+'\n**النوع:** '+p.type+'\n**السعر:** '+p.price+' RP\n**المتقدم:** <@'+i.user.id+'>\nتحقق من الدفع قبل اعتماد الصك.')],
+          components:[worldRow(worldBtn('world_property_approve_'+p.id,'اعتماد بعد التحقق',ButtonStyle.Success),worldBtn('world_property_reject_'+p.id,'رفض الطلب',ButtonStyle.Danger))]});
+        return i.reply({content:'تم إرسال طلب الشراء للإدارة. لن يصدر الصك إلا بعد اعتماد الدفع.',ephemeral:true});
+      }
+
+      if (i.isChannelSelectMenu() && i.customId==='world_publish_channel') {
+        if (!adminOnly(i)) return;
+        const ch=i.guild.channels.cache.get(i.values[0]);
+        if (!ch || ![ChannelType.GuildText,ChannelType.GuildAnnouncement].includes(ch.type)) return i.reply({content:'القناة غير صالحة.',ephemeral:true});
+        await ch.send({embeds:[worldEmbed('الخدمات المركزية للأعضاء','أنشئ هويتك، اطلب الإنعاش، أو استعرض العقارات.')],
+          components:[worldRow(worldBtn('world_identity_create','إنشاء هوية',ButtonStyle.Success),worldBtn('world_identity_view','عرض هويتي')),
+            worldRow(worldBtn('world_rescue_request','طلب إنعاش',ButtonStyle.Danger),worldBtn('world_property_list','عرض العقارات'))]});
+        return i.reply({content:'تم نشر لوحة الأعضاء في '+ch+'.',ephemeral:true});
+      }
+
+      if (i.isModalSubmit()) {
+        const id=i.customId;
+        if (id==='world_identity_modal') {
+          const name=i.fields.getTextInputValue('full_name').trim(), birthDate=i.fields.getTextInputValue('birth_date').trim();
+          const birthCity=i.fields.getTextInputValue('birth_city').trim(), portrait=i.fields.getTextInputValue('portrait_url').trim();
+          if (!worldUrl(portrait)) return i.reply({content:'رابط الصورة غير صالح؛ استخدم رابط صورة مباشر.',ephemeral:true});
+          const number=worldId('ID-','identity',6), crypto=require('node:crypto');
+          const fingerprint='FP-'+crypto.randomBytes(5).toString('hex').toUpperCase();
+          world.identities[i.user.id]={number,fingerprint,name,birthDate,birthCity,portraitUrl:portrait,active:true,createdAt:new Date().toISOString()};
+          worldLog(i.user.id,'إنشاء هوية مركزية',number+' — '+name);
+          return i.reply({ephemeral:true,embeds:[worldEmbed('تم إصدار الهوية',worldIdentityText(i.user.id),0xC9A227,portrait)]});
+        }
+        if (id==='world_identity_search_modal') {
+          if (!adminOnly(i)) return;
+          const uid=i.fields.getTextInputValue('member_id').trim(), x=world.identities[uid];
+          if (!x) return i.reply({content:'لا توجد هوية لهذا العضو.',ephemeral:true});
+          return i.reply({ephemeral:true,embeds:[worldEmbed('سجل الهوية','**العضو:** <@'+uid+'>\n'+worldIdentityText(uid),0xC9A227,x.portraitUrl)]});
+        }
+        if (id==='world_card_modal') {
+          if (!adminOnly(i)) return;
+          const uid=i.fields.getTextInputValue('member_id').trim();
+          let member; try { member=await i.guild.members.fetch(uid); } catch { return i.reply({content:'لم يتم العثور على العضو.',ephemeral:true}); }
+          const identity=world.identities[uid], key='CARD-'+Date.now().toString().slice(-8);
+          const card={key,memberId:uid,agency:i.fields.getTextInputValue('agency').trim(),department:i.fields.getTextInputValue('department').trim(),
+            rank:i.fields.getTextInputValue('rank').trim(),equipment:i.fields.getTextInputValue('equipment').trim(),identityNumber:identity?.number||'غير مسجل',issuedBy:i.user.id,issuedAt:new Date().toISOString()};
+          world.cards[key]=card; worldLog(i.user.id,'إصدار بطاقة وظيفية',key+' — '+uid);
+          return i.reply({ephemeral:true,embeds:[worldEmbed('بطاقة وظيفية','**الاسم:** '+(identity?.name||member.user.username)+'\n**الجهة:** '+card.agency+'\n**القسم:** '+card.department+'\n**الرتبة:** '+card.rank+'\n**بيانات RP:** '+(card.equipment||'غير محدد')+'\n**رقم الهوية:** '+card.identityNumber+'\n**رقم البطاقة:** '+key)]});
+        }
+        if (id==='world_license_modal') {
+          if (!adminOnly(i)) return;
+          const uid=i.fields.getTextInputValue('member_id').trim();
+          let member; try { member=await i.guild.members.fetch(uid); } catch { return i.reply({content:'لم يتم العثور على العضو.',ephemeral:true}); }
+          const key='LIC-'+Date.now().toString().slice(-8), license={key,memberId:uid,type:i.fields.getTextInputValue('license_type').trim(),
+            note:i.fields.getTextInputValue('license_note').trim(),issuedBy:i.user.id,issuedAt:new Date().toISOString(),status:'سارية'};
+          world.licenses[key]=license; worldLog(i.user.id,'إصدار رخصة RP',key+' — '+uid);
+          return i.reply({ephemeral:true,embeds:[worldEmbed('رخصة RP','**العضو:** '+member+'\n**النوع:** '+license.type+'\n**الرقم:** '+key+'\n**الحالة:** سارية')]});
+        }
+        if (id.startsWith('world_rescue_media_')) {
+          if (!worldMedic(i)) return i.reply({content:'هذا الإجراء مخصص للمسعفين.',ephemeral:true});
+          const rid=id.slice('world_rescue_media_'.length), req=world.rescues[rid];
+          if (!req || req.status!=='قيد الإنعاش') return i.reply({content:'الحالة غير متاحة.',ephemeral:true});
+          const media=i.fields.getTextInputValue('media_url').trim(), summary=i.fields.getTextInputValue('summary').trim();
+          if (!worldUrl(media)) return i.reply({content:'رابط الوسائط غير صالح.',ephemeral:true});
+          req.status='مكتمل'; req.finishedAt=new Date().toISOString(); req.summary=summary; req.mediaUrl=media; req.finishedBy=i.user.id;
+          worldLog(i.user.id,'إنهاء إنعاش',rid+' — '+req.userId);
+          const image=/\.(png|jpe?g|gif|webp)(\?.*)?$/i.test(media);
+          const e=worldEmbed('تم إنعاش الحالة بنجاح','**المريض:** <@'+req.userId+'>\n**المسعف:** <@'+i.user.id+'>\n**رقم الحالة:** '+rid+'\n**الملخص:** '+(summary||'تمت الإفاقة داخل RP.'));
+          if (image) e.setImage(media);
+          const ch=i.guild.channels.cache.get(req.channelId)||i.channel;
+          await ch.send({content:image?'':'🎬 مشهد نهوض الشخصية من سرير المستشفى: '+media,embeds:[e]});
+          return i.reply({content:'تم إنهاء الإنعاش وحفظه في سجل المستشفى.',ephemeral:true});
+        }
+        if (id==='world_property_add_modal') {
+          if (!adminOnly(i)) return;
+          const name=i.fields.getTextInputValue('property_name').trim(), type=i.fields.getTextInputValue('property_type').trim();
+          const price=Number(i.fields.getTextInputValue('price').trim().replace(/,/g,'')), image=i.fields.getTextInputValue('image_url').trim();
+          if (!Number.isSafeInteger(price)||price<0) return i.reply({content:'السعر يجب أن يكون رقماً صحيحاً موجباً.',ephemeral:true});
+          if (image&&!worldUrl(image)) return i.reply({content:'رابط الصورة غير صالح.',ephemeral:true});
+          const pid=worldId('PROP-','property',5), p={id:pid,name,type,price,location:i.fields.getTextInputValue('location').trim(),imageUrl:image,status:'متاح',createdBy:i.user.id,createdAt:new Date().toISOString()};
+          world.properties[pid]=p; worldLog(i.user.id,'إضافة عقار',pid+' — '+name);
+          return i.reply({ephemeral:true,embeds:[worldEmbed('تمت إضافة العقار','**الاسم:** '+name+'\n**النوع:** '+type+'\n**السعر:** '+price+' RP\n**الرقم:** '+pid,0xC9A227,image)]});
+        }
+        if (id==='world_activity_modal') {
+          if (!adminOnly(i)) return;
+          const a={id:'ACT-'+Date.now().toString().slice(-8),name:i.fields.getTextInputValue('activity_name').trim(),
+            type:i.fields.getTextInputValue('activity_type').trim(),location:i.fields.getTextInputValue('activity_location').trim(),createdBy:i.user.id,createdAt:new Date().toISOString(),enabled:true};
+          world.activities.unshift(a); worldLog(i.user.id,'إضافة موقع نشاط RP',a.name+' — '+a.location);
+          return i.reply({ephemeral:true,embeds:[worldEmbed('تم تسجيل موقع النشاط','**الاسم:** '+a.name+'\n**النوع:** '+a.type+'\n**الموقع:** '+a.location+'\n**الرقم:** '+a.id)]});
+        }
+      }
+    } catch (error) {
+      console.error('Central RP systems error:',error);
+      if (i.isRepliable()&&!i.replied&&!i.deferred) i.reply({content:'تعذر تنفيذ العملية. تحقق من صلاحيات البوت وسجلات الاستضافة.',ephemeral:true}).catch(()=>{});
+    }
+  });
+  worldLoad();
+
   load();
 };
