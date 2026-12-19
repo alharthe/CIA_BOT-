@@ -103,6 +103,9 @@ function canAccessSection(member, sectionKey) {
   const allowed = db.settings?.sectionRoles?.[sectionKey] || [];
   return allowed.some(roleId => member?.roles?.cache?.has(roleId));
 }
+function canOpenControlPanel(member) {
+  return isAdmin(member) || CONTROL_SECTIONS.some(section => canAccessSection(member, section.key));
+}
 function sectionPermissionReply(interaction, sectionKey) {
   if (canAccessSection(interaction.member, sectionKey)) return true;
   safeReply(interaction, { content:'لا تملك صلاحية الوصول إلى هذا القسم.', ephemeral:true });
@@ -151,7 +154,7 @@ const PUBLISH_SECTIONS = [
 
 const PUBLISH_ACTIONS = {
   staff: { title: 'الموظفون', actions: [['staff_add','تسجيل موظف'],['staff_view','عرض ملف موظف'],['staff_update','تعديل / ترقية موظف'],['staff_remove','إنهاء خدمة موظف']] },
-  org: { title: 'الهيكل الإداري', actions: [['org_refresh','عرض الهيكل الإداري'],['rank_groups_create_all','إنشاء جميع مجموعات الرتب دفعة واحدة'],['sector_add','إضافة قطاع'],['rank_group_add','إضافة عنوان رئيسي للرتب'],['rank_add','إضافة عدة رتب دفعة واحدة'],['rank_group_delete','حذف مجموعة رتب كاملة'],['rank_header_color','تغيير لون العناوين الرئيسية'],['rank_group_color','تغيير لون رتب عنوان كامل'],['panel_image','تغيير صورة اللوحات'],['panel_style','الألوان والزخرفة']] },
+  org: { title: 'الهيكل الإداري', actions: [['org_refresh','عرض الهيكل الإداري'],['rank_groups_create_all','إنشاء جميع مجموعات الرتب دفعة واحدة'],['sector_add','إضافة قطاع'],['rank_group_add','إضافة عنوان رئيسي للرتب'],['rank_add','إضافة عدة رتب دفعة واحدة'],['rank_group_delete','حذف مجموعة رتب كاملة'],['rank_header_color','تغيير لون العناوين الرئيسية'],['rank_group_color','تغيير لون رتب عنوان كامل']] },
   attendance: { title: 'الحضور والانصراف', actions: [['clock_in','تسجيل حضور'],['clock_out','تسجيل انصراف']] },
   trips: { title: 'الرحلات والتقارير', actions: [['trip_create','إنشاء رحلة جديدة'],['trip_finish','إنهاء رحلة وكتابة التقرير'],['trip_history','سجل الرحلات'],['trip_channels_setup','إعداد قنوات الرحلات'],['gang_manage','إدارة العصابات']] },
   applications: { title: 'طلبات الانضمام', actions: [['apply_open','تقديم طلب انضمام'],['applications_view','مراجعة الطلبات']] },
@@ -350,8 +353,8 @@ process.on('unhandledRejection', error => console.error('Unhandled promise rejec
 client.on('interactionCreate', async interaction => {
   try {
     if (interaction.isChatInputCommand() && interaction.commandName === 'cia') {
-      if (!isAdmin(interaction.member)) {
-        return interaction.reply({ content: 'فتح مركز التحكم مخصص للإدارة.', ephemeral: true });
+      if (!canOpenControlPanel(interaction.member)) {
+        return interaction.reply({ content: 'لا تملك صلاحية فتح مركز التحكم. اطلب من الإدارة إضافتك إلى رتب أحد الأقسام.', ephemeral: true });
       }
       const menu = new StringSelectMenuBuilder()
         .setCustomId('cia_main_section_select')
