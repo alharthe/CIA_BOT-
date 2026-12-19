@@ -97,14 +97,14 @@ function isAdmin(member) {
 }
 function panelEmbed(title, description) {
   const hex = /^#[0-9A-Fa-f]{6}$/.test(db.settings?.panelColor || '') ? db.settings.panelColor : '#C9A227';
-  const glowMark = db.settings?.glow ? '✧ ' : '';
-  const glowTail = db.settings?.glow ? ' ✧' : '';
+  const glowMark = db.settings?.glow ? '✦  ' : '';
+  const glowTail = db.settings?.glow ? '  ✦' : '';
   const embed = new EmbedBuilder()
     .setColor(hex)
-    .setAuthor({ name: 'C.I.A  •  CENTRAL INTELLIGENCE AGENCY' })
+    .setAuthor({ name: 'C E N T R A L   I N T E L L I G E N C E   A G E N C Y' })
     .setTitle(glowMark + title + glowTail)
-    .setDescription(description)
-    .setFooter({ text: 'C.I.A  |  COMMAND & CONTROL' })
+    .setDescription('━━━━━━━━━━━━━━━━━━━━\n' + description + '\n\n**C.I.A  /  OPERATIONS CONSOLE**')
+    .setFooter({ text: 'CENTRAL INTELLIGENCE AGENCY  •  SECURE COMMAND INTERFACE' })
     .setTimestamp();
   if (db.settings?.panelImage) embed.setThumbnail(db.settings.panelImage);
   return embed;
@@ -169,10 +169,15 @@ function sectionLandingPayload(key) {
   const section = PUBLISH_SECTIONS.find(x => x.key === key);
   if (!section) return null;
   const actions = PUBLISH_ACTIONS[key]?.actions || [];
-  const lines = actions.map(([id,label]) => '▫️ **' + label + '**').join('\\n');
+  const embed = panelEmbed('◈  ' + section.title, section.description)
+    .addFields(
+      { name: '▰ مركز القسم', value: 'لوحة مستقلة لإدارة **' + section.title + '** والتحكم في وظائفه.', inline: false },
+      { name: '▰ الأوامر المتاحة', value: actions.map(([id,label], index) => '**' + String(index + 1).padStart(2,'0') + '**  ' + label).join('\\n') || 'لا توجد أوامر مضافة بعد.', inline: false },
+      { name: '▰ طريقة الاستخدام', value: 'اضغط **فتح لوحة القسم** لتظهر لك أزرار الإجراءات التفاعلية.', inline: false }
+    );
   return {
-    embeds: [panelEmbed('◈ ' + section.title, section.description + '\\n\\n**مركز أوامر القسم**\\n' + lines + '\\n\\nاختر الزر أدناه لفتح لوحة التحكم التفاعلية.')],
-    components: [row(button('cia_open_section_' + key, 'فتح لوحة الأوامر', ButtonStyle.Primary, '⚙️'))]
+    embeds: [embed],
+    components: [row(button('cia_open_section_' + key, 'فتح لوحة القسم', ButtonStyle.Primary, '⚙️'))]
   };
 }
 
@@ -298,11 +303,20 @@ client.on('interactionCreate', async interaction => {
       if (!isAdmin(interaction.member)) {
         return interaction.reply({ content: 'فتح مركز التحكم مخصص للإدارة.', ephemeral: true });
       }
-      const embed = panelEmbed('مركز التحكم الرئيسي', '**C.I.A — CENTRAL INTELLIGENCE AGENCY**\\n\\nاختر الزر بالأسفل لعرض جميع الأقسام والأوامر.');
+      const embed = panelEmbed('مركز القيادة والتحكم', 'مرحباً بك في نظام إدارة وكالة الاستخبارات المركزية.\nاختر القسم المطلوب للوصول إلى أدواته وإجراءاته.')
+        .addFields(
+          { name: '▰ إدارة الوكالة', value: 'الموظفون  •  الهيكل الإداري  •  الرتب  •  القطاعات', inline: false },
+          { name: '▰ العمليات اليومية', value: 'الرحلات  •  الحضور والانصراف  •  طلبات الانضمام', inline: false },
+          { name: '▰ الموارد والخدمات', value: 'البنك والميزانية  •  الأسطول  •  خدمات الأعضاء', inline: false },
+          { name: '▰ الإعدادات والرقابة', value: 'إدارة السيرفر  •  التصميم  •  القوانين  •  السجلات', inline: false }
+        );
       return interaction.reply({
         ephemeral: true,
         embeds: [embed],
-        components: [row(button('cia_more', 'استعراض الأقسام', ButtonStyle.Primary, '🗂️'), button('world_panel', 'الأنظمة المركزية', ButtonStyle.Primary)), row(button('cia_publish_setup', 'تحديد قنوات الأقسام', ButtonStyle.Secondary), button('cia_publish_all', 'نشر جميع الأقسام', ButtonStyle.Primary))]
+        components: [
+          row(button('cia_more', 'عرض جميع الأقسام', ButtonStyle.Primary, '▦'), button('world_panel', 'الأنظمة المركزية', ButtonStyle.Secondary, '🏛️')),
+          row(button('cia_publish_setup', 'إعداد قنوات النشر', ButtonStyle.Secondary, '⚙️'), button('cia_publish_all', 'نشر / تحديث اللوحات', ButtonStyle.Success, '🚀'))
+        ]
       });
     }
 
@@ -557,13 +571,17 @@ client.on('interactionCreate', async interaction => {
     if (interaction.isStringSelectMenu() && interaction.customId === 'cia_category_select') {
       const key = interaction.values[0], selected = PUBLISH_ACTIONS[key];
       if (!selected) return interaction.reply({ content: 'القسم غير متاح.', ephemeral: true });
-      return interaction.update({ embeds: [panelEmbed(selected.title, 'اختر الأمر المطلوب من أزرار القسم بالأسفل.')], components: sectionActionRows(key) });
+      const embed = panelEmbed('لوحة القسم  /  ' + selected.title, 'اختر الإجراء المطلوب. ستظهر نتيجة كل إجراء في رسالة خاصة بالإدارة أو العضو حسب الصلاحية.')
+        .addFields({ name: '▰ عدد الإجراءات', value: String(selected.actions.length) + ' إجراء متاح', inline: true }, { name: '▰ مستوى الوصول', value: 'حسب صلاحيات الحساب', inline: true });
+      return interaction.update({ embeds: [embed], components: sectionActionRows(key) });
     }
 
     if (interaction.isButton() && interaction.customId.startsWith('cia_open_section_')) {
       const key = interaction.customId.slice('cia_open_section_'.length), selected = PUBLISH_ACTIONS[key];
       if (!selected) return interaction.reply({ content: 'القسم غير متاح.', ephemeral: true });
-      return interaction.update({ embeds: [panelEmbed(selected.title, 'اختر الأمر المطلوب من أزرار القسم بالأسفل.')], components: sectionActionRows(key) });
+      const embed = panelEmbed('لوحة القسم  /  ' + selected.title, 'اختر الإجراء المطلوب. ستظهر نتيجة كل إجراء في رسالة خاصة بالإدارة أو العضو حسب الصلاحية.')
+        .addFields({ name: '▰ عدد الإجراءات', value: String(selected.actions.length) + ' إجراء متاح', inline: true }, { name: '▰ مستوى الوصول', value: 'حسب صلاحيات الحساب', inline: true });
+      return interaction.update({ embeds: [embed], components: sectionActionRows(key) });
     }
 
     if (interaction.isButton() && interaction.customId.startsWith('cia_section_back_')) {
