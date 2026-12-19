@@ -222,6 +222,23 @@ function directSectionActionRows(key) {
   }
   return rows;
 }
+function identityDashboardPayload() {
+  const section=PUBLISH_ACTIONS.identity;
+  const actions=section?.actions||[];
+  const embed=panelEmbed('الهويات والبطاقات والرخص','إدارة خدمات الهوية المدنية وإصدار البطاقات والرخص ومراجعة الطلبات، من لوحة واحدة مرتبة مثل أقسام مركز التحكم.')
+    .addFields(
+      {name:'الأوامر المتاحة',value:String(actions.length)+' خدمة — اختر الخدمة من القائمة أدناه.',inline:false},
+      {name:'طريقة الاستخدام',value:'اختر الخدمة المطلوبة من القائمة، وستفتح لك نفس نافذة الإجراء المعتادة دون تغيير وظائفها.',inline:false},
+      {name:'الخدمات',value:'الهويات • البطاقات • الرخص • المراجعة • السجلات • الخدمات المدنية',inline:false}
+    );
+  const actionMenu=new StringSelectMenuBuilder().setCustomId('cia_action_select')
+    .setPlaceholder('اختر خدمة الهويات التي تريد فتحها')
+    .addOptions(actions.map(([id,label])=>{
+      const visual=ACTION_VISUALS[id]||['▪️',ButtonStyle.Secondary];
+      return {label:label.slice(0,100),value:id,emoji:visual[0]};
+    }));
+  return {embeds:[embed],components:[row(actionMenu)]};
+}
 function sectionDashboardPayload(key) {
   const section = CONTROL_SECTIONS.find(x => x.key === key);
   const actions = PUBLISH_ACTIONS[key]?.actions || [];
@@ -406,6 +423,7 @@ client.on('interactionCreate', async interaction => {
       const description = key === 'trips'
         ? 'إدارة الرحلات الحالية وإنهائها وكتابة التقارير ومراجعة السجل وإعداد قنوات الرحلات.'
         : 'إدارة الهويات والبطاقات والرخص وطلبات الإصدار والمراجعة والخدمات المدنية.';
+      if (key === 'identity') return interaction.reply({ephemeral:true,...identityDashboardPayload()});
       return interaction.reply({ ephemeral: true, embeds: [panelEmbed(title, description)], components: directSectionActionRows(key) });
     }
 
