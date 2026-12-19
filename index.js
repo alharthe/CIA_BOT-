@@ -80,11 +80,17 @@ function loadDb() {
     db = blankDb();
   }
 }
+let dbSaveQueue = Promise.resolve();
 function saveDb() {
-  fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
-  const temp = DATA_FILE + '.tmp';
-  fs.writeFileSync(temp, JSON.stringify(db, null, 2));
-  fs.renameSync(temp, DATA_FILE);
+  // Snapshot and persist asynchronously so disk I/O cannot block Discord's 3-second ACK window.
+  const snapshot = JSON.stringify(db, null, 2);
+  dbSaveQueue = dbSaveQueue.then(async () => {
+    await fs.promises.mkdir(path.dirname(DATA_FILE), { recursive: true });
+    const temp = DATA_FILE + '.' + process.pid + '.tmp';
+    await fs.promises.writeFile(temp, snapshot);
+    await fs.promises.rename(temp, DATA_FILE);
+  }).catch(error => console.error('Database save failed:', error));
+  return dbSaveQueue;
 }
 function logAction(userId, action, detail = '') {
   db.logs.unshift({ userId, action, detail, at: new Date().toISOString() });
