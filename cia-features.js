@@ -236,16 +236,7 @@ module.exports = function registerCIAFeatures(client) {
           return i.reply({ content: 'تم استلام طلب التفعيل وهو قيد المراجعة.', ephemeral: true });
         }
         if (id === 'xf_identity_modal') {
-          const list = data.identities[i.user.id] || [];
-          if (list.length >= 4) return i.reply({ content: 'وصلت للحد الأقصى: 4 هويات.', ephemeral: true });
-          const number = 'CIA-' + String(Date.now()).slice(-8);
-          const identity = { number, character: i.fields.getTextInputValue('character').trim(),
-            age: i.fields.getTextInputValue('age').trim(), city: i.fields.getTextInputValue('city').trim(),
-            gender: i.fields.getTextInputValue('gender').trim(), createdAt: new Date().toISOString() };
-          list.push(identity); data.identities[i.user.id] = list; save();
-          return i.reply({ ephemeral: true, embeds: [embed('تم إنشاء الهوية', '**رقم الهوية:** ' + number +
-            '\n**الاسم:** ' + identity.character + '\n**العمر:** ' + identity.age +
-            '\n**مدينة الميلاد:** ' + identity.city + '\n**الجنس:** ' + identity.gender)] });
+          return i.reply({content:'تم تحديث نموذج الهويات. افتح لوحة الهويات واستخدم النموذج الجديد الذي يتضمن رابط الصورة ومراجعة الإدارة.',ephemeral:true});
         }
         if (id === 'xf_summons_modal') {
           if (!adminOnly(i)) return;
@@ -458,7 +449,7 @@ module.exports = function registerCIAFeatures(client) {
           return i.reply(worldIdentityPage(i.user.id, 0));
         }
         if (id.startsWith('world_identity_page_')) {
-          const match=id.match(/^world_identity_page_(\\d{17,22})_(\\d+)$/);
+          const match=id.match(/^world_identity_page_(\d{17,22})_(\d+)$/);
           if (!match) return i.reply({content:'تعذر فتح صفحة الهويات.',ephemeral:true});
           const uid=match[1], page=Number(match[2]);
           if (uid!==i.user.id && !admin(i)) return i.reply({content:'لا تملك صلاحية عرض سجل هذا العضو.',ephemeral:true});
