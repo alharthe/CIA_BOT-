@@ -176,7 +176,7 @@ const PUBLISH_ACTIONS = {
   fleet: { title:'المركبات والمعارض', actions:[['fleet_list_btn','عرض المركبات'],['fleet_add_btn','إضافة مركبة']] },
   server: { title:'السيرفر والرتب والقنوات', actions:[['rank_groups_create_all','إنشاء مجموعات الرتب'],['discord_role_create','إنشاء رتب Discord'],['rank_group_delete','حذف مجموعة رتب'],['roles_configure','تحديد صلاحيات وظهور الرتب'],['role_edit','تعديل اسم ولون رتبة'],['role_group','توحيد لون عدة رتب'],['rank_group_color','تغيير لون رتب عنوان كامل'],['server_structure_btn','إنشاء قسم وقنواته'],['channel_create','إنشاء قناة']] },
   design: { title:'التصميم', actions:[['panel_image','تغيير صورة اللوحات'],['panel_style','تغيير الألوان والزخرفة']] },
-  identity: { title:'الهويات', actions:[['identity_panel','لوحة الهويات'],['world_panel','المركز المدني والبطاقات'],['world_identity_create','إنشاء هوية'],['world_identity_view','عرض هوياتي'],['world_identity_search','البحث عن هوية'],['world_card_issue','إصدار بطاقة'],['world_license_request','طلب رخصة'],['world_license_issue','إصدار رخصة'],['world_license_view','عرض الرخص'],['world_review_channel','قناة مراجعة الطلبات'],['world_audit','سجل المعاملات'],['world_activity_add','إضافة معاملة'],['world_property_add','إضافة ملكية'],['world_rescue_request','طلب إنعاش'],['world_more_services','المزيد من الخدمات']] },
+  identity: { title:'الهويات', actions:[['identity_panel','لوحة الهويات'],['world_identity_create','إنشاء هوية'],['world_identity_view','عرض هوياتي'],['world_identity_search','البحث عن هوية'],['world_card_issue','إصدار بطاقة'],['world_license_request','طلب رخصة'],['world_license_issue','إصدار رخصة'],['world_license_view','عرض الرخص'],['world_review_channel','قناة مراجعة الطلبات'],['world_audit','سجل معاملات الهوية']] },
   tickets: { title:'التذاكر والتفعيل', actions:[['tickets_panel','إعداد ونشر التذاكر'],['activation_panel','نشر لوحة التفعيل'],['activation_review','مراجعة طلبات التفعيل'],['summons_create','إرسال استدعاء'],['welcome_setup','إعداد الترحيب']] },
   laws: { title:'القوانين العامة', actions:[['general_rules_view','عرض القوانين العامة'],['general_rules_edit','تعديل القوانين العامة'],['general_rules_publish','نشر القوانين العامة']] },
   sector_rules: { title:'قوانين القطاعات', actions:[['sector_rules_edit','إضافة / تعديل قوانين قطاع'],['sector_rules_view','عرض قوانين قطاع'],['sector_rules_publish','نشر قوانين قطاع']] },
@@ -385,7 +385,10 @@ function adminOnly(interaction) {
 const commands = [
   new SlashCommandBuilder().setName('cia').setDescription('فتح مركز التحكم الرئيسي للاستخبارات المركزية'),
   new SlashCommandBuilder().setName('trips').setDescription('فتح لوحة الرحلات والتقارير الخاصة'),
-  new SlashCommandBuilder().setName('identities').setDescription('فتح لوحة الهويات والبطاقات والرخص الخاصة')
+  new SlashCommandBuilder().setName('identities').setDescription('فتح لوحة الهويات والبطاقات والرخص فقط'),
+  new SlashCommandBuilder().setName('rescues').setDescription('فتح لوحة طلبات الإنعاش ومراجعتها'),
+  new SlashCommandBuilder().setName('properties').setDescription('فتح لوحة العقارات وإدارتها'),
+  new SlashCommandBuilder().setName('deeds').setDescription('فتح لوحة الصكوك العقارية')
 ];
 const rest = new REST({ version: '10' }).setToken(TOKEN);
 
@@ -432,6 +435,35 @@ client.on('interactionCreate', async interaction => {
     }
   }
   try {
+    if (interaction.isChatInputCommand() && ['rescues','properties','deeds'].includes(interaction.commandName)) {
+      const command = interaction.commandName;
+      const panels = {
+        rescues: {
+          title: 'لوحة الإنعاشات',
+          description: 'قسم مستقل لطلبات الإنعاش واستلام الحالات وإنهائها ومراجعة الحالات المفتوحة.',
+          rows: [
+            row(button('world_rescue_request','طلب إنعاش',ButtonStyle.Danger,'🚑'),button('world_rescue_queue','طلبات الإنعاش',ButtonStyle.Primary,'📋'))
+          ]
+        },
+        properties: {
+          title: 'لوحة العقارات',
+          description: 'إضافة العقارات واستعراض المعروض منها وإرسال طلبات الشراء. اعتماد البيع وإصدار الصك يتم بعد مراجعة الإدارة.',
+          rows: [
+            row(button('world_property_add','إضافة عقار',ButtonStyle.Success,'🏠'),button('world_property_list','سجل العقارات',ButtonStyle.Primary,'📚'),button('world_property_buy','طلب شراء',ButtonStyle.Secondary,'🛒'))
+          ]
+        },
+        deeds: {
+          title: 'لوحة الصكوك العقارية',
+          description: 'قسم مستقل لعرض الصكوك العقارية السارية المسجلة باسمك. يصدر الصك عند اعتماد طلب شراء العقار من الإدارة.',
+          rows: [
+            row(button('world_my_deeds','عرض صكوكي',ButtonStyle.Primary,'📜'))
+          ]
+        }
+      };
+      const panel = panels[command];
+      return interaction.reply({ephemeral:true,embeds:[panelEmbed(panel.title,panel.description)],components:panel.rows});
+    }
+
     if (interaction.isChatInputCommand() && ['trips','identities'].includes(interaction.commandName)) {
       const key = interaction.commandName === 'trips' ? 'trips' : 'identity';
       const title = key === 'trips' ? 'لوحة الرحلات والتقارير' : 'لوحة الهويات والبطاقات والرخص';
