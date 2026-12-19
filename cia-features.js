@@ -322,11 +322,12 @@ module.exports = function registerCIAFeatures(client) {
         ];
     const photo = await sharp(photoBuffer).rotate().resize(390, 500, {fit:'cover', position:'north'}).png().toBuffer();
     const rows = fields.map(([label, value, isName], index) => {
-      const y = 250 + index * (isIdentity ? 76 : 104);
+      const y = 245 + index * (isIdentity ? 68 : 104);
       const text = esc(value);
-      const fontSize = isName ? Math.max(22, Math.min(34, 680 / Math.max(String(value ?? '—').length, 18) * 1.35)) : 30;
+      const fontSize = isName ? 30 : 30;
+      const fitText = String(value ?? '—').length > 28 ? ' textLength="625" lengthAdjust="spacingAndGlyphs"' : '';
       return '<text x="510" y="' + y + '" text-anchor="start" direction="ltr" unicode-bidi="embed" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="600" letter-spacing="2" fill="#c9a85f">' + esc(label) + '</text>' +
-        '<text x="510" y="' + (y + 38) + '" text-anchor="start" direction="ltr" unicode-bidi="embed" font-family="Arial, Helvetica, sans-serif" font-size="' + fontSize + '" font-weight="bold" fill="#f6f1e5">' + text + '</text>' +
+        '<text x="510" y="' + (y + 38) + '" text-anchor="start" direction="ltr" unicode-bidi="embed" font-family="Arial, Helvetica, sans-serif" font-size="' + fontSize + '" font-weight="bold" fill="#f6f1e5"' + fitText + '>' + text + '</text>' +
         '<path d="M510 ' + (y + 52) + ' H1135" stroke="#51452c" stroke-width="1.5"/>';
     }).join('');
     const svg = Buffer.from(
@@ -442,31 +443,31 @@ module.exports = function registerCIAFeatures(client) {
   }
   function worldIdentityText(uid) {
     const list = worldIdentityList(uid);
-    if (!list.length) return 'لا توجد هوية مسجلة.';
-    return list.map((x,n) => '**الهوية ' + (n+1) + '**\n**الاسم:** ' + x.name + '\n**رقم الهوية:** ' + x.number + '\n**العمر:** ' + (x.age || 'غير مسجل') + '\n**أفراد العائلة:** ' + (x.family || 'غير مسجل') + '\n**البصمة الرقمية:** ' + x.fingerprint + '\n**الحالة:** ' + (x.active ? 'سارية' : 'موقوفة')).join('\n\n');
+    if (!list.length) return 'No identity record found.';
+    return list.map((x,n) => '**IDENTITY ' + (n+1) + '**\n**FULL NAME:** ' + x.name + '\n**IDENTIFICATION NUMBER:** ' + x.number + '\n**AGE:** ' + (x.age || 'Not provided') + '\n**FAMILY / HOUSEHOLD:** ' + (x.family || 'Not provided') + '\n**DIGITAL FINGERPRINT:** ' + x.fingerprint + '\n**STATUS:** ' + (x.active ? 'ACTIVE' : 'SUSPENDED')).join('\n\n');
   }
   function worldIdentityPage(uid, page = 0) {
     const list = worldIdentityList(uid), pageSize = 5;
     const pages = Math.max(1, Math.ceil(list.length / pageSize));
     const current = Math.max(0, Math.min(Number(page) || 0, pages - 1));
     const chunk = list.slice(current * pageSize, (current + 1) * pageSize);
-    const body = chunk.map((x,n) => '**' + (current * pageSize + n + 1) + '. ' + x.name + '**\nرقم الهوية: ' + x.number + ' • العمر: ' + (x.age || 'غير مسجل') + '\nالعائلة: ' + (x.family || 'غير مسجل') + ' • البصمة: ' + x.fingerprint + '\nالحالة: ' + (x.active ? 'سارية' : 'موقوفة')).join('\n\n');
+    const body = chunk.map((x,n) => '**' + (current * pageSize + n + 1) + '. ' + x.name + '**\nID NUMBER: ' + x.number + ' • AGE: ' + (x.age || 'N/A') + '\nFAMILY: ' + (x.family || 'N/A') + ' • FINGERPRINT: ' + x.fingerprint + '\nSTATUS: ' + (x.active ? 'ACTIVE' : 'SUSPENDED')).join('\n\n');
     const components = [];
     if (pages > 1) {
-      const prev = worldBtn('world_identity_page_' + uid + '_' + (current - 1), 'السابق');
-      const next = worldBtn('world_identity_page_' + uid + '_' + (current + 1), 'التالي');
+      const prev = worldBtn('world_identity_page_' + uid + '_' + (current - 1), 'PREVIOUS');
+      const next = worldBtn('world_identity_page_' + uid + '_' + (current + 1), 'NEXT');
       prev.setDisabled(current === 0);
       next.setDisabled(current >= pages - 1);
       components.push(worldRow(prev, next));
     }
-    return { ephemeral:true, embeds:[worldEmbed('هوياتي — صفحة ' + (current + 1) + ' من ' + pages, body || 'لا توجد هويات مسجلة لك حتى الآن.')], components };
+    return { ephemeral:true, embeds:[worldEmbed('MY IDENTITIES — PAGE ' + (current + 1) + ' OF ' + pages, body || 'No identity records found.')], components };
   }
   async function worldReviewChannel(guild) {
     const ch = world.reviewChannelId ? await guild.channels.fetch(world.reviewChannelId).catch(() => null) : null;
     return ch && [ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(ch.type) ? ch : null;
   }
   function worldReviewButtons(requestId) {
-    return worldRow(worldBtn('world_review_approve_' + requestId, 'قبول الطلب', ButtonStyle.Success), worldBtn('world_review_reject_' + requestId, 'رفض الطلب', ButtonStyle.Danger));
+    return worldRow(worldBtn('world_review_approve_' + requestId, 'APPROVE', ButtonStyle.Success), worldBtn('world_review_reject_' + requestId, 'REJECT', ButtonStyle.Danger));
   }
 
   client.on('interactionCreate', async i => {
@@ -477,8 +478,8 @@ module.exports = function registerCIAFeatures(client) {
           if (!adminOnly(i)) return;
           return i.reply({ ephemeral:true, embeds:[worldEmbed('مركز الأنظمة المركزية','الهويات والبصمات مشتركة لجميع الأعضاء. البطاقات الوظيفية والصكوك والسجلات تُدار من هنا.')],
             components:[
-              worldRow(worldBtn('world_identity_create','إنشاء هويتي',ButtonStyle.Success),worldBtn('world_identity_view','عرض هويتي'),worldBtn('world_identity_search','سجل الهوية')),
-              worldRow(worldBtn('world_card_issue','إصدار بطاقة وظيفية'),worldBtn('world_license_issue','إصدار رخصة')),
+              worldRow(worldBtn('world_identity_create','CREATE ID',ButtonStyle.Success),worldBtn('world_identity_view','MY IDS'),worldBtn('world_identity_search','SEARCH RECORDS')),
+              worldRow(worldBtn('world_card_issue','ISSUE STAFF CARD'),worldBtn('world_license_issue','ISSUE LICENSE')),
               worldRow(worldBtn('world_rescue_request','طلب إنعاش',ButtonStyle.Danger),worldBtn('world_rescue_queue','طلبات الإنعاش')),
               worldRow(worldBtn('world_property_add','إضافة عقار'),worldBtn('world_property_list','العقارات'),worldBtn('world_property_buy','طلب شراء')),
               worldRow(worldBtn('world_activity_add','موقع نشاط RP'),worldBtn('world_audit','سجل العمليات'),worldBtn('world_review_channel','تحديد قناة مراجعة الطلبات'),worldBtn('world_publish','نشر لوحة الأعضاء'))
@@ -491,26 +492,26 @@ module.exports = function registerCIAFeatures(client) {
         }
         if (id === 'world_identity_view') {
           const list = worldIdentityList(i.user.id);
-          if (!list.length) return i.reply({content:'لا توجد هوية مسجلة لك. أنشئ هويتك أولاً.',ephemeral:true});
+          if (!list.length) return i.reply({content:'No identity record found. Please create an identity first.',ephemeral:true});
           return i.reply(worldIdentityPage(i.user.id, 0));
         }
         if (id.startsWith('world_identity_page_')) {
           const match=id.match(/^world_identity_page_(\d{17,22})_(\d+)$/);
-          if (!match) return i.reply({content:'تعذر فتح صفحة الهويات.',ephemeral:true});
+          if (!match) return i.reply({content:'Unable to open the identity page.',ephemeral:true});
           const uid=match[1], page=Number(match[2]);
-          if (uid!==i.user.id && !admin(i)) return i.reply({content:'لا تملك صلاحية عرض سجل هذا العضو.',ephemeral:true});
+          if (uid!==i.user.id && !admin(i)) return i.reply({content:'You are not authorized to view this member record.',ephemeral:true});
           return i.update(worldIdentityPage(uid,page));
         }
         if (id === 'world_license_view') {
           const licenses=Object.values(world.licenses).filter(x=>x.memberId===i.user.id);
-          if (!licenses.length) return i.reply({content:'لا توجد رخص معتمدة باسمك.',ephemeral:true});
-          return i.reply({ephemeral:true,embeds:licenses.slice(0,10).map(x=>worldEmbed('رخصة C.I.A','**الرقم:** '+x.key+'\n**النوع:** '+x.type+'\n**رقم الهوية:** '+(x.identityNumber||'غير محدد')+'\n**الحالة:** '+x.status+'\n**تاريخ الإصدار:** '+new Date(x.issuedAt).toLocaleDateString('ar-SA'),0xC9A227,x.portraitUrl))});
+          if (!licenses.length) return i.reply({content:'No approved licenses were found for your account.',ephemeral:true});
+          return i.reply({ephemeral:true,embeds:licenses.slice(0,10).map(x=>worldEmbed('C.I.A LICENSE','**LICENSE NUMBER:** '+x.key+'\n**TYPE:** '+x.type+'\n**IDENTITY NUMBER:** '+(x.identityNumber||'N/A')+'\n**STATUS:** '+x.status+'\n**ISSUED:** '+new Date(x.issuedAt).toLocaleDateString('en-US'),0xC9A227,x.portraitUrl))});
         }
         if (id === 'world_license_request') {
           const list = worldIdentityList(i.user.id).filter(x => x.active && x.portraitUrl);
-          if (!list.length) return i.reply({content:'تحتاج هوية معتمدة وصورة شخصية قبل طلب رخصة.',ephemeral:true});
+          if (!list.length) return i.reply({content:'An approved identity with a portrait is required before applying for a license.',ephemeral:true});
           const m = new ModalBuilder().setCustomId('world_license_request_modal').setTitle('C.I.A LICENSE APPLICATION');
-          m.addComponents(worldRow(worldInput('identity_number','رقم الهوية NC-000001',TextInputStyle.Short,true,20)),worldRow(worldInput('license_type','نوع الرخصة',TextInputStyle.Short,true,50)),worldRow(worldInput('license_note','ملاحظات أو مدة الصلاحية',TextInputStyle.Short,false,100)));
+          m.addComponents(worldRow(worldInput('identity_number','IDENTITY NUMBER (NC-000001)',TextInputStyle.Short,true,20)),worldRow(worldInput('license_type','LICENSE TYPE',TextInputStyle.Short,true,50)),worldRow(worldInput('license_note','NOTES OR VALIDITY PERIOD',TextInputStyle.Short,false,100)));
           return i.showModal(m);
         }
         if (id === 'world_review_channel') {
@@ -537,8 +538,8 @@ module.exports = function registerCIAFeatures(client) {
           );
           else m.addComponents(
             worldRow(worldInput('member_id','معرّف العضو',TextInputStyle.Short,true,22)),
-            worldRow(worldInput('license_type','نوع الرخصة',TextInputStyle.Short,true,50)),
-            worldRow(worldInput('license_note','ملاحظات أو مدة الصلاحية',TextInputStyle.Short,false,100))
+            worldRow(worldInput('license_type','LICENSE TYPE',TextInputStyle.Short,true,50)),
+            worldRow(worldInput('license_note','NOTES OR VALIDITY PERIOD',TextInputStyle.Short,false,100))
           );
           return i.showModal(m);
         }
@@ -690,40 +691,40 @@ module.exports = function registerCIAFeatures(client) {
           const number=worldId('NC-','identity',6), crypto=require('node:crypto'), fingerprint='FP-'+crypto.randomBytes(5).toString('hex').toUpperCase(), requestId=worldId('REQ-','request',6);
           const identity={number,fingerprint,name,age,family,birthDate,portraitUrl,active:true,createdAt:new Date().toISOString()};
           const png=await renderCIACard(buffer,identity,'identity');
-          const reviewEmbed=worldEmbed('NEW IDENTITY APPLICATION — PERSONNEL RECORDS','**المتقدم:** <@'+i.user.id+'>\\n**رقم الطلب:** '+requestId+'\\n**الاسم:** '+name+'\\n**رقم الهوية:** '+number+'\\n**العمر:** '+age+'\\n**أفراد العائلة:** '+family+'\\n**تاريخ الميلاد:** '+birthDate+'\\n**رابط الصورة:** '+portraitUrl+'\\n**الحالة:** بانتظار تحقق الإدارة',0xC9A227);
+          const reviewEmbed=worldEmbed('NEW IDENTITY APPLICATION — PERSONNEL RECORDS','**APPLICANT:** <@'+i.user.id+'>\n**REQUEST ID:** '+requestId+'\n**FULL NAME:** '+name+'\n**IDENTITY NUMBER:** '+number+'\n**AGE:** '+age+'\n**FAMILY / HOUSEHOLD:** '+family+'\n**DATE OF BIRTH:** '+birthDate+'\n**STATUS:** PENDING REVIEW',0xC9A227);
           reviewEmbed.setImage('attachment://cia-identity.png');
           const review=await reviewChannel.send({embeds:[reviewEmbed],files:[{attachment:png,name:'cia-identity.png'}],components:[worldReviewButtons(requestId)]});
           world.requests[requestId]={id:requestId,type:'identity',userId:i.user.id,guildId:i.guildId,status:'بانتظار المراجعة',identity,reviewChannelId:reviewChannel.id,reviewMessageId:review.id,portraitUrl,cardUrl:review.attachments.first()?.url||null,createdAt:new Date().toISOString()};
           worldSave(); worldLog(i.user.id,'إرسال طلب هوية للمراجعة',requestId);
           let dmSent=true;
-          try { await i.user.send({content:'This is your C.I.A. identity card preview. Your application is pending administrator approval.',embeds:[worldEmbed('IDENTITY CARD — PREVIEW','**رقم الطلب:** '+requestId+'\\n**رقم الهوية:** '+number+'\\n**الاسم:** '+name+'\\n**رابط الصورة:** '+portraitUrl+'\\n**الحالة:** بانتظار المراجعة',0xC9A227)],files:[{attachment:png,name:'cia-identity-preview.png'}]}); }
+          try { await i.user.send({content:'This is your C.I.A. identity card preview. Your application is pending administrator approval.',embeds:[worldEmbed('IDENTITY CARD — PREVIEW','**REQUEST ID:** '+requestId+'\n**IDENTITY NUMBER:** '+number+'\n**FULL NAME:** '+name+'\n**STATUS:** PENDING REVIEW',0xC9A227)],files:[{attachment:png,name:'cia-identity-preview.png'}]}); }
           catch { dmSent=false; }
           return i.editReply({content:dmSent?'Your identity card has been created and sent to your DMs. A copy was sent to the review team. It becomes valid after approval.':'Your card was sent to the review team, but I could not DM you. Enable server DMs and contact an administrator.'});
         }
         if (id==='world_license_request_modal') {
           const identityNumber=i.fields.getTextInputValue('identity_number').trim().toUpperCase(), type=i.fields.getTextInputValue('license_type').trim(), note=i.fields.getTextInputValue('license_note').trim();
           const identity=worldIdentityList(i.user.id).find(x=>x.number===identityNumber && x.active && x.portraitUrl);
-          if (!identity) return i.reply({content:'رقم الهوية غير صحيح أو لا توجد صورة معتمدة لها.',ephemeral:true});
+          if (!identity) return i.reply({content:'Invalid identity number or no approved portrait was found.',ephemeral:true});
           await i.deferReply({ephemeral:true});
           const reviewChannel=await worldReviewChannel(i.guild);
           if (!reviewChannel) return i.editReply({content:'The review channel is not configured. Please contact an administrator.'});
           const requestId=worldId('REQ-','request',6);
           world.requests[requestId]={id:requestId,type:'license',userId:i.user.id,guildId:i.guildId,status:'بانتظار المراجعة',identityNumber:identity.number,identityName:identity.name,portraitUrl:identity.portraitUrl,license:{type,note},createdAt:new Date().toISOString()};
-          const review=await reviewChannel.send({embeds:[worldEmbed('NEW LICENSE APPLICATION','**المتقدم:** <@'+i.user.id+'>\n**رقم الطلب:** '+requestId+'\n**رقم الهوية:** '+identity.number+'\n**الاسم:** '+identity.name+'\n**نوع الرخصة:** '+type+'\n**ملاحظات:** '+(note||'لا يوجد')+'\n**الحالة:** بانتظار قرار الإدارة',0xC9A227,identity.portraitUrl)],components:[worldReviewButtons(requestId)]});
+          const review=await reviewChannel.send({embeds:[worldEmbed('NEW LICENSE APPLICATION','**APPLICANT:** <@'+i.user.id+'>\n**REQUEST ID:** '+requestId+'\n**IDENTITY NUMBER:** '+identity.number+'\n**FULL NAME:** '+identity.name+'\n**LICENSE TYPE:** '+type+'\n**NOTES:** '+(note||'None')+'\n**STATUS:** PENDING REVIEW',0xC9A227,identity.portraitUrl)],components:[worldReviewButtons(requestId)]});
           world.requests[requestId].reviewMessageId=review.id; world.requests[requestId].reviewChannelId=reviewChannel.id; worldSave(); worldLog(i.user.id,'تقديم طلب رخصة',requestId+' — '+type);
           return i.editReply({content:'Your license application has been sent to the review team.'});
         }
         if (id==='world_identity_search_modal') {
           if (!adminOnly(i)) return;
           const uid=i.fields.getTextInputValue('member_id').trim(), list=worldIdentityList(uid);
-          if (!list.length) return i.reply({content:'لا توجد هوية لهذا العضو.',ephemeral:true});
+          if (!list.length) return i.reply({content:'No identity record found for this member.',ephemeral:true});
           return i.reply(worldIdentityPage(uid, 0));
         }
         if (id==='world_card_modal') {
           if (!adminOnly(i)) return;
           const uid=i.fields.getTextInputValue('member_id').trim();
           await i.deferReply({ephemeral:true});
-          let member; try { member=await i.guild.members.fetch(uid); } catch { return i.editReply({content:'لم يتم العثور على العضو.'}); }
+          let member; try { member=await i.guild.members.fetch(uid); } catch { return i.editReply({content:'Member not found.'}); }
           const identity=worldIdentityList(uid).find(x=>x.active), key='CARD-'+Date.now().toString().slice(-8);
           const card={key,memberId:uid,agency:i.fields.getTextInputValue('agency').trim(),department:i.fields.getTextInputValue('department').trim(),
             rank:i.fields.getTextInputValue('rank').trim(),equipment:i.fields.getTextInputValue('equipment').trim(),identityNumber:identity?.number||'غير مسجل',issuedBy:i.user.id,issuedAt:new Date().toISOString()};
@@ -734,9 +735,9 @@ module.exports = function registerCIAFeatures(client) {
           if (!adminOnly(i)) return;
           const uid=i.fields.getTextInputValue('member_id').trim();
           await i.deferReply({ephemeral:true});
-          let member; try { member=await i.guild.members.fetch(uid); } catch { return i.editReply({content:'لم يتم العثور على العضو.'}); }
+          let member; try { member=await i.guild.members.fetch(uid); } catch { return i.editReply({content:'Member not found.'}); }
           const identity=worldIdentityList(uid).find(x=>x.active && x.portraitUrl);
-          if (!identity?.portraitUrl) return i.editReply({content:'لا توجد هوية معتمدة بصورة لهذا العضو. أنشئ الهوية واعتمدها أولاً.'});
+          if (!identity?.portraitUrl) return i.editReply({content:'This member has no approved identity with a portrait. Create and approve an identity first.'});
           const key='LIC-'+Date.now().toString().slice(-8), license={key,memberId:uid,type:i.fields.getTextInputValue('license_type').trim(),
             note:i.fields.getTextInputValue('license_note').trim(),portraitUrl:identity.portraitUrl,issuedBy:i.user.id,issuedAt:new Date().toISOString(),status:'سارية'};
           world.licenses[key]=license; worldLog(i.user.id,'إصدار رخصة C.I.A',key+' — '+uid);
@@ -764,7 +765,7 @@ module.exports = function registerCIAFeatures(client) {
             const cardEmbed=worldEmbed('IDENTITY APPROVED — PERSONNEL RECORDS','**رقم الهوية:** '+req.identity.number+'\n**الاسم:** '+req.identity.name+'\n**الحالة:** سارية',0x2ECC71,req.cardUrl||req.portraitUrl);
             member.send({content:'Your C.I.A. identity application has been approved.',embeds:[cardEmbed]}).catch(()=>{});
           } else if (member && req.status==='مقبول' && req.type==='license') {
-            const cardEmbed=worldEmbed('C.I.A LICENSE APPROVED','**رقم الرخصة:** '+req.licenseKey+'\n**النوع:** '+req.license.type+'\n**الحالة:** سارية\n**رابط الصورة:** '+req.portraitUrl,0x2ECC71);
+            const cardEmbed=worldEmbed('C.I.A LICENSE APPROVED','**LICENSE NUMBER:** '+req.licenseKey+'\n**LICENSE TYPE:** '+req.license.type+'\n**STATUS:** ACTIVE,0x2ECC71);
             try {
               const response=await fetch(req.portraitUrl);
               if (!response.ok) throw new Error('license portrait unavailable');
