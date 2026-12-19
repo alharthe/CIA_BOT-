@@ -19,7 +19,7 @@ if (!TOKEN || !CLIENT_ID) {
   process.exit(1);
 }
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.MessageContent] });
 require('./cia-features')(client);
 require('./cia-rules')(client);
 const blankDb = () => ({ gangs: ['العصابات الأولى', 'العصابات الثانية', 'العصابات الثالثة'], tripReports: [], sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], rankGroups: [], staff: {}, attendance: {}, applications: [], logs: [], budgetBalance: 0, budgetTransactions: [], bankAccounts: {}, fleet: [], settings: { panelImage: '', panelColor: '#343434', rankHeaderColor: '#D6A642', glow: true, publishChannels: {}, publishMessages: {} }, roleGroups: [] });
