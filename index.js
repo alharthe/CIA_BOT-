@@ -190,6 +190,18 @@ function sectionActionRows(key) {
   rows.push(row(button('cia_section_back_' + key, '↩ العودة للأقسام', ButtonStyle.Secondary, '◀️')));
   return rows;
 }
+function directSectionActionRows(key) {
+  const section=PUBLISH_ACTIONS[key];
+  if (!section) return [];
+  const rows=[];
+  for (let i=0;i<section.actions.length;i+=5) {
+    rows.push(row(...section.actions.slice(i,i+5).map(([id,label])=>{
+      const visual=ACTION_VISUALS[id]||['▪️',ButtonStyle.Secondary];
+      return button(id,label,visual[1],visual[0]);
+    })));
+  }
+  return rows;
+}
 function sectionDashboardPayload(key) {
   const section = CONTROL_SECTIONS.find(x => x.key === key);
   const config = db.settings?.sectionRoles?.[key] || [];
@@ -201,7 +213,7 @@ function sectionDashboardPayload(key) {
   const menu = new StringSelectMenuBuilder().setCustomId('cia_main_section_select')
     .setPlaceholder('الانتقال إلى قسم آخر')
     .addOptions(CONTROL_SECTIONS.map(item => ({label:item.label,value:item.key,default:item.key===key})));
-  return { embeds:[embed], components:[...sectionActionRows(key), row(button('cia_section_logs_' + key,'سجل القسم',ButtonStyle.Secondary,'📑'),button('cia_section_permissions_' + key,'صلاحيات القسم',ButtonStyle.Secondary,'🔐')), row(menu)] };
+  return { embeds:[embed], components:[...directSectionActionRows(key), row(button('cia_section_logs_' + key,'سجل القسم',ButtonStyle.Secondary,'📑'),button('cia_section_permissions_' + key,'صلاحيات القسم',ButtonStyle.Secondary,'🔐')), row(menu)] };
 }
 function sectionLandingPayload(key) {
   const section = PUBLISH_SECTIONS.find(x => x.key === key);
