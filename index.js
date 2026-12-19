@@ -314,7 +314,7 @@ client.on('interactionCreate', async interaction => {
         ephemeral: true,
         embeds: [embed],
         components: [
-          row(button('cia_more', 'عرض جميع الأقسام', ButtonStyle.Primary, '▦'), button('world_panel', 'الأنظمة المركزية', ButtonStyle.Secondary, '🏛️')),
+          row(button('cia_more', 'عرض جميع الأقسام', ButtonStyle.Primary, '🗂️'), button('world_panel', 'الأنظمة المركزية', ButtonStyle.Secondary, '🏛️')),
           row(button('cia_publish_setup', 'إعداد قنوات النشر', ButtonStyle.Secondary, '⚙️'), button('cia_publish_all', 'نشر / تحديث اللوحات', ButtonStyle.Success, '🚀'))
         ]
       });
