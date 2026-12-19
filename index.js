@@ -22,6 +22,7 @@ if (!TOKEN || !CLIENT_ID) {
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.MessageContent] });
 require('./cia-features')(client);
 require('./cia-rules')(client);
+require('./cia-trips')(client);
 const blankDb = () => ({ gangs: ['العصابات الأولى', 'العصابات الثانية', 'العصابات الثالثة'], tripReports: [], sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], rankGroups: [], staff: {}, attendance: {}, applications: [], logs: [], budgetBalance: 0, budgetTransactions: [], bankAccounts: {}, fleet: [], settings: { panelImage: '', panelColor: '#343434', rankHeaderColor: '#D6A642', glow: true, publishChannels: {}, publishMessages: {} }, roleGroups: [] });
 let db = blankDb();
 const pendingRoleGroups = new Map();
@@ -121,7 +122,7 @@ const PUBLISH_ACTIONS = {
   staff: { title: 'الموظفون', actions: [['staff_add','تسجيل موظف'],['staff_view','عرض ملف موظف'],['staff_update','تعديل / ترقية موظف'],['staff_remove','إنهاء خدمة موظف']] },
   org: { title: 'الهيكل الإداري', actions: [['org_refresh','عرض الهيكل الإداري'],['rank_groups_create_all','إنشاء جميع مجموعات الرتب دفعة واحدة'],['sector_add','إضافة قطاع'],['rank_group_add','إضافة عنوان رئيسي للرتب'],['rank_add','إضافة عدة رتب دفعة واحدة'],['rank_group_delete','حذف مجموعة رتب كاملة'],['rank_header_color','تغيير لون العناوين الرئيسية'],['rank_group_color','تغيير لون رتب عنوان كامل'],['panel_image','تغيير صورة اللوحات'],['panel_style','الألوان والزخرفة']] },
   attendance: { title: 'الحضور والانصراف', actions: [['clock_in','تسجيل حضور'],['clock_out','تسجيل انصراف']] },
-  trips: { title: 'الرحلات والتقارير', actions: [['trip_finish','إنهاء رحلة وكتابة التقرير'],['gang_manage','إدارة العصابات']] },
+  trips: { title: 'الرحلات والتقارير', actions: [['trip_create','إنشاء رحلة جديدة'],['trip_finish','إنهاء رحلة وكتابة التقرير'],['trip_history','سجل الرحلات'],['trip_channels_setup','إعداد قنوات الرحلات'],['gang_manage','إدارة العصابات']] },
   applications: { title: 'طلبات الانضمام', actions: [['apply_open','تقديم طلب انضمام'],['applications_view','مراجعة الطلبات']] },
   finance: { title: 'البنك والميزانية', actions: [['bank_balance_btn','عرض رصيدي'],['bank_transfer_btn','تحويل رصيد'],['bank_add_btn','إضافة رصيد'],['bank_deduct_btn','خصم رصيد'],['budget_view_btn','عرض الميزانية'],['budget_add_btn','إيداع للميزانية'],['budget_spend_btn','تسجيل مصروف']] },
   fleet: { title: 'الأسطول', actions: [['fleet_list_btn','عرض المركبات'],['fleet_add_btn','إضافة مركبة']] },
@@ -681,15 +682,8 @@ client.on('interactionCreate', async interaction => {
       }
       if (id === 'trip_finish') {
         if (!adminOnly(interaction)) return;
-        const modal = new ModalBuilder().setCustomId('trip_report_modal').setTitle('✈️ تقرير انتهاء الرحلة');
-        modal.addComponents(
-          row(new TextInputBuilder().setCustomId('trip_general').setLabel('🗺️ ماذا حدث في الرحلة؟').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(900)),
-          row(new TextInputBuilder().setCustomId('trip_ministry').setLabel('🛡️ وزارة الداخلية: الأحداث والأشخاص').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(900)),
-          row(new TextInputBuilder().setCustomId('trip_cia').setLabel('🕵️ C.I.A: الأحداث والأشخاص').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(900)),
-          row(new TextInputBuilder().setCustomId('trip_gangs').setLabel('🏴 لكل عصابة: ماذا حدث؟ ومن تواجد؟').setPlaceholder((db.gangs || []).map(g => g + ': الأحداث — الأشخاص المتواجدون').join(' | ').slice(0,100)).setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(1800)),
-          row(new TextInputBuilder().setCustomId('trip_summary').setLabel('📋 ملخص ونتيجة الرحلة').setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(700))
-        );
-        return interaction.showModal(modal);
+        const active = db.tripReports || [];
+        return interaction.reply({ content: 'استخدم قائمة الرحلات لاختيار الرحلة الحالية وإنهائها.', ephemeral: true });
       }
       if (id === 'gang_manage') {
         if (!adminOnly(interaction)) return;
