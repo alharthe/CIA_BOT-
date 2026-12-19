@@ -416,6 +416,21 @@ client.on('interactionCreate', async interaction => {
       delegatedId.startsWith('welcome_');
     if (delegated) return;
   }
+  // Identity dashboard uses a select menu, while the identity feature module
+  // owns the actual world_* button actions. Convert the selection into that
+  // module's button so it can acknowledge and execute the interaction.
+  if (interaction.isStringSelectMenu() && interaction.customId === 'cia_action_select') {
+    const selectedId = interaction.values[0];
+    if (selectedId === 'identity_panel' || selectedId.startsWith('world_')) {
+      const action = PUBLISH_ACTIONS.identity.actions.find(([id]) => id === selectedId);
+      const label = action?.[1] || 'فتح الخدمة';
+      const visual = ACTION_VISUALS[selectedId] || ['▪️', ButtonStyle.Secondary];
+      return interaction.update({
+        embeds: [panelEmbed(label, 'تم اختيار الخدمة. اضغط الزر بالأسفل لفتح الإجراء.\nلن تتغير وظيفة الخدمة أو بياناتها.')],
+        components: [row(button(selectedId, label, visual[1], visual[0]))]
+      });
+    }
+  }
   try {
     if (interaction.isChatInputCommand() && ['trips','identities'].includes(interaction.commandName)) {
       const key = interaction.commandName === 'trips' ? 'trips' : 'identity';
