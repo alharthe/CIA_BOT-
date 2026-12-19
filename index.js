@@ -246,7 +246,7 @@ function sectionLandingPayload(key) {
   const embed = panelEmbed('◈  ' + section.title, section.description)
     .addFields(
       { name: '▰ مركز القسم', value: 'لوحة مستقلة لإدارة **' + section.title + '** والتحكم في وظائفه.', inline: false },
-      { name: '▰ الأوامر المتاحة', value: actions.map(([id,label], index) => '**' + String(index + 1).padStart(2,'0') + '**  ' + label).join('\\n') || 'لا توجد أوامر مضافة بعد.', inline: false },
+      { name: '▰ الأوامر المتاحة', value: actions.map(([id,label], index) => '**' + String(index + 1).padStart(2,'0') + '**  ' + label).join('\n') || 'لا توجد أوامر مضافة بعد.', inline: false },
       { name: '▰ طريقة الاستخدام', value: 'اضغط **فتح لوحة القسم** لتظهر لك أزرار الإجراءات التفاعلية.', inline: false }
     );
   return {
@@ -504,7 +504,7 @@ client.on('interactionCreate', async interaction => {
           value: section.key,
           description: section.description.slice(0, 100)
         })));
-      const embed = panelEmbed('مركز القيادة والتحكم', '**C.I.A COMMAND CENTER**\\nإدارة الوكالة من لوحة واحدة.\\nاختر **للمزيد** لعرض الأقسام والأوامر الفرعية.');
+      const embed = panelEmbed('مركز القيادة والتحكم', '**C.I.A COMMAND CENTER**\nإدارة الوكالة من لوحة واحدة.\nاختر **للمزيد** لعرض الأقسام والأوامر الفرعية.');
       return interaction.reply({ ephemeral:true, embeds:[embed], components:[row(button('cia_more','للمزيد',ButtonStyle.Secondary))] });
     }
 
@@ -657,7 +657,7 @@ client.on('interactionCreate', async interaction => {
       if(cmd==='sectors'||cmd==='ranks'){
         if(sub==='list'){
           const list=cmd==='sectors'?db.sectors:db.ranks;
-          const rankBody=(db.rankGroups||[]).map(g=>'**'+(g.roleName||('『 ✦ '+g.title+' ✦ 』'))+'**\\n'+(g.ranks||[]).map(x=>'• '+(typeof x==='string'?x:x.name)).join('\\n\\n')).join('\\n\\n');
+          const rankBody=(db.rankGroups||[]).map(g=>'**'+(g.roleName||('『 ✦ '+g.title+' ✦ 』'))+'**\n'+(g.ranks||[]).map(x=>'• '+(typeof x==='string'?x:x.name)).join('\n\n')).join('\n\n');
           return interaction.reply({ephemeral:true,embeds:[panelEmbed(cmd==='sectors'?'القطاعات':'الرتب',cmd==='sectors'?(list.map((x,i)=>(i+1)+'. '+x).join(String.fromCharCode(10))||'لا توجد عناصر مسجلة.'):(rankBody||list.map((x,i)=>(i+1)+'. '+x).join(String.fromCharCode(10))||'لا توجد عناصر مسجلة.'))]});
         }
         if(!adminOnly(interaction)) return;
@@ -681,7 +681,7 @@ client.on('interactionCreate', async interaction => {
           return interaction.reply({content:'تم حذف المجموعة **'+name+'** من سجل البوت. لم تتغير ألوان الرتب نفسها.',ephemeral:true});
         }
         const groups=db.roleGroups||[];
-        const body=groups.map((g,i)=>(i+1)+'. **'+g.name+'** — '+g.color+'\\n'+g.roleIds.map(id=>interaction.guild.roles.cache.get(id)?.name||'رتبة محذوفة').join('، ')).join(String.fromCharCode(10));
+        const body=groups.map((g,i)=>(i+1)+'. **'+g.name+'** — '+g.color+'\n'+g.roleIds.map(id=>interaction.guild.roles.cache.get(id)?.name||'رتبة محذوفة').join('، ')).join(String.fromCharCode(10));
         return interaction.reply({ephemeral:true,embeds:[panelEmbed('مجموعات الرتب',body||'لا توجد مجموعات محفوظة بعد.')]});
       }
       if(cmd==='fleet'){
@@ -741,7 +741,7 @@ client.on('interactionCreate', async interaction => {
         db.budgetTransactions=db.budgetTransactions||[];
         db.budgetTransactions.unshift({type:sub==='add'?'إيداع':'مصروف',amount,reason,userId:interaction.user.id,at:new Date().toISOString()});
         db.budgetTransactions=db.budgetTransactions.slice(0,100); saveDb(); logAction(interaction.user.id,sub==='add'?'إضافة للميزانية':'صرف من الميزانية',amount+' — '+reason);
-        return interaction.reply({ephemeral:true,embeds:[panelEmbed('تم تحديث الميزانية','**الرصيد الجديد:** '+db.budgetBalance.toLocaleString('en-US')+' نقطة رول بلاي\\n**العملية:** '+(sub==='add'?'إيداع':'مصروف')+' '+amount.toLocaleString('en-US')+'\\n**السبب:** '+reason)]});
+        return interaction.reply({ephemeral:true,embeds:[panelEmbed('تم تحديث الميزانية','**الرصيد الجديد:** '+db.budgetBalance.toLocaleString('en-US')+' نقطة رول بلاي\n**العملية:** '+(sub==='add'?'إيداع':'مصروف')+' '+amount.toLocaleString('en-US')+'\n**السبب:** '+reason)]});
       }
       if(cmd==='design'){
         if(!adminOnly(interaction)) return;
@@ -773,7 +773,7 @@ client.on('interactionCreate', async interaction => {
       if (!target || ![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(target.type)) {
         return interaction.reply({ content: 'القناة المختارة غير صالحة.', ephemeral: true });
       }
-      const embed = panelEmbed('مركز التحكم الرئيسي', '**C.I.A COMMAND CENTER**\\nجميع أوامر الوكالة مرتبة داخل أقسام مستقلة.\\nاضغط **للمزيد** لعرض الأقسام والأوامر الفرعية.');
+      const embed = panelEmbed('مركز التحكم الرئيسي', '**C.I.A COMMAND CENTER**\nجميع أوامر الوكالة مرتبة داخل أقسام مستقلة.\nاضغط **للمزيد** لعرض الأقسام والأوامر الفرعية.');
       await target.send({ embeds: [embed], components: [row(button('cia_more', 'للمزيد', ButtonStyle.Secondary, '➜'))] });
       logAction(interaction.user.id, 'نشر لوحة C.I.A', '#' + target.name);
       return interaction.reply({ content: 'تم إرسال لوحة التحكم في ' + target + '.', ephemeral: true });
@@ -910,9 +910,9 @@ client.on('interactionCreate', async interaction => {
       saveDb();
       logAction(interaction.user.id, 'نشر أقسام C.I.A', 'نجح: ' + published.length + ' — تعذر: ' + failed.length);
       return interaction.editReply({
-        content: 'انتهى النشر.\\nتم نشر أو تحديث **' + published.length + '** قسمًا دون تكرار الرسائل السابقة.' +
-          (failed.length ? '\\nتعذر نشر: ' + failed.join('، ') : '') +
-          '\\n\\n' + (published.length ? 'الأقسام: ' + published.join('، ') : '')
+        content: 'انتهى النشر.\nتم نشر أو تحديث **' + published.length + '** قسمًا دون تكرار الرسائل السابقة.' +
+          (failed.length ? '\nتعذر نشر: ' + failed.join('، ') : '') +
+          '\n\n' + (published.length ? 'الأقسام: ' + published.join('، ') : '')
       });
     }
 
@@ -932,7 +932,7 @@ client.on('interactionCreate', async interaction => {
         .setMinValues(1).setMaxValues(1);
       return interaction.reply({
         ephemeral: true,
-        embeds: [panelEmbed('اختيار قناة النشر', 'الأمر: **' + action[1] + '**\\nالقسم: **' + section.title + '**\\nاختر القناة التي تريد نشر إمبد هذا الأمر فيها.')],
+        embeds: [panelEmbed('اختيار قناة النشر', 'الأمر: **' + action[1] + '**\nالقسم: **' + section.title + '**\nاختر القناة التي تريد نشر إمبد هذا الأمر فيها.')],
         components: [row(picker)]
       });
     }
@@ -957,7 +957,7 @@ client.on('interactionCreate', async interaction => {
       }
       const visual = ACTION_VISUALS[actionId] || ['▪️', ButtonStyle.Secondary];
       const payload = {
-        embeds: [panelEmbed(action[1], 'هذه لوحة مستقلة لأمر **' + action[1] + '** ضمن قسم **' + section.title + '**.\\nاضغط الزر بالأسفل لبدء الإجراء. صلاحيات الإدارة تُطبق تلقائياً على الأوامر الإدارية.')],
+        embeds: [panelEmbed(action[1], 'هذه لوحة مستقلة لأمر **' + action[1] + '** ضمن قسم **' + section.title + '**.\nاضغط الزر بالأسفل لبدء الإجراء. صلاحيات الإدارة تُطبق تلقائياً على الأوامر الإدارية.')],
         components: [row(button(actionId, action[1], visual[1], visual[0]))]
       };
       if (message) {
@@ -1025,20 +1025,20 @@ client.on('interactionCreate', async interaction => {
         ]});
       }
       const testPreviews = {
-        test_staff: ['معاينة: الموظفون', '• تسجيل موظف — نموذج بيانات العضو والهوية والقطاع والرتبة.\\n• عرض ملف — عرض بيانات الموظف وساعات خدمته.\\n• تعديل / ترقية — تحديث القطاع أو الرتبة.\\n• إنهاء خدمة — معاينة إجراء إنهاء الخدمة.'],
-        test_org: ['معاينة: القطاعات والرتب', '• عرض القطاعات والرتب الحالية.\\n• إضافة قطاع أو رتبة.\\n• إنشاء قناة أو رتبة Discord.\\n• تعديل رتبة Discord.\\n• جمع عدة رتب وتوحيد لونها.\\n• تخصيص صورة اللوحات وألوانها.'],
-        test_attendance: ['معاينة: الحضور والانصراف', '• تسجيل حضور — تأكيد بداية الدوام.\\n• تسجيل انصراف — عرض مدة الدوام.'],
-        test_applications: ['معاينة: طلبات الانضمام', '• تقديم طلب — نموذج الاسم والعمر والسبب.\\n• مراجعة الطلبات — عرض الطلبات وقبولها أو رفضها.'],
-        test_finance: ['معاينة: البنك والميزانية', '• رصيدي — عرض الرصيد.\\n• تحويل — نموذج المستلم والمبلغ.\\n• إضافة رصيد أو خصمه.\\n• عرض الميزانية أو تسجيل إيداع ومصروف.'],
-        test_fleet: ['معاينة: الأسطول', '• عرض قائمة المركبات وحالتها.\\n• إضافة مركبة — نموذج اسم المركبة ورقم اللوحة.'],
-        test_server: ['معاينة: إدارة السيرفر', '• إنشاء قسم مع عدة قنوات.\\n• إنشاء قناة منفردة.\\n• إدارة رتب Discord من قسم القطاعات والرتب.'],
-        test_design: ['معاينة: التصميم', '• تغيير صورة اللوحات.\\n• تغيير لون اللوحات.\\n• تشغيل أو إيقاف الزخرفة اللامعة في العناوين.'],
+        test_staff: ['معاينة: الموظفون', '• تسجيل موظف — نموذج بيانات العضو والهوية والقطاع والرتبة.\n• عرض ملف — عرض بيانات الموظف وساعات خدمته.\n• تعديل / ترقية — تحديث القطاع أو الرتبة.\n• إنهاء خدمة — معاينة إجراء إنهاء الخدمة.'],
+        test_org: ['معاينة: القطاعات والرتب', '• عرض القطاعات والرتب الحالية.\n• إضافة قطاع أو رتبة.\n• إنشاء قناة أو رتبة Discord.\n• تعديل رتبة Discord.\n• جمع عدة رتب وتوحيد لونها.\n• تخصيص صورة اللوحات وألوانها.'],
+        test_attendance: ['معاينة: الحضور والانصراف', '• تسجيل حضور — تأكيد بداية الدوام.\n• تسجيل انصراف — عرض مدة الدوام.'],
+        test_applications: ['معاينة: طلبات الانضمام', '• تقديم طلب — نموذج الاسم والعمر والسبب.\n• مراجعة الطلبات — عرض الطلبات وقبولها أو رفضها.'],
+        test_finance: ['معاينة: البنك والميزانية', '• رصيدي — عرض الرصيد.\n• تحويل — نموذج المستلم والمبلغ.\n• إضافة رصيد أو خصمه.\n• عرض الميزانية أو تسجيل إيداع ومصروف.'],
+        test_fleet: ['معاينة: الأسطول', '• عرض قائمة المركبات وحالتها.\n• إضافة مركبة — نموذج اسم المركبة ورقم اللوحة.'],
+        test_server: ['معاينة: إدارة السيرفر', '• إنشاء قسم مع عدة قنوات.\n• إنشاء قناة منفردة.\n• إدارة رتب Discord من قسم القطاعات والرتب.'],
+        test_design: ['معاينة: التصميم', '• تغيير صورة اللوحات.\n• تغيير لون اللوحات.\n• تشغيل أو إيقاف الزخرفة اللامعة في العناوين.'],
         test_logs: ['معاينة: السجلات', '• عرض آخر العمليات الإدارية المسجلة.'],
         test_services: ['معاينة: خدمات الأعضاء', '• التذاكر — نشر لوحة، فتح قناة خاصة، استلام، تحويل، وإغلاق.\n• التفعيل — استقبال الطلبات ومراجعتها وقبولها أو رفضها.\n• الهويات — إنشاء الهوية وعرضها، بحد أقصى 4 هويات للعضو.\n• الاستدعاءات — إرسال استدعاء خاص وتسجيله.\n• الترحيب — اختيار قناة رسالة الترحيب التلقائية.']
       };
       if (testPreviews[id]) {
         const [title, body] = testPreviews[id];
-        return interaction.reply({ ephemeral: true, embeds: [panelEmbed(title, body + '\\n\\n**وضع تجربة:** معاينة وصفية فقط؛ لم يتم تنفيذ أي أمر أو تغيير بيانات.')], components: [row(button('cia_test_mode', 'رجوع إلى أقسام التجربة', ButtonStyle.Secondary))] });
+        return interaction.reply({ ephemeral: true, embeds: [panelEmbed(title, body + '\n\n**وضع تجربة:** معاينة وصفية فقط؛ لم يتم تنفيذ أي أمر أو تغيير بيانات.')], components: [row(button('cia_test_mode', 'رجوع إلى أقسام التجربة', ButtonStyle.Secondary))] });
       }
       if (id === 'attendance_menu') return interaction.reply({ephemeral:true,embeds:[panelEmbed('الحضور والانصراف','سجّل بداية ونهاية دوامك من هنا.')],components:[row(button('attendance_in_btn','تسجيل حضور',ButtonStyle.Success),button('attendance_out_btn','تسجيل انصراف',ButtonStyle.Danger))]});
       if (id === 'applications_menu') return interaction.reply({ephemeral:true,embeds:[panelEmbed('طلبات الانضمام','يمكن للأعضاء تقديم طلب، ويمكن للإدارة مراجعة الطلبات.')],components:[row(button('applications_apply_btn','تقديم طلب',ButtonStyle.Success),button('applications_view','مراجعة الطلبات',ButtonStyle.Primary))]});
@@ -1319,8 +1319,8 @@ client.on('interactionCreate', async interaction => {
         const items = Array.isArray(db.warehouse) ? db.warehouse : [];
         const body = items.slice(0, 25).map((item, index) =>
           (index + 1) + '. **' + item.name + '** — الكمية: **' + item.quantity.toLocaleString('en-US') + '**' +
-          (item.note ? '\\n   ' + item.note : '')
-        ).join('\\n');
+          (item.note ? '\n   ' + item.note : '')
+        ).join('\n');
         return interaction.reply({ephemeral:true,embeds:[panelEmbed('مخزون المستودع',body || 'المستودع فارغ حاليًا.')]});
       }
       if (id === 'warehouse_add' || id === 'warehouse_remove') {
@@ -1336,7 +1336,7 @@ client.on('interactionCreate', async interaction => {
         return interaction.showModal(modal);
       }
       if (id === 'sector_list') {
-        const body = (db.sectors || []).map((name, index) => (index + 1) + '. ' + name).join('\\n');
+        const body = (db.sectors || []).map((name, index) => (index + 1) + '. ' + name).join('\n');
         return interaction.reply({ ephemeral:true, embeds:[panelEmbed('القطاعات المسجلة', body || 'لا توجد قطاعات مسجلة بعد.')] });
       }
       if (id === 'sector_add' || id === 'rank_add') {
@@ -1381,9 +1381,9 @@ client.on('interactionCreate', async interaction => {
       if (!selectedGroups.length) return interaction.reply({ content:'لم يتم العثور على العناوين المختارة.', ephemeral:true });
       const selectedTitles = selectedGroups.map(group => group.title);
       pendingRankGroupDeletes.set(interaction.user.id, selectedTitles);
-      const summary = selectedGroups.map(group => '• **'+group.title+'** — '+(group.ranks || []).length+' رتبة').join('\\n');
+      const summary = selectedGroups.map(group => '• **'+group.title+'** — '+(group.ranks || []).length+' رتبة').join('\n');
       const totalRanks = selectedGroups.reduce((sum, group) => sum + (group.ranks || []).length, 0);
-      return interaction.reply({ ephemeral:true, embeds:[panelEmbed('تأكيد الحذف السريع', 'العناوين المحددة:\\n'+summary+'\\n\\nإجمالي الرتب التابعة: **'+totalRanks+'**\\nسيتم حذف رتب Discord المسجلة لهذه العناوين وعناوينها فقط. لا يمكن التراجع عن الحذف.')], components:[row(button('rank_group_delete_confirm','تأكيد حذف المحدد',ButtonStyle.Danger),button('rank_group_delete_cancel','إلغاء',ButtonStyle.Secondary))] });
+      return interaction.reply({ ephemeral:true, embeds:[panelEmbed('تأكيد الحذف السريع', 'العناوين المحددة:\n'+summary+'\n\nإجمالي الرتب التابعة: **'+totalRanks+'**\nسيتم حذف رتب Discord المسجلة لهذه العناوين وعناوينها فقط. لا يمكن التراجع عن الحذف.')], components:[row(button('rank_group_delete_confirm','تأكيد حذف المحدد',ButtonStyle.Danger),button('rank_group_delete_cancel','إلغاء',ButtonStyle.Secondary))] });
     }
 
     if (interaction.isButton() && interaction.customId === 'rank_group_delete_cancel') {
@@ -1421,7 +1421,7 @@ client.on('interactionCreate', async interaction => {
       db.rankGroups = (db.rankGroups || []).filter(group => !titles.includes(group.title));
       saveDb();
       logAction(interaction.user.id,'حذف سريع لمجموعات الرتب',titles.join('، ')+' — حذف '+deleted+' وتعذر '+skipped);
-      return interaction.editReply({ content:'اكتمل الحذف المحدد.\\nالعناوين المحذوفة من لوحة البوت: **'+selected.length+'**\\nرتب Discord المحذوفة: **'+deleted+'**\\nالرتب التي تعذر حذفها أو لم تعد موجودة: **'+skipped+'**.' , embeds:[], components:[] });
+      return interaction.editReply({ content:'اكتمل الحذف المحدد.\nالعناوين المحذوفة من لوحة البوت: **'+selected.length+'**\nرتب Discord المحذوفة: **'+deleted+'**\nالرتب التي تعذر حذفها أو لم تعد موجودة: **'+skipped+'**.' , embeds:[], components:[] });
     }
 
     if (interaction.isStringSelectMenu() && interaction.customId === 'role_create_titles_pick') {
@@ -1462,16 +1462,16 @@ client.on('interactionCreate', async interaction => {
           .setPlaceholder('اختر لون الرتبة التالية')
           .addOptions(roleColorPalette().map(([label, value]) => ({ label, value, description: value, default: value.toLowerCase() === nextDefault.toLowerCase() })));
         return interaction.update({
-          content: 'تم إنشاء **' + role.name + '** بلون ' + color + '.\\nاختر لون الرتبة التالية **' + (typeof pending.names[pending.index] === 'string' ? pending.names[pending.index] : pending.names[pending.index].name) + '** (' + (pending.index + 1) + '/' + pending.names.length + ').',
+          content: 'تم إنشاء **' + role.name + '** بلون ' + color + '.\nاختر لون الرتبة التالية **' + (typeof pending.names[pending.index] === 'string' ? pending.names[pending.index] : pending.names[pending.index].name) + '** (' + (pending.index + 1) + '/' + pending.names.length + ').',
           components: [row(nextMenu)]
         });
       }
       pendingRoleCreations.delete(interaction.user.id);
       logAction(interaction.user.id, 'إنشاء عدة رتب بألوان مستقلة', pending.created.map(r => r.name + ' ' + r.color).join('، '));
       return interaction.update({
-        content: 'اكتمل إنشاء **' + pending.created.length + '** رتب مستقلة، ولكل رتبة لونها الخاص.\\nتم استبعاد الأسماء المكررة أو الموجودة مسبقًا: **' + (pending.skippedDuplicates || []).length + '**.\\n' +
-          pending.created.map(r => '• ' + r.name + ' — ' + r.color).join('\\n') +
-          ((pending.skippedDuplicates || []).length ? '\\n\\nالمستبعد: ' + pending.skippedDuplicates.join('، ') : ''),
+        content: 'اكتمل إنشاء **' + pending.created.length + '** رتب مستقلة، ولكل رتبة لونها الخاص.\nتم استبعاد الأسماء المكررة أو الموجودة مسبقًا: **' + (pending.skippedDuplicates || []).length + '**.\n' +
+          pending.created.map(r => '• ' + r.name + ' — ' + r.color).join('\n') +
+          ((pending.skippedDuplicates || []).length ? '\n\nالمستبعد: ' + pending.skippedDuplicates.join('، ') : ''),
         components: []
       });
     }
@@ -1482,7 +1482,7 @@ client.on('interactionCreate', async interaction => {
       if (!role || role.managed || !role.editable || role.id === interaction.guild.id) return interaction.reply({ content: 'هذه الرتبة غير قابلة للتعديل من البوت. تحقق من ترتيب رتبة البوت وصلاحياته.', ephemeral: true });
       pendingRoleColors.set(interaction.user.id, role.id);
       const menu = new StringSelectMenuBuilder().setCustomId('role_color_palette_pick').setPlaceholder('اختر اللون الجديد للرتبة: ' + role.name.slice(0,70)).addOptions(roleColorPalette().map(([label,value]) => ({ label, value, description: value })));
-      return interaction.reply({ ephemeral: true, embeds: [panelEmbed('اختيار لون الرتبة', '**الرتبة:** ' + role.name + '\\n**اللون الحالي:** ' + role.hexColor + '\\nاختر اللون الجديد من القائمة.')], components: [row(menu)] });
+      return interaction.reply({ ephemeral: true, embeds: [panelEmbed('اختيار لون الرتبة', '**الرتبة:** ' + role.name + '\n**اللون الحالي:** ' + role.hexColor + '\nاختر اللون الجديد من القائمة.')], components: [row(menu)] });
     }
 
     if (interaction.isStringSelectMenu() && interaction.customId === 'role_color_palette_pick') {
@@ -1494,7 +1494,7 @@ client.on('interactionCreate', async interaction => {
       if (!role || role.managed || !role.editable || !/^#[0-9A-Fa-f]{6}$/.test(color)) return interaction.reply({ content: 'انتهى الاختيار أو لم تعد الرتبة قابلة للتعديل. أعد المحاولة.', ephemeral: true });
       await role.edit({ color, reason: 'C.I.A existing role color update' });
       logAction(interaction.user.id, 'تغيير لون رتبة موجودة', role.name + ' — ' + color);
-      return interaction.update({ embeds: [panelEmbed('تم تغيير لون الرتبة', '**' + role.name + '**\\nاللون الجديد: `' + color + '`')], components: [] });
+      return interaction.update({ embeds: [panelEmbed('تم تغيير لون الرتبة', '**' + role.name + '**\nاللون الجديد: `' + color + '`')], components: [] });
     }
 
     if (interaction.isStringSelectMenu() && interaction.customId === 'rank_group_color_title_pick') {
@@ -1575,7 +1575,7 @@ client.on('interactionCreate', async interaction => {
       if (!added.length) return interaction.update({ content: 'كل الرتب موجودة مسبقًا.', components: [] });
       db.ranks.push(...added); group.ranks.push(...added); saveDb();
       logAction(interaction.user.id, 'إضافة عدة رتب ضمن عنوان', group.title+' — '+added.join('، '));
-      return interaction.update({ content: 'تمت إضافة **'+added.length+'** رتبة تحت عنوان **'+group.title+'**:\\n'+added.map(name=>'• '+name).join('\\n'), components: [] });
+      return interaction.update({ content: 'تمت إضافة **'+added.length+'** رتبة تحت عنوان **'+group.title+'**:\n'+added.map(name=>'• '+name).join('\n'), components: [] });
     }
 
     if (interaction.isStringSelectMenu() && interaction.customId === 'role_edit_pick') {
@@ -1604,7 +1604,7 @@ client.on('interactionCreate', async interaction => {
       if (!adminOnly(interaction)) return;
       const app=db.applications.find(x=>x.id===interaction.values[0]);
       if(!app) return interaction.reply({content:'هذا الطلب لم يعد متاحًا.',ephemeral:true});
-      const embed=panelEmbed('مراجعة طلب انضمام','**المتقدم:** <@'+app.userId+'>\\n**الشخصية:** '+app.character+'\\n**عمر الشخصية:** '+app.age+'\\n**سبب التقديم:** '+app.reason+'\\n**الحالة:** '+app.status);
+      const embed=panelEmbed('مراجعة طلب انضمام','**المتقدم:** <@'+app.userId+'>\n**الشخصية:** '+app.character+'\n**عمر الشخصية:** '+app.age+'\n**سبب التقديم:** '+app.reason+'\n**الحالة:** '+app.status);
       return interaction.reply({ephemeral:true,embeds:[embed],components:[row(button('app_decide_approve_'+app.id,'قبول',ButtonStyle.Success),button('app_decide_reject_'+app.id,'رفض',ButtonStyle.Danger))]});
     }
 
@@ -1731,7 +1731,7 @@ client.on('interactionCreate', async interaction => {
         const previous = db.gangs || [];
         db.gangs = names; saveDb();
         logAction(interaction.user.id, 'تحديث قائمة العصابات', 'قبل: ' + previous.join('، ') + ' | بعد: ' + names.join('، '));
-        return interaction.reply({ content: '✅ تم تحديث العصابات. الحالية: ' + (names.join('، ') || 'لا توجد عصابات') + '\\nالتغيير يؤثر على التقارير الجديدة فقط؛ التقارير القديمة تبقى محفوظة.', ephemeral: true });
+        return interaction.reply({ content: '✅ تم تحديث العصابات. الحالية: ' + (names.join('، ') || 'لا توجد عصابات') + '\nالتغيير يؤثر على التقارير الجديدة فقط؛ التقارير القديمة تبقى محفوظة.', ephemeral: true });
       }
       if (id === 'server_structure_modal') {
         if (!adminOnly(interaction)) return;
@@ -1914,7 +1914,7 @@ client.on('interactionCreate', async interaction => {
         saveDb();
         logAction(interaction.user.id,id === 'warehouse_add_modal' ? 'إضافة للمستودع' : 'صرف من المستودع',name+' — '+quantity);
         const current = db.warehouse.find(item => item.name.toLowerCase() === name.toLowerCase())?.quantity || 0;
-        return interaction.reply({ephemeral:true,embeds:[panelEmbed('تم تحديث المستودع','**الصنف:** '+name+'\\n**العملية:** '+(id === 'warehouse_add_modal' ? 'إضافة' : 'صرف')+' '+quantity+'\\n**المتبقي:** '+current)]});
+        return interaction.reply({ephemeral:true,embeds:[panelEmbed('تم تحديث المستودع','**الصنف:** '+name+'\n**العملية:** '+(id === 'warehouse_add_modal' ? 'إضافة' : 'صرف')+' '+quantity+'\n**المتبقي:** '+current)]});
       }
       if (id === 'staff_add_modal' || id === 'staff_update_modal') {
         if (!adminOnly(interaction)) return;
@@ -1960,7 +1960,7 @@ client.on('interactionCreate', async interaction => {
         pendingRoleCreations.set(interaction.user.id, { names: fresh, index: 0, created: [] });
         const palette = roleColorPalette();
         const menu = new StringSelectMenuBuilder().setCustomId('role_create_color_pick').setPlaceholder('اختر لون جميع الرتب').addOptions(palette.map(([label,value]) => ({ label, value, description: value })));
-        return interaction.reply({ content: 'تم تجهيز **' + fresh.length + '** رتبة، كل سطر رتبة مستقلة. اختر اللون لإنشائها دفعة واحدة:\\n' + fresh.map((name,index) => (index + 1) + '. ' + name).join('\\n'), components: [row(menu)], ephemeral: true });
+        return interaction.reply({ content: 'تم تجهيز **' + fresh.length + '** رتبة، كل سطر رتبة مستقلة. اختر اللون لإنشائها دفعة واحدة:\n' + fresh.map((name,index) => (index + 1) + '. ' + name).join('\n'), components: [row(menu)], ephemeral: true });
       }
       if (id === 'rank_group_add_modal') {
         if (!adminOnly(interaction)) return;
