@@ -421,8 +421,8 @@ client.on('interactionCreate', async interaction => {
           value: section.key,
           description: section.description.slice(0, 100)
         })));
-      const embed = panelEmbed('مركز القيادة والتحكم', 'اختر أحد الأقسام الستة من القائمة المنسدلة. ستفتح لك لوحة مستقلة بصلاحيات وسجل خاصين بالقسم.');
-      return interaction.reply({ ephemeral:true, embeds:[embed], components:[row(menu)] });
+      const embed = new EmbedBuilder().setColor('#292929').setAuthor({name:'C E N T R A L   I N T E L L I G E N C E   A G E N C Y'}).setTitle('مركز القيادة والتحكم').setDescription('━━━━━━━━━━━━━━━━━━━━━━━━\n**C.I.A COMMAND CENTER**\n\nإدارة الوكالة من لوحة واحدة.\nاختر **للمزيد** لعرض جميع الأقسام والأوامر الفرعية.\n\n━━━━━━━━━━━━━━━━━━━━━━━━').setFooter({text:'CENTRAL INTELLIGENCE AGENCY • SECURE CONSOLE'});
+      return interaction.reply({ ephemeral:true, embeds:[embed], components:[row(button('cia_more','للمزيد',ButtonStyle.Secondary,'➜'))] });
     }
 
     if (interaction.isChatInputCommand() && ['server','channels','roles'].includes(interaction.commandName)) {
@@ -675,8 +675,8 @@ client.on('interactionCreate', async interaction => {
       if (!target || ![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(target.type)) {
         return interaction.reply({ content: 'القناة المختارة غير صالحة.', ephemeral: true });
       }
-      const embed = panelEmbed('مركز التحكم الرئيسي', 'اضغط على الزر بالأسفل لعرض أقسام وأوامر C.I.A الفرعية.\\n\\n**C.I.A — CENTRAL INTELLIGENCE AGENCY**');
-      await target.send({ embeds: [embed], components: [row(button('cia_more', 'اضغط للمزيد', ButtonStyle.Secondary))] });
+      const embed = new EmbedBuilder().setColor('#292929').setAuthor({name:'C E N T R A L   I N T E L L I G E N C E   A G E N C Y'}).setTitle('مركز التحكم الرئيسي').setDescription('━━━━━━━━━━━━━━━━━━━━━━━━\n**C.I.A COMMAND CENTER**\n\nجميع أوامر الوكالة مرتبة داخل أقسام مستقلة.\nاضغط **للمزيد** لعرض الأقسام والأوامر الفرعية.\n\n━━━━━━━━━━━━━━━━━━━━━━━━').setFooter({text:'CENTRAL INTELLIGENCE AGENCY • SECURE CONSOLE'});
+      await target.send({ embeds: [embed], components: [row(button('cia_more', 'للمزيد', ButtonStyle.Secondary, '➜'))] });
       logAction(interaction.user.id, 'نشر لوحة C.I.A', '#' + target.name);
       return interaction.reply({ content: 'تم إرسال لوحة التحكم في ' + target + '.', ephemeral: true });
     }
