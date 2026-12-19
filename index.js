@@ -147,7 +147,6 @@ const CONTROL_SECTIONS = [
   { key:'staff', label:'الموظفون', description:'إدارة ملفات الموظفين والترقيات.' },
   { key:'sectors', label:'القطاعات', description:'إضافة القطاعات ومتابعة الهيكل الخاص بها.' },
   { key:'org', label:'الرتب والعناوين', description:'إدارة مجموعات الرتب والعناوين الرئيسية.' },
-  { key:'trips', label:'الرحلات والتقارير', description:'إنشاء الرحلات وإنهاؤها ومراجعة التقارير.' },
   { key:'attendance', label:'الحضور والانصراف', description:'تسجيل الحضور والانصراف ومتابعة الدوام.' },
   { key:'applications', label:'طلبات الانضمام', description:'فتح التقديم ومراجعة الطلبات.' },
   { key:'bank', label:'البنك', description:'أرصدة الحسابات والتحويلات والإيداع والخصم.' },
@@ -155,7 +154,6 @@ const CONTROL_SECTIONS = [
   { key:'fleet', label:'المركبات والمعارض', description:'إدارة مركبات الوكالة ومعارضها.' },
   { key:'server', label:'السيرفر والرتب والقنوات', description:'إنشاء رتب Discord والأقسام والقنوات وإدارتها.' },
   { key:'design', label:'التصميم والهوية البصرية', description:'تغيير صور اللوحات وألوانها.' },
-  { key:'identity', label:'الهويات', description:'إنشاء الهويات وعرضها والبحث عنها وإصدار البطاقات والرخص.' },
   { key:'tickets', label:'التذاكر والتفعيل', description:'إعداد التذاكر ولوحة التفعيل ومراجعة طلباته.' },
   { key:'laws', label:'القوانين العامة', description:'عرض وتعديل ونشر القوانين العامة.' },
   { key:'sector_rules', label:'قوانين القطاعات', description:'إضافة وتعديل وعرض ونشر قوانين كل قطاع.' },
@@ -368,7 +366,9 @@ function adminOnly(interaction) {
 }
 
 const commands = [
-  new SlashCommandBuilder().setName('cia').setDescription('فتح مركز التحكم الرئيسي للاستخبارات المركزية')
+  new SlashCommandBuilder().setName('cia').setDescription('فتح مركز التحكم الرئيسي للاستخبارات المركزية'),
+  new SlashCommandBuilder().setName('trips').setDescription('فتح لوحة الرحلات والتقارير الخاصة'),
+  new SlashCommandBuilder().setName('identities').setDescription('فتح لوحة الهويات والبطاقات والرخص الخاصة')
 ];
 const rest = new REST({ version: '10' }).setToken(TOKEN);
 
@@ -400,6 +400,15 @@ client.on('interactionCreate', async interaction => {
     if (delegated) return;
   }
   try {
+    if (interaction.isChatInputCommand() && ['trips','identities'].includes(interaction.commandName)) {
+      const key = interaction.commandName === 'trips' ? 'trips' : 'identity';
+      const title = key === 'trips' ? 'لوحة الرحلات والتقارير' : 'لوحة الهويات والبطاقات والرخص';
+      const description = key === 'trips'
+        ? 'إدارة الرحلات الحالية وإنهائها وكتابة التقارير ومراجعة السجل وإعداد قنوات الرحلات.'
+        : 'إدارة الهويات والبطاقات والرخص وطلبات الإصدار والمراجعة والخدمات المدنية.';
+      return interaction.reply({ ephemeral: true, embeds: [panelEmbed(title, description)], components: directSectionActionRows(key) });
+    }
+
     if (interaction.isChatInputCommand() && interaction.commandName === 'cia') {
       if (!canOpenControlPanel(interaction.member)) {
         return interaction.reply({ content: 'لا تملك صلاحية فتح مركز التحكم. اطلب من الإدارة إضافتك إلى رتب أحد الأقسام.', ephemeral: true });
