@@ -356,6 +356,8 @@ const commands = [
   new SlashCommandBuilder().setName('jobs').setDescription('فتح لوحة التوظيف والترقيات'),
   new SlashCommandBuilder().setName('sectors').setDescription('فتح لوحة إدارة القطاعات'),
   new SlashCommandBuilder().setName('bank').setDescription('فتح لوحة البنك والأرصدة'),
+  new SlashCommandBuilder().setName('add-money').setDescription('إضافة رصيد إلى حساب عضو')
+    .addUserOption(o => o.setName('member').setDescription('العضو المستهدف').setRequired(true)),
   new SlashCommandBuilder().setName('transfer').setDescription('فتح لوحة التحويلات المالية'),
   new SlashCommandBuilder().setName('budget').setDescription('فتح لوحة ميزانية الوكالة'),
   new SlashCommandBuilder().setName('licenses').setDescription('فتح لوحة الرخص وطلباتها'),
@@ -413,31 +415,6 @@ async function registerCommands() {
   await rest.put(Routes.applicationCommands(CLIENT_ID), { body: commands.map(c => c.toJSON()) });
   console.log('Registered commands: ' + commands.map(c => '/' + c.name).join(', '));
 }
-
-client.on('messageCreate', async message => {
-  if (message.author.bot || !message.guild || !message.content.trim().toLowerCase().startsWith('-add-money')) return;
-  if (!isAdmin(message.member)) return message.reply('ليس لديك صلاحية استخدام أمر إضافة الرصيد.');
-  const parts = message.content.trim().split(/\s+/);
-  const target = message.mentions.members.first();
-  if (parts.length !== 2 || !target) {
-    return message.reply('الاستخدام الصحيح: `-add-money @member` ثم اختر المبلغ من القائمة.');
-  }
-  if (target.user.bot) return message.reply('لا يمكن إضافة رصيد لحساب بوت.');
-  const options = [
-    ['1,000','1000'],['5,000','5000'],['10,000','10000'],['25,000','25000'],
-    ['50,000','50000'],['100,000','100000'],['250,000','250000'],
-    ['500,000','500000'],['1,000,000','1000000'],['2,500,000','2500000'],
-    ['5,000,000','5000000']
-  ];
-  const menu = new StringSelectMenuBuilder()
-    .setCustomId('addmoney:' + message.author.id + ':' + target.id)
-    .setPlaceholder('اختر مبلغ الإضافة')
-    .addOptions(options.map(([label,value]) => ({ label: label + ' نقطة', value })));
-  return message.reply({
-    embeds: [panelEmbed('إضافة رصيد بنكي', 'العضو المستهدف: <@' + target.id + '>\nاختر المبلغ المطلوب إضافته. الحد الأعلى للعملية الواحدة **5,000,000** نقطة.')],
-    components: [row(menu)]
-  });
-});
 
 client.once('clientReady', () => console.log('C.I.A BOT online as ' + client.user.tag));
 client.on('error', error => console.error('Discord client error:', error));
@@ -497,6 +474,16 @@ client.on('interactionCreate', async interaction => {
     }
   }
   try {
+    if (interaction.isChatInputCommand() && interaction.commandName === 'add-money') {
+      if (!isAdmin(interaction.member)) return interaction.reply({content:'ليس لديك صلاحية استخدام أمر إضافة الرصيد.',ephemeral:true});
+      const selectedUser = interaction.options.getUser('member', true);
+      if (selectedUser.bot) return interaction.reply({content:'لا يمكن إضافة رصيد لحساب بوت.',ephemeral:true});
+      const target = await interaction.guild.members.fetch(selectedUser.id).catch(() => null);
+      if (!target) return interaction.reply({content:'تعذر العثور على العضو داخل هذا السيرفر.',ephemeral:true});
+      const options = [['1,000','1000'],['5,000','5000'],['10,000','10000'],['25,000','25000'],['50,000','50000'],['100,000','100000'],['250,000','250000'],['500,000','500000'],['1,000,000','1000000'],['2,500,000','2500000'],['5,000,000','5000000']];
+      const menu = new StringSelectMenuBuilder().setCustomId('addmoney:' + interaction.user.id + ':' + target.id).setPlaceholder('اختر مبلغ الإضافة').addOptions(options.map(([label,value]) => ({label:label+' نقطة',value})));
+      return interaction.reply({ephemeral:true,embeds:[panelEmbed('إضافة رصيد بنكي','**العضو المستهدف:** <@'+target.id+'>\\nاختر المبلغ المطلوب إضافته. الحد الأعلى للعملية الواحدة **5,000,000** نقطة.')],components:[row(menu)]});
+    }
     if (interaction.isChatInputCommand() && ['rescues','properties','deeds'].includes(interaction.commandName)) {
       const command = interaction.commandName;
       const panels = {
