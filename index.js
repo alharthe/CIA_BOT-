@@ -427,7 +427,7 @@ client.on('interactionCreate', async interaction => {
       return interaction.reply({content:'هذا الاختيار مخصص للمسؤول الذي بدأ العملية.',ephemeral:true});
     }
     const amount = Number(interaction.values[0]);
-    if (!Number.isSafeInteger(amount) || amount < 1 || amount > 5000000) {
+    if (!Number.isSafeInteger(amount) || amount < 1 || amount > 100000000) {
       return interaction.reply({content:'المبلغ المختار غير صالح.',ephemeral:true});
     }
     const target = await interaction.guild.members.fetch(targetId).catch(() => null);
@@ -437,7 +437,7 @@ client.on('interactionCreate', async interaction => {
     saveDb();
     logAction(interaction.user.id,'إضافة رصيد بنكي',targetId+' — '+amount);
     return interaction.update({
-      embeds:[panelEmbed('تمت إضافة الرصيد','**العضو:** <@'+targetId+'>\n**المبلغ المضاف:** '+amount.toLocaleString('en-US')+' نقطة\n**الرصيد الجديد:** '+db.bankAccounts[targetId].toLocaleString('en-US')+' نقطة')],
+      embeds:[panelEmbed('تمت إضافة الرصيد','**العضو:** <@'+targetId+'>\n**المبلغ المضاف:** '+amount.toLocaleString('en-US')+' ريال سعودي (SAR)\n**الرصيد الجديد:** '+db.bankAccounts[targetId].toLocaleString('en-US')+' ريال سعودي (SAR)')],
       components:[]
     });
   }
@@ -480,9 +480,9 @@ client.on('interactionCreate', async interaction => {
       if (selectedUser.bot) return interaction.reply({content:'لا يمكن إضافة رصيد لحساب بوت.',ephemeral:true});
       const target = await interaction.guild.members.fetch(selectedUser.id).catch(() => null);
       if (!target) return interaction.reply({content:'تعذر العثور على العضو داخل هذا السيرفر.',ephemeral:true});
-      const options = [['1,000','1000'],['5,000','5000'],['10,000','10000'],['25,000','25000'],['50,000','50000'],['100,000','100000'],['250,000','250000'],['500,000','500000'],['1,000,000','1000000'],['2,500,000','2500000'],['5,000,000','5000000']];
-      const menu = new StringSelectMenuBuilder().setCustomId('addmoney:' + interaction.user.id + ':' + target.id).setPlaceholder('اختر مبلغ الإضافة').addOptions(options.map(([label,value]) => ({label:label+' نقطة',value})));
-      return interaction.reply({ephemeral:true,embeds:[panelEmbed('إضافة رصيد بنكي','**العضو المستهدف:** <@'+target.id+'>\\nاختر المبلغ المطلوب إضافته. الحد الأعلى للعملية الواحدة **5,000,000** نقطة.')],components:[row(menu)]});
+      const options = [['1,000','1000'],['5,000','5000'],['10,000','10000'],['25,000','25000'],['50,000','50000'],['100,000','100000'],['250,000','250000'],['500,000','500000'],['1,000,000','1000000'],['2,500,000','2500000'],['5,000,000','5000000'],['10,000,000','10000000'],['25,000,000','25000000'],['50,000,000','50000000'],['75,000,000','75000000'],['100,000,000','100000000']];
+      const menu = new StringSelectMenuBuilder().setCustomId('addmoney:' + interaction.user.id + ':' + target.id).setPlaceholder('اختر مبلغ الإضافة بالريال السعودي').addOptions(options.map(([label,value]) => ({label:label+' SAR',value})));
+      return interaction.reply({ephemeral:true,embeds:[panelEmbed('إضافة رصيد بنكي','**العضو المستهدف:** <@'+target.id+'>\\nاختر المبلغ المطلوب إضافته. الحد الأعلى للعملية الواحدة **100,000,000 ريال سعودي (SAR)**.')],components:[row(menu)]});
     }
     if (interaction.isChatInputCommand() && ['rescues','properties','deeds'].includes(interaction.commandName)) {
       const command = interaction.commandName;
