@@ -667,7 +667,49 @@ module.exports = function registerCIAFeatures(client) {
         return i.editReply({content:'تم نشر لوحة الأعضاء في '+ch+'.'});
       }
 
-      if (i.isModalSubmit()) {
+            if (i.isButton() && (i.customId.startsWith('world_review_approve_') || i.customId.startsWith('world_review_reject_'))) {
+        if (!adminOnly(i)) return;
+        await i.deferUpdate();
+          const approve=i.customId.startsWith('world_review_approve_'), requestId=i.customId.slice(approve?'world_review_approve_'.length:'world_review_reject_'.length), req=world.requests[requestId];
+          if (!req || req.status==='مقبول' || req.status==='مرفوض') return i.editReply({content:'تمت معالجة هذا الطلب مسبقاً أو لم يعد موجوداً.',components:[]});
+          req.status=approve?'مقبول':'مرفوض'; req.reviewedBy=i.user.id; req.reviewedAt=new Date().toISOString();
+          if (approve && req.type==='identity') {
+            const list=worldIdentityList(req.userId);
+            list.push({...req.identity,active:true,approvedBy:i.user.id,approvedAt:req.reviewedAt});
+            world.identities[req.userId]=list;
+          }
+          if (approve && req.type==='license') {
+            const key='LIC-'+Date.now().toString().slice(-8);
+            world.licenses[key]={key,memberId:req.userId,type:req.license.type,note:req.license.note,identityNumber:req.identityNumber,portraitUrl:req.portraitUrl,issuedBy:i.user.id,issuedAt:req.reviewedAt,status:'سارية'};
+            req.licenseKey=key;
+          }
+          worldSave(); worldLog(i.user.id,req.status==='مقبول'?'قبول طلب '+req.type:'رفض طلب '+req.type,requestId+' — '+req.userId);
+          await i.editReply({embeds:[worldEmbed(req.status==='مقبول'?'تم قبول الطلب':'تم رفض الطلب','**رقم الطلب:** '+requestId+'\n**العضو:** <@'+req.userId+'>\n**نوع الطلب:** '+(req.type==='identity'?'هوية':'رخصة')+'\n**المسؤول:** <@'+i.user.id+'>\n**القرار:** '+req.status,req.status==='مقبول'?0x2ECC71:0xE74C3C)],components:[]});
+          const member=await i.guild.members.fetch(req.userId).catch(()=>null);
+          if (member && req.status==='مقبول' && req.type==='identity') {
+            const cardEmbed=worldEmbed('IDENTITY APPROVED — PERSONNEL RECORDS','**IDENTITY NUMBER:** '+req.identity.number+'\n**FULL NAME:** '+req.identity.name+'\n**STATUS:** ACTIVE',0x2ECC71,req.cardUrl||req.portraitUrl);
+            member.send({content:'Your C.I.A. identity application has been approved.',embeds:[cardEmbed]}).catch(()=>{});
+          } else if (member && req.status==='مقبول' && req.type==='license') {
+            const cardEmbed=worldEmbed('C.I.A LICENSE APPROVED','**LICENSE NUMBER:** '+req.licenseKey+'\n**LICENSE TYPE:** '+req.license.type+'\n**STATUS:** ACTIVE',0x2ECC71);
+            try {
+              const response=await fetch(req.portraitUrl);
+              if (!response.ok) throw new Error('license portrait unavailable');
+              const photo=Buffer.from(await response.arrayBuffer());
+              const identity=worldIdentityList(req.userId).find(x=>x.number===req.identityNumber);
+              const png=await renderCIACard(photo,{name:req.identityName||identity?.name||member.user.username,type:req.license.type,key:req.licenseKey,status:'سارية'},'license');
+              cardEmbed.setImage('attachment://cia-license.png');
+              await member.send({content:'Your C.I.A. license has been approved. Your official card is attached.',embeds:[cardEmbed],files:[{attachment:png,name:'cia-license.png'}]});
+            } catch (error) {
+              console.error('CIA license card render failed:',error);
+              await member.send({content:'Your C.I.A. license has been approved.',embeds:[cardEmbed]}).catch(()=>{});
+            }
+          } else if (member) {
+            member.send('تم رفض طلبك رقم '+requestId+'. يمكنك التواصل مع الإدارة للاستفسار.').catch(()=>{});
+          }
+          return;
+        }
+
+if (i.isModalSubmit()) {
         const id=i.customId;
         if (id==='world_identity_modal') {
           const name=i.fields.getTextInputValue('full_name').trim(), age=i.fields.getTextInputValue('age').trim(), family=i.fields.getTextInputValue('family').trim(), birthField=i.fields.fields.get('birth_date')||i.fields.fields.get('birth_city'), birthDate=(birthField?.value||'').trim(), portraitUrl=i.fields.getTextInputValue('portrait_url').trim();
@@ -742,46 +784,6 @@ module.exports = function registerCIAFeatures(client) {
             note:i.fields.getTextInputValue('license_note').trim(),portraitUrl:identity.portraitUrl,issuedBy:i.user.id,issuedAt:new Date().toISOString(),status:'سارية'};
           world.licenses[key]=license; worldLog(i.user.id,'إصدار رخصة C.I.A',key+' — '+uid);
           return i.editReply({embeds:[worldEmbed('رخصة C.I.A','**العضو:** '+member+'\n**النوع:** '+license.type+'\n**الرقم:** '+key+'\n**الحالة:** سارية',0xC9A227,identity.portraitUrl)]});
-        }
-        if (id.startsWith('world_review_approve_') || id.startsWith('world_review_reject_')) {
-          if (!adminOnly(i)) return;
-          const approve=id.startsWith('world_review_approve_'), requestId=id.slice(approve?'world_review_approve_'.length:'world_review_reject_'.length), req=world.requests[requestId];
-          if (!req || req.status==='مقبول' || req.status==='مرفوض') return i.reply({content:'تمت معالجة هذا الطلب مسبقاً أو لم يعد موجوداً.',ephemeral:true});
-          req.status=approve?'مقبول':'مرفوض'; req.reviewedBy=i.user.id; req.reviewedAt=new Date().toISOString();
-          if (approve && req.type==='identity') {
-            const list=worldIdentityList(req.userId);
-            list.push({...req.identity,active:true,approvedBy:i.user.id,approvedAt:req.reviewedAt});
-            world.identities[req.userId]=list;
-          }
-          if (approve && req.type==='license') {
-            const key='LIC-'+Date.now().toString().slice(-8);
-            world.licenses[key]={key,memberId:req.userId,type:req.license.type,note:req.license.note,identityNumber:req.identityNumber,portraitUrl:req.portraitUrl,issuedBy:i.user.id,issuedAt:req.reviewedAt,status:'سارية'};
-            req.licenseKey=key;
-          }
-          worldSave(); worldLog(i.user.id,req.status==='مقبول'?'قبول طلب '+req.type:'رفض طلب '+req.type,requestId+' — '+req.userId);
-          await i.update({embeds:[worldEmbed(req.status==='مقبول'?'تم قبول الطلب':'تم رفض الطلب','**رقم الطلب:** '+requestId+'\n**العضو:** <@'+req.userId+'>\n**نوع الطلب:** '+(req.type==='identity'?'هوية':'رخصة')+'\n**المسؤول:** <@'+i.user.id+'>\n**القرار:** '+req.status,req.status==='مقبول'?0x2ECC71:0xE74C3C)],components:[]});
-          const member=await i.guild.members.fetch(req.userId).catch(()=>null);
-          if (member && req.status==='مقبول' && req.type==='identity') {
-            const cardEmbed=worldEmbed('IDENTITY APPROVED — PERSONNEL RECORDS','**IDENTITY NUMBER:** '+req.identity.number+'\n**FULL NAME:** '+req.identity.name+'\n**STATUS:** ACTIVE',0x2ECC71,req.cardUrl||req.portraitUrl);
-            member.send({content:'Your C.I.A. identity application has been approved.',embeds:[cardEmbed]}).catch(()=>{});
-          } else if (member && req.status==='مقبول' && req.type==='license') {
-            const cardEmbed=worldEmbed('C.I.A LICENSE APPROVED','**LICENSE NUMBER:** '+req.licenseKey+'\n**LICENSE TYPE:** '+req.license.type+'\n**STATUS:** ACTIVE',0x2ECC71);
-            try {
-              const response=await fetch(req.portraitUrl);
-              if (!response.ok) throw new Error('license portrait unavailable');
-              const photo=Buffer.from(await response.arrayBuffer());
-              const identity=worldIdentityList(req.userId).find(x=>x.number===req.identityNumber);
-              const png=await renderCIACard(photo,{name:req.identityName||identity?.name||member.user.username,type:req.license.type,key:req.licenseKey,status:'سارية'},'license');
-              cardEmbed.setImage('attachment://cia-license.png');
-              await member.send({content:'Your C.I.A. license has been approved. Your official card is attached.',embeds:[cardEmbed],files:[{attachment:png,name:'cia-license.png'}]});
-            } catch (error) {
-              console.error('CIA license card render failed:',error);
-              await member.send({content:'Your C.I.A. license has been approved.',embeds:[cardEmbed]}).catch(()=>{});
-            }
-          } else if (member) {
-            member.send('تم رفض طلبك رقم '+requestId+'. يمكنك التواصل مع الإدارة للاستفسار.').catch(()=>{});
-          }
-          return;
         }
         if (id.startsWith('world_rescue_media_')) {
           if (!worldMedic(i)) return i.reply({content:'هذا الإجراء مخصص للمسعفين.',ephemeral:true});
