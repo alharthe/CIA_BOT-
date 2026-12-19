@@ -96,11 +96,17 @@ function isAdmin(member) {
     (ADMIN_ROLE_ID && member?.roles?.cache?.has(ADMIN_ROLE_ID)));
 }
 function panelEmbed(title, description) {
-  const hex = /^#[0-9A-Fa-f]{6}$/.test(db.settings?.panelColor || '') ? db.settings.panelColor : '#343434';
+  const hex = /^#[0-9A-Fa-f]{6}$/.test(db.settings?.panelColor || '') ? db.settings.panelColor : '#C9A227';
   const glowMark = db.settings?.glow ? '✧ ' : '';
   const glowTail = db.settings?.glow ? ' ✧' : '';
-  const embed = new EmbedBuilder().setColor(hex).setTitle(glowMark + 'C.I.A  |  CENTRAL INTELLIGENCE AGENCY' + glowTail).setDescription((db.settings?.glow ? '✦ **' + title + '** ✦' : '**' + title + '**') + '\n\n' + description).setFooter({ text: 'C.I.A • CENTRAL INTELLIGENCE AGENCY' }).setTimestamp();
-  if (db.settings?.panelImage) embed.setImage(db.settings.panelImage);
+  const embed = new EmbedBuilder()
+    .setColor(hex)
+    .setAuthor({ name: 'C.I.A  •  CENTRAL INTELLIGENCE AGENCY' })
+    .setTitle(glowMark + title + glowTail)
+    .setDescription(description)
+    .setFooter({ text: 'C.I.A  |  COMMAND & CONTROL' })
+    .setTimestamp();
+  if (db.settings?.panelImage) embed.setThumbnail(db.settings.panelImage);
   return embed;
 }
 const PUBLISH_SECTIONS = [
@@ -133,22 +139,40 @@ const PUBLISH_ACTIONS = {
   logs: { title: 'السجلات', actions: [['logs_view','عرض السجلات'],['cia_test_mode','تجربة أوامر البوت']] }
 };
 
+const ACTION_VISUALS = {
+  staff_add:['🪪',ButtonStyle.Success], staff_view:['📁',ButtonStyle.Primary], staff_update:['⬆️',ButtonStyle.Primary], staff_remove:['⛔',ButtonStyle.Danger],
+  org_refresh:['🏛️',ButtonStyle.Primary], rank_groups_create_all:['🧩',ButtonStyle.Success], sector_add:['➕',ButtonStyle.Success], rank_group_add:['🏷️',ButtonStyle.Primary], rank_add:['📋',ButtonStyle.Success], rank_group_delete:['🗑️',ButtonStyle.Danger], rank_header_color:['🎨',ButtonStyle.Secondary], rank_group_color:['🌈',ButtonStyle.Secondary],
+  clock_in:['🟢',ButtonStyle.Success], clock_out:['🔴',ButtonStyle.Danger],
+  trip_create:['✈️',ButtonStyle.Success], trip_finish:['🏁',ButtonStyle.Danger], trip_history:['📚',ButtonStyle.Primary], trip_channels_setup:['⚙️',ButtonStyle.Secondary], gang_manage:['👥',ButtonStyle.Secondary],
+  apply_open:['📝',ButtonStyle.Success], applications_view:['📨',ButtonStyle.Primary],
+  bank_balance_btn:['💳',ButtonStyle.Primary], bank_transfer_btn:['↗️',ButtonStyle.Primary], bank_add_btn:['➕',ButtonStyle.Success], bank_deduct_btn:['➖',ButtonStyle.Danger], budget_view_btn:['📊',ButtonStyle.Primary], budget_add_btn:['💰',ButtonStyle.Success], budget_spend_btn:['🧾',ButtonStyle.Secondary],
+  fleet_list_btn:['🚘',ButtonStyle.Primary], fleet_add_btn:['➕',ButtonStyle.Success],
+  discord_role_create:['🎭',ButtonStyle.Success], roles_configure:['🔐',ButtonStyle.Primary], role_edit:['✏️',ButtonStyle.Secondary], role_group:['🎨',ButtonStyle.Secondary], server_structure_btn:['🗂️',ButtonStyle.Success], channel_create:['#️⃣',ButtonStyle.Success],
+  panel_image:['🖼️',ButtonStyle.Secondary], panel_style:['✨',ButtonStyle.Secondary],
+  tickets_panel:['🎫',ButtonStyle.Primary], activation_panel:['🔑',ButtonStyle.Success], activation_review:['📥',ButtonStyle.Primary], identity_panel:['🪪',ButtonStyle.Primary], world_panel:['🏢',ButtonStyle.Primary], world_identity_create:['🪪',ButtonStyle.Success], world_identity_view:['👤',ButtonStyle.Primary], world_identity_search:['🔎',ButtonStyle.Secondary], world_card_issue:['💳',ButtonStyle.Success], world_license_request:['📄',ButtonStyle.Primary], world_license_issue:['📜',ButtonStyle.Success], world_license_view:['🗃️',ButtonStyle.Primary], world_review_channel:['📨',ButtonStyle.Secondary], world_audit:['📑',ButtonStyle.Secondary], world_activity_add:['➕',ButtonStyle.Success], world_property_add:['🏠',ButtonStyle.Success], world_rescue_request:['🚑',ButtonStyle.Danger], world_more_services:['➕',ButtonStyle.Primary], summons_create:['📣',ButtonStyle.Primary], welcome_setup:['👋',ButtonStyle.Secondary],
+  sector_rules_edit:['✏️',ButtonStyle.Primary], sector_rules_view:['📖',ButtonStyle.Secondary], sector_rules_publish:['📢',ButtonStyle.Success], logs_view:['📜',ButtonStyle.Primary], cia_test_mode:['🧪',ButtonStyle.Secondary]
+};
 function sectionActionRows(key) {
   const section = PUBLISH_ACTIONS[key];
   if (!section) return [];
   const rows = [];
   for (let i = 0; i < section.actions.length; i += 5) {
-    rows.push(row(...section.actions.slice(i, i + 5).map(([id, label]) => button(id, label, ButtonStyle.Secondary))));
+    rows.push(row(...section.actions.slice(i, i + 5).map(([id, label]) => {
+      const visual = ACTION_VISUALS[id] || ['▪️',ButtonStyle.Secondary];
+      return button(id, label, visual[1], visual[0]);
+    })));
   }
-  rows.push(row(button('cia_section_back_' + key, 'العودة إلى لوحة القسم', ButtonStyle.Primary)));
+  rows.push(row(button('cia_section_back_' + key, '↩ العودة للأقسام', ButtonStyle.Secondary, '◀️')));
   return rows;
 }
 function sectionLandingPayload(key) {
   const section = PUBLISH_SECTIONS.find(x => x.key === key);
   if (!section) return null;
+  const actions = PUBLISH_ACTIONS[key]?.actions || [];
+  const lines = actions.map(([id,label]) => '▫️ **' + label + '**').join('\\n');
   return {
-    embeds: [panelEmbed(section.title, section.description + '\\n\\nاضغط **فتح الخدمات** لعرض أزرار أوامر هذا القسم.')],
-    components: [row(button('cia_open_section_' + key, 'اضغط لمعرفة المزيد', ButtonStyle.Primary))]
+    embeds: [panelEmbed('◈ ' + section.title, section.description + '\\n\\n**مركز أوامر القسم**\\n' + lines + '\\n\\nاختر الزر أدناه لفتح لوحة التحكم التفاعلية.')],
+    components: [row(button('cia_open_section_' + key, 'فتح لوحة الأوامر', ButtonStyle.Primary, '⚙️'))]
   };
 }
 
@@ -278,7 +302,7 @@ client.on('interactionCreate', async interaction => {
       return interaction.reply({
         ephemeral: true,
         embeds: [embed],
-        components: [row(button('cia_more', 'اضغط للمزيد', ButtonStyle.Secondary), button('world_panel', 'الأنظمة المركزية', ButtonStyle.Primary)), row(button('cia_publish_setup', 'تحديد قنوات الأقسام', ButtonStyle.Secondary), button('cia_publish_all', 'نشر جميع الأقسام', ButtonStyle.Primary))]
+        components: [row(button('cia_more', 'استعراض الأقسام', ButtonStyle.Primary, '🗂️'), button('world_panel', 'الأنظمة المركزية', ButtonStyle.Primary)), row(button('cia_publish_setup', 'تحديد قنوات الأقسام', ButtonStyle.Secondary), button('cia_publish_all', 'نشر جميع الأقسام', ButtonStyle.Primary))]
       });
     }
 
