@@ -115,20 +115,10 @@ function panelEmbed(title, description) {
   return createCIAEmbed(title, description, db.settings);
 }
 const CONTROL_SECTIONS = [
-  { key:'staff', label:'التوظيف والترقيات', description:'استقبال طلبات الانضمام وتسجيل الموظفين وتعديل ملفاتهم وترقياتهم وإنهاء الخدمة.' },
   { key:'inquiries', label:'الاستعلامات', description:'الاستعلام عن ملفات الموظفين والبيانات المسجلة.' },
-  { key:'sectors', label:'القطاعات', description:'إضافة القطاعات واستعراضها.' },
   { key:'attendance', label:'الحضور والانصراف', description:'تسجيل الحضور والانصراف ومتابعة مدة الدوام.' },
-  { key:'bank', label:'البنك والتحويلات', description:'عرض الرصيد والتحويل والإضافة والخصم.' },
-  { key:'budget', label:'الميزانية', description:'عرض الميزانية والإيداعات والمصروفات.' },
   { key:'fleet', label:'المركبات والمعارض', description:'عرض مركبات الوكالة وإضافة المركبات وتخصيصها.' },
-  { key:'trips', label:'الرحلات والتقارير', description:'إنشاء الرحلات وإنهاؤها وكتابة التقارير ومراجعتها.' },
   { key:'identity', label:'الهويات والبطاقات', description:'إنشاء الهويات وعرضها وإصدار البطاقات ومراجعة الطلبات.' },
-  { key:'licenses', label:'الرخص', description:'طلب الرخص وإصدارها وعرض الرخص المعتمدة.' },
-  { key:'tickets', label:'التذاكر', description:'نشر لوحة التذاكر وفتح تذاكر الدعم وإدارتها.' },
-  { key:'activation', label:'التفعيل', description:'نشر لوحة التفعيل ومراجعة طلبات الأعضاء.' },
-  { key:'laws', label:'القوانين العامة', description:'عرض القوانين العامة وإضافتها وتعديلها ونشرها.' },
-  { key:'sector_rules', label:'قوانين القطاعات', description:'إضافة وتعديل وعرض ونشر قوانين القطاعات.' },
   { key:'fingerprint', label:'التبصيم', description:'البحث في سجلات الهوية والبيانات المرتبطة بالبصمة.' },
   { key:'logs', label:'السجلات العامة', description:'عرض سجل العمليات والسجلات المركزية.' },
   { key:'rescues', label:'الإنعاشات', description:'إرسال طلبات الإنعاش ومراجعة الحالات المفتوحة.' },
@@ -358,9 +348,18 @@ function adminOnly(interaction) {
 }
 
 const commands = [
-  new SlashCommandBuilder().setName('cia').setDescription('فتح مركز التحكم الرئيسي للاستخبارات المركزية'),
+  new SlashCommandBuilder().setName('cia').setDescription('فتح مركز التحكم الإداري العام للاستخبارات المركزية'),
   new SlashCommandBuilder().setName('trips').setDescription('فتح لوحة الرحلات والتقارير الخاصة'),
-  new SlashCommandBuilder().setName('identities').setDescription('فتح لوحة الهويات والبطاقات والرخص فقط'),
+  new SlashCommandBuilder().setName('identities').setDescription('فتح لوحة الهويات والبطاقات'),
+  new SlashCommandBuilder().setName('tickets').setDescription('فتح لوحة التذاكر وإدارتها'),
+  new SlashCommandBuilder().setName('activation').setDescription('فتح لوحة التفعيل ومراجعة الطلبات'),
+  new SlashCommandBuilder().setName('jobs').setDescription('فتح لوحة التوظيف والترقيات'),
+  new SlashCommandBuilder().setName('sectors').setDescription('فتح لوحة إدارة القطاعات'),
+  new SlashCommandBuilder().setName('bank').setDescription('فتح لوحة البنك والأرصدة'),
+  new SlashCommandBuilder().setName('transfer').setDescription('فتح لوحة التحويلات المالية'),
+  new SlashCommandBuilder().setName('budget').setDescription('فتح لوحة ميزانية الوكالة'),
+  new SlashCommandBuilder().setName('licenses').setDescription('فتح لوحة الرخص وطلباتها'),
+  new SlashCommandBuilder().setName('laws').setDescription('فتح لوحة القوانين العامة وقوانين القطاعات'),
   new SlashCommandBuilder().setName('rescues').setDescription('فتح لوحة طلبات الإنعاش ومراجعتها'),
   new SlashCommandBuilder().setName('properties').setDescription('فتح لوحة العقارات وإدارتها'),
   new SlashCommandBuilder().setName('deeds').setDescription('فتح لوحة الصكوك العقارية'),
@@ -482,14 +481,15 @@ client.on('interactionCreate', async interaction => {
       return interaction.reply({ephemeral:true,embeds:[panelEmbed(panel.title,panel.description)],components:panel.rows});
     }
 
-    if (interaction.isChatInputCommand() && ['trips','identities'].includes(interaction.commandName)) {
-      const key = interaction.commandName === 'trips' ? 'trips' : 'identity';
-      const title = key === 'trips' ? 'لوحة الرحلات والتقارير' : 'لوحة الهويات والبطاقات والرخص';
-      const description = key === 'trips'
-        ? 'إدارة الرحلات الحالية وإنهائها وكتابة التقارير ومراجعة السجل وإعداد قنوات الرحلات.'
-        : 'إدارة الهويات والبطاقات والرخص وطلبات الإصدار والمراجعة والخدمات المدنية.';
+    if (interaction.isChatInputCommand() && ['trips','identities','tickets','activation','jobs','sectors','bank','transfer','budget','licenses','laws'].includes(interaction.commandName)) {
+      const command = interaction.commandName;
+      const key = ({trips:'trips', identities:'identity', tickets:'tickets', activation:'activation', jobs:'staff', sectors:'sectors', bank:'bank', transfer:'bank', budget:'budget', licenses:'licenses', laws:'laws'})[command];
+      const titles = {trips:'الرحلات والتقارير', identity:'الهويات والبطاقات', tickets:'التذاكر', activation:'التفعيل', staff:'التوظيف والترقيات', sectors:'القطاعات', bank:command==='transfer'?'التحويلات المالية':'البنك والأرصدة', budget:'الميزانية', licenses:'الرخص', laws:'القوانين العامة وقوانين القطاعات'};
+      const descriptions = {trips:'إدارة الرحلات الحالية وإنهاؤها وكتابة التقارير ومراجعة السجل وإعداد قنوات الرحلات.', identity:'إدارة الهويات والبطاقات وطلبات الإصدار والمراجعة.', tickets:'نشر لوحة التذاكر وفتح تذاكر الدعم وإدارتها.', activation:'نشر لوحة التفعيل ومراجعة طلبات الأعضاء.', staff:'استقبال طلبات الانضمام وتسجيل الموظفين وتعديل ملفاتهم وترقياتهم وإنهاء الخدمة.', sectors:'إضافة القطاعات واستعراضها.', bank:'عرض الأرصدة والتحويل والإضافة والخصم.', budget:'عرض الميزانية والإيداعات والمصروفات.', licenses:'طلب الرخص وإصدارها وعرض الرخص المعتمدة.', laws:'عرض القوانين العامة وقوانين القطاعات وإضافتها وتعديلها ونشرها.'};
       if (key === 'identity') return interaction.reply({ephemeral:true,...identityDashboardPayload()});
-      return interaction.reply({ ephemeral: true, embeds: [panelEmbed(title, description)], components: directSectionActionRows(key) });
+      const actions = directSectionActionRows(key);
+      if (!actions.length) return interaction.reply({ephemeral:true,embeds:[panelEmbed(titles[key],descriptions[key])]});
+      return interaction.reply({ephemeral:true,embeds:[panelEmbed('لوحة '+titles[key],descriptions[key])],components:actions});
     }
 
     if (interaction.isChatInputCommand() && interaction.commandName === 'cia') {
