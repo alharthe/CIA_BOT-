@@ -52,6 +52,7 @@ module.exports = function registerCIAFeatures(client) {
   function btn(id, label, style) {
     return new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style || ButtonStyle.Secondary);
   }
+  function label(key, fallback) { return typeof client.ciaButtonLabel === 'function' ? client.ciaButtonLabel(key, fallback) : fallback; }
   function row(...items) { return new ActionRowBuilder().addComponents(...items); }
   function modalText(id, label, style, required, max) {
     return new TextInputBuilder().setCustomId(id).setLabel(label)
@@ -149,7 +150,7 @@ module.exports = function registerCIAFeatures(client) {
           save();
           await ch.send({
             embeds: [embed('تذكرة جديدة', 'صاحب التذكرة: <@' + i.user.id + '>\nاكتب طلبك هنا، وسيقوم الفريق المختص بمتابعته.')],
-            components: [row(btn('ticket_claim', 'استلام التذكرة', ButtonStyle.Primary), btn('ticket_transfer', 'تحويل التذكرة'), btn('ticket_close', 'إغلاق التذكرة', ButtonStyle.Danger))]
+            components: [row(btn('ticket_claim', label('ticketClaim','استلام التذكرة'), ButtonStyle.Primary), btn('ticket_transfer', label('ticketTransfer','تحويل التذكرة')), btn('ticket_close', label('ticketClose','إغلاق التذكرة'), ButtonStyle.Danger))]
           });
           return i.editReply({ content: 'تم فتح تذكرتك: ' + ch });
         }
@@ -185,11 +186,11 @@ module.exports = function registerCIAFeatures(client) {
           let payload;
           if (kind === 'tickets') payload = {
             embeds: [embed('الدعم والتذاكر', 'اضغط الزر بالأسفل لفتح تذكرة خاصة مع فريق C.I.A.')],
-            components: [row(btn('ticket_open', 'فتح تذكرة', ButtonStyle.Primary))]
+            components: [row(btn('ticket_open', label('ticketOpen','فتح تذكرة'), ButtonStyle.Primary))]
           };
           else if (kind === 'activation') payload = {
             embeds: [embed('تفعيل العضوية', 'لإرسال طلب التفعيل، اضغط الزر بالأسفل واملأ البيانات المطلوبة.')],
-            components: [row(btn('activation_apply', 'طلب تفعيل', ButtonStyle.Success))]
+            components: [row(btn('activation_apply', label('activationApply','طلب تفعيل'), ButtonStyle.Success))]
           };
           else payload = {
             embeds: [embed('نظام الهويات', 'أنشئ أكثر من هوية، وأدخل رابط صورة قراند داخل النموذج. كل طلب يُرسل للخاص وسجل الإدارة، ولا تصبح الهوية سارية إلا بعد اعتمادها.')],
@@ -214,7 +215,7 @@ module.exports = function registerCIAFeatures(client) {
           const req = data.activations.find(x => x.id === i.values[0]);
           if (!req) return i.reply({ content: 'لم يتم العثور على الطلب.', ephemeral: true });
           return i.reply({ ephemeral: true, embeds: [embed('مراجعة طلب التفعيل', 'العضو: <@' + req.userId + '>\nالشخصية: ' + req.character + '\nالسبب: ' + req.reason + '\nالحالة: ' + req.status)],
-            components: [row(btn('xf_activation_approve_' + req.id, 'قبول', ButtonStyle.Success), btn('xf_activation_reject_' + req.id, 'رفض', ButtonStyle.Danger))] });
+            components: [row(btn('xf_activation_approve_' + req.id, label('activationApprove','قبول'), ButtonStyle.Success), btn('xf_activation_reject_' + req.id, label('activationReject','رفض'), ButtonStyle.Danger))] });
         }
       }
 
