@@ -302,7 +302,7 @@ module.exports = function registerCIAFeatures(client) {
     const esc = v => String(v || '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
     const base = await sharp(photoBuffer).rotate().resize(size,size,{fit:'cover',position:sharp.strategy.attention}).png().toBuffer();
     const isId = kind === 'identity', title = isId ? 'هــويــة' : 'رخصــة';
-    const fields = isId ? [['الاسم',data.name],['رقم الهوية',data.number],['البصمة',data.fingerprint],['الميلاد',data.birthDate+' - '+data.birthCity]] : [['الاسم',data.name],['نوع الرخصة',data.type],['رقم الرخصة',data.key],['الحالة',data.status]];
+    const fields = isId ? [['الاسم',data.name],['رقم الهوية',data.number],['العمر',data.age],['أفراد العائلة',data.family],['البصمة',data.fingerprint]] : [['الاسم',data.name],['نوع الرخصة',data.type],['رقم الرخصة',data.key],['الحالة',data.status]];
     const rows = fields.map((v,n)=>'<text x="55" y="'+(665+n*48)+'" font-size="27" fill="#f7e7bf">'+esc(v[0])+': '+esc(v[1])+'</text>').join('');
     const svg = Buffer.from('<svg width="900" height="900" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#080b12"/><stop offset="1" stop-color="#292015"/></linearGradient></defs><rect x="12" y="12" width="876" height="876" rx="42" fill="none" stroke="#c9a227" stroke-width="12"/><rect x="28" y="28" width="844" height="140" rx="28" fill="url(#g)"/><text x="450" y="83" text-anchor="middle" font-size="48" font-weight="bold" fill="#e7c46c">'+title+'</text><text x="450" y="128" text-anchor="middle" font-size="25" fill="#f5e6c5">NIGHT CITY • ROLEPLAY</text><rect x="28" y="610" width="844" height="262" rx="28" fill="url(#g)"/><rect x="45" y="625" width="810" height="232" rx="20" fill="none" stroke="#c9a227" stroke-width="2"/>'+rows+'</svg>');
     return sharp(base).composite([{input:svg}]).png().toBuffer();
@@ -318,28 +318,26 @@ module.exports = function registerCIAFeatures(client) {
       if (!response.ok) throw new Error('portrait download failed');
       const buffer = Buffer.from(await response.arrayBuffer()), sharp = require('sharp'), meta = await sharp(buffer).metadata();
       if (!['jpeg','png','webp'].includes(meta.format)) return message.reply('الصيغ المدعومة PNG وJPG وWEBP فقط.');
-      let data, kind;
-      if (pending.kind === 'identity') {
-        data = world.identities[pending.memberId]; if (!data) return;
-        data.portraitUrl = file.url; kind = 'identity';
-      } else {
-        const identity = world.identities[pending.memberId], member = await message.guild.members.fetch(pending.memberId);
-        const key='LIC-'+Date.now().toString().slice(-8);
-        data={key,name:identity?.name || member.user.username,type:pending.licenseType,status:'سارية'};
-        world.licenses[key]={key,memberId:pending.memberId,type:pending.licenseType,note:pending.licenseNote,portraitUrl:file.url,issuedBy:message.author.id,issuedAt:new Date().toISOString(),status:'سارية'};
-        kind='license';
-      }
-      const png = await renderNightCityCard(buffer,data,kind);
-      worldSave(); worldLog(message.author.id,'إصدار '+(kind==='identity'?'هوية':'رخصة')+' NIGHT CITY',kind==='identity'?data.number:data.key);
+      const req=world.requests[pending.requestId];
+      if (!req || req.status!=='بانتظار الصورة أو المراجعة') return message.reply('طلب الهوية غير متاح. ابدأ طلباً جديداً.');
+      const reviewChannel=await worldReviewChannel(message.guild);
+      if (!reviewChannel) return message.reply('قناة مراجعة الطلبات غير مضبوطة. لم يُرسل الطلب؛ تواصل مع الإدارة.');
+      req.identity.portraitUrl=file.url;
+      const png=await renderNightCityCard(buffer,req.identity,'identity');
+      const reviewEmbed=worldEmbed('طلب هوية جديد — الأحوال المدنية','**المتقدم:** <@'+req.userId+'>\n**رقم الطلب:** '+req.id+'\n**الاسم:** '+req.identity.name+'\n**رقم الهوية:** '+req.identity.number+'\n**العمر:** '+req.identity.age+'\n**أفراد العائلة:** '+req.identity.family+'\n**الحالة:** بانتظار تحقق الإدارة',0xC9A227);
+      reviewEmbed.setImage('attachment://night-city-identity.png');
+      const review=await reviewChannel.send({embeds:[reviewEmbed],files:[{attachment:png,name:'night-city-identity.png'}],components:[worldReviewButtons(req.id)]});
+      req.status='بانتظار المراجعة'; req.reviewChannelId=reviewChannel.id; req.reviewMessageId=review.id; req.portraitUrl=file.url; req.cardUrl=review.attachments.first()?.url||null;
+      worldSave(); worldLog(message.author.id,'إرسال طلب هوية للمراجعة',req.id);
       pendingWorldPhotos.delete(message.author.id);
-      return message.reply({content:'تم تجهيز بطاقة NIGHT CITY المربعة:',files:[{attachment:png,name:'night-city-'+kind+'.png'}]});
-    } catch (e) { console.error('NIGHT CITY card generation failed:',e); message.reply('تعذر تجهيز البطاقة. حاول بصورة أوضح.').catch(()=>{}); }
+      return message.reply('تم إرسال نسخة الهوية إلى سجل الإدارة. لن تصبح سارية إلا بعد القبول.');
+    } catch (e) { console.error('NIGHT CITY identity review failed:',e); message.reply('تعذر إرسال الطلب للمراجعة. حاول مرة أخرى أو تواصل مع الإدارة.').catch(()=>{}); }
   });
 
   // Shared RP identity, rescue, property deed and activity registry.
   const WORLD_FILE = process.env.CIA_WORLD_FILE || path.join(process.env.RAILWAY_PROJECT_ID ? '/data' : path.join(__dirname, 'data'), 'cia-world.json');
   const MEDIC_ROLE_ID = process.env.MEDIC_ROLE_ID || '';
-  const worldBlank = () => ({ identities:{}, cards:{}, licenses:{}, rescues:{}, properties:{}, deeds:{}, activities:[], audit:[], counters:{identity:0,deed:0,property:0} });
+  const worldBlank = () => ({ identities:{}, cards:{}, licenses:{}, requests:{}, reviewChannelId:null, rescues:{}, properties:{}, deeds:{}, activities:[], audit:[], counters:{identity:0,deed:0,property:0,request:0} });
   let world = worldBlank();
 
   function worldSave() {
@@ -382,11 +380,22 @@ module.exports = function registerCIAFeatures(client) {
   }
   function worldUrl(s) { try { return ['http:','https:'].includes(new URL(s).protocol); } catch { return false; } }
   function worldMedic(i) { return admin(i) || Boolean(MEDIC_ROLE_ID && i.member?.roles?.cache?.has(MEDIC_ROLE_ID)); }
+  function worldIdentityList(uid) {
+    const raw = world.identities[uid];
+    if (!raw) return [];
+    return Array.isArray(raw) ? raw : [raw];
+  }
   function worldIdentityText(uid) {
-    const x = world.identities[uid];
-    if (!x) return 'لا توجد هوية مسجلة.';
-    return '**الاسم:** ' + x.name + '\n**رقم الهوية:** ' + x.number + '\n**البصمة الرقمية:** ' + x.fingerprint +
-      '\n**الميلاد:** ' + x.birthDate + ' — ' + x.birthCity + '\n**الحالة:** ' + (x.active ? 'سارية' : 'موقوفة');
+    const list = worldIdentityList(uid);
+    if (!list.length) return 'لا توجد هوية مسجلة.';
+    return list.map((x,n) => '**الهوية ' + (n+1) + '**\n**الاسم:** ' + x.name + '\n**رقم الهوية:** ' + x.number + '\n**العمر:** ' + (x.age || 'غير مسجل') + '\n**أفراد العائلة:** ' + (x.family || 'غير مسجل') + '\n**البصمة الرقمية:** ' + x.fingerprint + '\n**الحالة:** ' + (x.active ? 'سارية' : 'موقوفة')).join('\n\n');
+  }
+  async function worldReviewChannel(guild) {
+    const ch = world.reviewChannelId ? await guild.channels.fetch(world.reviewChannelId).catch(() => null) : null;
+    return ch && [ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(ch.type) ? ch : null;
+  }
+  function worldReviewButtons(requestId) {
+    return worldRow(worldBtn('world_review_approve_' + requestId, 'قبول الطلب', ButtonStyle.Success), worldBtn('world_review_reject_' + requestId, 'رفض الطلب', ButtonStyle.Danger));
   }
 
   client.on('interactionCreate', async i => {
@@ -401,23 +410,34 @@ module.exports = function registerCIAFeatures(client) {
               worldRow(worldBtn('world_card_issue','إصدار بطاقة وظيفية'),worldBtn('world_license_issue','إصدار رخصة')),
               worldRow(worldBtn('world_rescue_request','طلب إنعاش',ButtonStyle.Danger),worldBtn('world_rescue_queue','طلبات الإنعاش')),
               worldRow(worldBtn('world_property_add','إضافة عقار'),worldBtn('world_property_list','العقارات'),worldBtn('world_property_buy','طلب شراء')),
-              worldRow(worldBtn('world_activity_add','موقع نشاط RP'),worldBtn('world_audit','سجل العمليات'),worldBtn('world_publish','نشر لوحة الأعضاء'))
+              worldRow(worldBtn('world_activity_add','موقع نشاط RP'),worldBtn('world_audit','سجل العمليات'),worldBtn('world_review_channel','تحديد قناة مراجعة الطلبات'),worldBtn('world_publish','نشر لوحة الأعضاء'))
             ]});
         }
         if (id === 'world_identity_create') {
-          if (world.identities[i.user.id]?.active) return i.reply({content:'لديك هوية سارية بالفعل. راجع سجل هويتك.',ephemeral:true});
-          const m = new ModalBuilder().setCustomId('world_identity_modal').setTitle('إنشاء الهوية المركزية');
-          m.addComponents(
-            worldRow(worldInput('full_name','الاسم الكامل الرباعي',TextInputStyle.Short,true,80)),
-            worldRow(worldInput('birth_date','تاريخ الميلاد',TextInputStyle.Short,true,30)),
-            worldRow(worldInput('birth_city','مدينة الميلاد',TextInputStyle.Short,true,50))
-          );
+          const list = worldIdentityList(i.user.id);
+          if (list.length >= 3) return i.reply({content:'وصلت إلى الحد الأقصى: 3 هويات لكل عضو.',ephemeral:true});
+          const pending = Object.values(world.requests || {}).some(r => r.userId === i.user.id && r.type === 'identity' && r.status === 'بانتظار الصورة أو المراجعة');
+          if (pending) return i.reply({content:'لديك طلب هوية قيد الإجراء بالفعل. انتظر مراجعة الإدارة.',ephemeral:true});
+          const m = new ModalBuilder().setCustomId('world_identity_modal').setTitle('طلب هوية الأحوال المدنية');
+          m.addComponents(worldRow(worldInput('full_name','الاسم الكامل',TextInputStyle.Short,true,80)),worldRow(worldInput('age','العمر',TextInputStyle.Short,true,3)),worldRow(worldInput('family','أفراد العائلة',TextInputStyle.Short,true,80)),worldRow(worldInput('birth_city','مدينة الميلاد',TextInputStyle.Short,true,50)));
           return i.showModal(m);
         }
         if (id === 'world_identity_view') {
-          const x = world.identities[i.user.id];
-          if (!x) return i.reply({content:'لا توجد هوية مسجلة لك. أنشئ هويتك أولاً.',ephemeral:true});
-          return i.reply({ephemeral:true,embeds:[worldEmbed('الهوية المركزية',worldIdentityText(i.user.id),0xC9A227,x.portraitUrl)]});
+          const list = worldIdentityList(i.user.id);
+          if (!list.length) return i.reply({content:'لا توجد هوية مسجلة لك. أنشئ هويتك أولاً.',ephemeral:true});
+          return i.reply({ephemeral:true,embeds:list.map((x,n)=>worldEmbed('الأحوال المدنية — NIGHT CITY | الهوية ' + (n+1),'**الاسم:** '+x.name+'\n**رقم الهوية:** '+x.number+'\n**العمر:** '+(x.age||'غير مسجل')+'\n**أفراد العائلة:** '+(x.family||'غير مسجل')+'\n**البصمة:** '+x.fingerprint+'\n**الحالة:** '+(x.active?'سارية':'موقوفة'),0xC9A227,x.portraitUrl)).slice(0,3)});
+        }
+        if (id === 'world_license_request') {
+          const list = worldIdentityList(i.user.id).filter(x => x.active && x.portraitUrl);
+          if (!list.length) return i.reply({content:'تحتاج هوية معتمدة وصورة شخصية قبل طلب رخصة.',ephemeral:true});
+          const m = new ModalBuilder().setCustomId('world_license_request_modal').setTitle('طلب رخصة NIGHT CITY');
+          m.addComponents(worldRow(worldInput('identity_number','رقم الهوية NC-000001',TextInputStyle.Short,true,20)),worldRow(worldInput('license_type','نوع الرخصة',TextInputStyle.Short,true,50)),worldRow(worldInput('license_note','ملاحظات أو مدة الصلاحية',TextInputStyle.Short,false,100)));
+          return i.showModal(m);
+        }
+        if (id === 'world_review_channel') {
+          if (!adminOnly(i)) return;
+          const picker = new ChannelSelectMenuBuilder().setCustomId('world_review_channel_select').setPlaceholder('اختر قناة سجلات الهويات والرخص').setChannelTypes(ChannelType.GuildText,ChannelType.GuildAnnouncement).setMinValues(1).setMaxValues(1);
+          return i.reply({ephemeral:true,embeds:[worldEmbed('قناة مراجعة الطلبات','كل طلب هوية أو رخصة سيظهر هنا بنسخة إدارية مع أزرار القبول والرفض.')],components:[worldRow(picker)]});
         }
         if (id === 'world_identity_search') {
           if (!adminOnly(i)) return;
@@ -537,6 +557,14 @@ module.exports = function registerCIAFeatures(client) {
         }
       }
 
+      if (i.isChannelSelectMenu() && i.customId==='world_review_channel_select') {
+        if (!adminOnly(i)) return;
+        const ch=i.guild.channels.cache.get(i.values[0]);
+        if (!ch || ![ChannelType.GuildText,ChannelType.GuildAnnouncement].includes(ch.type)) return i.reply({content:'القناة المحددة غير صالحة.',ephemeral:true});
+        world.reviewChannelId=ch.id; worldSave(); worldLog(i.user.id,'تحديد قناة مراجعة الطلبات','#'+ch.name);
+        return i.reply({content:'تم تحديد قناة مراجعة الهويات والرخص: '+ch,ephemeral:true});
+      }
+
       if (i.isStringSelectMenu() && i.customId==='world_property_buy_pick') {
         const p=world.properties[i.values[0]];
         if (!p || p.status!=='متاح') return i.reply({content:'العقار لم يعد متاحاً.',ephemeral:true});
@@ -551,7 +579,7 @@ module.exports = function registerCIAFeatures(client) {
         const ch=i.guild.channels.cache.get(i.values[0]);
         if (!ch || ![ChannelType.GuildText,ChannelType.GuildAnnouncement].includes(ch.type)) return i.reply({content:'القناة غير صالحة.',ephemeral:true});
         await ch.send({embeds:[worldEmbed('الخدمات المركزية للأعضاء','أنشئ هويتك، اطلب الإنعاش، أو استعرض العقارات.')],
-          components:[worldRow(worldBtn('world_identity_create','إنشاء هوية',ButtonStyle.Success),worldBtn('world_identity_view','عرض هويتي'),worldBtn('world_my_deeds','صكوكي')),
+          components:[worldRow(worldBtn('world_identity_create','طلب هوية',ButtonStyle.Success),worldBtn('world_identity_view','هوياتي'),worldBtn('world_license_request','طلب رخصة'),worldBtn('world_my_deeds','صكوكي')),
             worldRow(worldBtn('world_rescue_request','طلب إنعاش',ButtonStyle.Danger),worldBtn('world_property_list','عرض العقارات'),worldBtn('world_property_buy','طلب شراء'))]});
         return i.reply({content:'تم نشر لوحة الأعضاء في '+ch+'.',ephemeral:true});
       }
@@ -559,26 +587,38 @@ module.exports = function registerCIAFeatures(client) {
       if (i.isModalSubmit()) {
         const id=i.customId;
         if (id==='world_identity_modal') {
-          const name=i.fields.getTextInputValue('full_name').trim(), birthDate=i.fields.getTextInputValue('birth_date').trim();
-          const birthCity=i.fields.getTextInputValue('birth_city').trim();
-          const number=worldId('ID-','identity',6), crypto=require('node:crypto');
-          const fingerprint='FP-'+crypto.randomBytes(5).toString('hex').toUpperCase();
-          world.identities[i.user.id]={number,fingerprint,name,birthDate,birthCity,portraitUrl:'',active:true,createdAt:new Date().toISOString()};
-          worldSave(); worldLog(i.user.id,'إنشاء هوية NIGHT CITY',number+' — '+name);
-          pendingWorldPhotos.set(i.user.id,{kind:'identity',memberId:i.user.id,channelId:i.channelId,guildId:i.guildId,expires:Date.now()+10*60*1000});
-          return i.reply({ephemeral:true,content:'تم تسجيل بياناتك. أرسل صورة شخصية قراند كمرفق صورة في هذه القناة خلال 10 دقائق ليجهز البوت بطاقة هوية NIGHT CITY المربعة.'});
+          const name=i.fields.getTextInputValue('full_name').trim(), age=i.fields.getTextInputValue('age').trim(), family=i.fields.getTextInputValue('family').trim(), birthCity=i.fields.getTextInputValue('birth_city').trim();
+          if (!/^\\d{1,3}$/.test(age) || Number(age)<1 || Number(age)>120) return i.reply({content:'العمر يجب أن يكون رقماً صحيحاً.',ephemeral:true});
+          if (worldIdentityList(i.user.id).length>=3) return i.reply({content:'الحد الأقصى 3 هويات لكل عضو.',ephemeral:true});
+          if (!await worldReviewChannel(i.guild)) return i.reply({content:'قناة مراجعة الطلبات غير محددة. اطلب من الإدارة ضبطها أولاً.',ephemeral:true});
+          const number=worldId('NC-','identity',6), crypto=require('node:crypto'), fingerprint='FP-'+crypto.randomBytes(5).toString('hex').toUpperCase(), requestId=worldId('REQ-','request',6);
+          world.requests[requestId]={id:requestId,type:'identity',userId:i.user.id,guildId:i.guildId,status:'بانتظار الصورة أو المراجعة',identity:{number,fingerprint,name,age,family,birthCity,portraitUrl:'',active:true,createdAt:new Date().toISOString()},createdAt:new Date().toISOString()};
+          worldSave(); pendingWorldPhotos.set(i.user.id,{kind:'identity',requestId,memberId:i.user.id,channelId:i.channelId,guildId:i.guildId,expires:Date.now()+10*60*1000});
+          return i.reply({ephemeral:true,content:'تم استلام بيانات طلبك. أرسل صورة قراند كمرفق في هذه القناة خلال 10 دقائق. ستصل البطاقة للإدارة للمراجعة قبل اعتمادها.'});
+        }
+        if (id==='world_license_request_modal') {
+          const identityNumber=i.fields.getTextInputValue('identity_number').trim().toUpperCase(), type=i.fields.getTextInputValue('license_type').trim(), note=i.fields.getTextInputValue('license_note').trim();
+          const identity=worldIdentityList(i.user.id).find(x=>x.number===identityNumber && x.active && x.portraitUrl);
+          if (!identity) return i.reply({content:'رقم الهوية غير صحيح أو لا توجد صورة معتمدة لها.',ephemeral:true});
+          const reviewChannel=await worldReviewChannel(i.guild);
+          if (!reviewChannel) return i.reply({content:'قناة مراجعة الطلبات غير محددة. اطلب من الإدارة ضبطها أولاً.',ephemeral:true});
+          const requestId=worldId('REQ-','request',6);
+          world.requests[requestId]={id:requestId,type:'license',userId:i.user.id,guildId:i.guildId,status:'بانتظار المراجعة',identityNumber:identity.number,identityName:identity.name,portraitUrl:identity.portraitUrl,license:{type,note},createdAt:new Date().toISOString()};
+          const review=await reviewChannel.send({embeds:[worldEmbed('طلب رخصة جديد','**المتقدم:** <@'+i.user.id+'>\n**رقم الطلب:** '+requestId+'\n**رقم الهوية:** '+identity.number+'\n**الاسم:** '+identity.name+'\n**نوع الرخصة:** '+type+'\n**ملاحظات:** '+(note||'لا يوجد')+'\n**الحالة:** بانتظار قرار الإدارة',0xC9A227,identity.portraitUrl)],components:[worldReviewButtons(requestId)]});
+          world.requests[requestId].reviewMessageId=review.id; world.requests[requestId].reviewChannelId=reviewChannel.id; worldSave(); worldLog(i.user.id,'تقديم طلب رخصة',requestId+' — '+type);
+          return i.reply({content:'تم إرسال طلب الرخصة للإدارة للمراجعة والقبول أو الرفض.',ephemeral:true});
         }
         if (id==='world_identity_search_modal') {
           if (!adminOnly(i)) return;
-          const uid=i.fields.getTextInputValue('member_id').trim(), x=world.identities[uid];
-          if (!x) return i.reply({content:'لا توجد هوية لهذا العضو.',ephemeral:true});
-          return i.reply({ephemeral:true,embeds:[worldEmbed('سجل الهوية','**العضو:** <@'+uid+'>\n'+worldIdentityText(uid),0xC9A227,x.portraitUrl)]});
+          const uid=i.fields.getTextInputValue('member_id').trim(), list=worldIdentityList(uid);
+          if (!list.length) return i.reply({content:'لا توجد هوية لهذا العضو.',ephemeral:true});
+          return i.reply({ephemeral:true,embeds:list.map((x,n)=>worldEmbed('سجل الهوية — '+(n+1),'**العضو:** <@'+uid+'>\n'+worldIdentityText(uid),0xC9A227,x.portraitUrl)).slice(0,3)});
         }
         if (id==='world_card_modal') {
           if (!adminOnly(i)) return;
           const uid=i.fields.getTextInputValue('member_id').trim();
           let member; try { member=await i.guild.members.fetch(uid); } catch { return i.reply({content:'لم يتم العثور على العضو.',ephemeral:true}); }
-          const identity=world.identities[uid], key='CARD-'+Date.now().toString().slice(-8);
+          const identity=worldIdentityList(uid).find(x=>x.active), key='CARD-'+Date.now().toString().slice(-8);
           const card={key,memberId:uid,agency:i.fields.getTextInputValue('agency').trim(),department:i.fields.getTextInputValue('department').trim(),
             rank:i.fields.getTextInputValue('rank').trim(),equipment:i.fields.getTextInputValue('equipment').trim(),identityNumber:identity?.number||'غير مسجل',issuedBy:i.user.id,issuedAt:new Date().toISOString()};
           world.cards[key]=card; worldLog(i.user.id,'إصدار بطاقة وظيفية',key+' — '+uid);
@@ -588,7 +628,7 @@ module.exports = function registerCIAFeatures(client) {
           if (!adminOnly(i)) return;
           const uid=i.fields.getTextInputValue('member_id').trim();
           let member; try { member=await i.guild.members.fetch(uid); } catch { return i.reply({content:'لم يتم العثور على العضو.',ephemeral:true}); }
-          const identity=world.identities[uid];
+          const identity=worldIdentityList(uid).find(x=>x.active && x.portraitUrl);
           if (!identity?.portraitUrl) {
             pendingWorldPhotos.set(i.user.id,{kind:'license',memberId:uid,licenseType:i.fields.getTextInputValue('license_type').trim(),licenseNote:i.fields.getTextInputValue('license_note').trim(),channelId:i.channelId,guildId:i.guildId,expires:Date.now()+10*60*1000});
             return i.reply({ephemeral:true,content:'أرسل صورة شخصية العضو كمرفق صورة في هذه القناة خلال 10 دقائق لإكمال رخصة NIGHT CITY.'});
@@ -597,6 +637,27 @@ module.exports = function registerCIAFeatures(client) {
             note:i.fields.getTextInputValue('license_note').trim(),portraitUrl:identity.portraitUrl,issuedBy:i.user.id,issuedAt:new Date().toISOString(),status:'سارية'};
           world.licenses[key]=license; worldLog(i.user.id,'إصدار رخصة NIGHT CITY',key+' — '+uid);
           return i.reply({ephemeral:true,embeds:[worldEmbed('رخصة NIGHT CITY','**العضو:** '+member+'\n**النوع:** '+license.type+'\n**الرقم:** '+key+'\n**الحالة:** سارية',0xC9A227,identity.portraitUrl)]});
+        }
+        if (id.startsWith('world_review_approve_') || id.startsWith('world_review_reject_')) {
+          if (!adminOnly(i)) return;
+          const approve=id.startsWith('world_review_approve_'), requestId=id.slice(approve?'world_review_approve_'.length:'world_review_reject_'.length), req=world.requests[requestId];
+          if (!req || req.status==='مقبول' || req.status==='مرفوض') return i.reply({content:'تمت معالجة هذا الطلب مسبقاً أو لم يعد موجوداً.',ephemeral:true});
+          req.status=approve?'مقبول':'مرفوض'; req.reviewedBy=i.user.id; req.reviewedAt=new Date().toISOString();
+          if (approve && req.type==='identity') {
+            const list=worldIdentityList(req.userId);
+            if (list.length>=3) { req.status='مرفوض'; req.reason='وصل العضو للحد الأقصى من الهويات'; }
+            else { list.push({...req.identity,active:true,approvedBy:i.user.id,approvedAt:req.reviewedAt}); world.identities[req.userId]=list; }
+          }
+          if (approve && req.type==='license') {
+            const key='LIC-'+Date.now().toString().slice(-8);
+            world.licenses[key]={key,memberId:req.userId,type:req.license.type,note:req.license.note,identityNumber:req.identityNumber,portraitUrl:req.portraitUrl,issuedBy:i.user.id,issuedAt:req.reviewedAt,status:'سارية'};
+            req.licenseKey=key;
+          }
+          worldSave(); worldLog(i.user.id,req.status==='مقبول'?'قبول طلب '+req.type:'رفض طلب '+req.type,requestId+' — '+req.userId);
+          await i.update({embeds:[worldEmbed(req.status==='مقبول'?'تم قبول الطلب':'تم رفض الطلب','**رقم الطلب:** '+requestId+'\n**العضو:** <@'+req.userId+'>\n**نوع الطلب:** '+(req.type==='identity'?'هوية':'رخصة')+'\n**المسؤول:** <@'+i.user.id+'>\n**القرار:** '+req.status,req.status==='مقبول'?0x2ECC71:0xE74C3C)],components:[]});
+          const member=await i.guild.members.fetch(req.userId).catch(()=>null);
+          if (member) member.send(req.status==='مقبول'?(req.type==='identity'?'تم اعتماد هويتك رقم '+req.identity.number+' في NIGHT CITY.':'تم اعتماد رخصتك رقم '+req.licenseKey+' في NIGHT CITY.'):'تم رفض طلبك رقم '+requestId+'. يمكنك التواصل مع الإدارة للاستفسار.').catch(()=>{});
+          return;
         }
         if (id.startsWith('world_rescue_media_')) {
           if (!worldMedic(i)) return i.reply({content:'هذا الإجراء مخصص للمسعفين.',ephemeral:true});
