@@ -104,7 +104,7 @@ module.exports = function registerCIAFeatures(client) {
             worldRow(worldInput('age','العمر',TextInputStyle.Short,true,3)),
             worldRow(worldInput('family','أفراد العائلة',TextInputStyle.Short,true,80)),
             worldRow(worldInput('birth_city','مدينة الميلاد',TextInputStyle.Short,true,50)),
-            worldRow(worldInput('portrait_url','رابط صورة قراند (Discord CDN)',TextInputStyle.Short,true,200,'https://cdn.discordapp.com/...'))
+            worldRow(worldInput('portrait_url','رابط الصورة (ضعه هنا)',TextInputStyle.Short,true,200,'الصق رابط صورة قراند المباشر هنا'))
           );
           return i.showModal(m);
         }
@@ -642,13 +642,13 @@ module.exports = function registerCIAFeatures(client) {
           const number=worldId('NC-','identity',6), crypto=require('node:crypto'), fingerprint='FP-'+crypto.randomBytes(5).toString('hex').toUpperCase(), requestId=worldId('REQ-','request',6);
           const identity={number,fingerprint,name,age,family,birthCity,portraitUrl,active:true,createdAt:new Date().toISOString()};
           const png=await renderCIACard(buffer,identity,'identity');
-          const reviewEmbed=worldEmbed('طلب هوية جديد — الأحوال المدنية','**المتقدم:** <@'+i.user.id+'>\\n**رقم الطلب:** '+requestId+'\\n**الاسم:** '+name+'\\n**رقم الهوية:** '+number+'\\n**العمر:** '+age+'\\n**أفراد العائلة:** '+family+'\\n**مدينة الميلاد:** '+birthCity+'\\n**الحالة:** بانتظار تحقق الإدارة',0xC9A227);
+          const reviewEmbed=worldEmbed('طلب هوية جديد — الأحوال المدنية','**المتقدم:** <@'+i.user.id+'>\\n**رقم الطلب:** '+requestId+'\\n**الاسم:** '+name+'\\n**رقم الهوية:** '+number+'\\n**العمر:** '+age+'\\n**أفراد العائلة:** '+family+'\\n**مدينة الميلاد:** '+birthCity+'\\n**رابط الصورة:** '+portraitUrl+'\\n**الحالة:** بانتظار تحقق الإدارة',0xC9A227);
           reviewEmbed.setImage('attachment://cia-identity.png');
           const review=await reviewChannel.send({embeds:[reviewEmbed],files:[{attachment:png,name:'cia-identity.png'}],components:[worldReviewButtons(requestId)]});
           world.requests[requestId]={id:requestId,type:'identity',userId:i.user.id,guildId:i.guildId,status:'بانتظار المراجعة',identity,reviewChannelId:reviewChannel.id,reviewMessageId:review.id,portraitUrl,cardUrl:review.attachments.first()?.url||null,createdAt:new Date().toISOString()};
           worldSave(); worldLog(i.user.id,'إرسال طلب هوية للمراجعة',requestId);
           let dmSent=true;
-          try { await i.user.send({content:'هذه معاينة بطاقة هويتك في C.I.A. الطلب ما زال بانتظار اعتماد الإدارة.',embeds:[worldEmbed('بطاقة الهوية — معاينة','**رقم الطلب:** '+requestId+'\\n**رقم الهوية:** '+number+'\\n**الاسم:** '+name+'\\n**الحالة:** بانتظار المراجعة',0xC9A227)],files:[{attachment:png,name:'cia-identity-preview.png'}]}); }
+          try { await i.user.send({content:'هذه معاينة بطاقة هويتك في C.I.A. الطلب ما زال بانتظار اعتماد الإدارة.',embeds:[worldEmbed('بطاقة الهوية — معاينة','**رقم الطلب:** '+requestId+'\\n**رقم الهوية:** '+number+'\\n**الاسم:** '+name+'\\n**رابط الصورة:** '+portraitUrl+'\\n**الحالة:** بانتظار المراجعة',0xC9A227)],files:[{attachment:png,name:'cia-identity-preview.png'}]}); }
           catch { dmSent=false; }
           return i.editReply({content:dmSent?'تم إنشاء البطاقة وإرسالها إلى الخاص فوراً، وأُرسلت نسخة إلى سجل الإدارة للمراجعة. ستصبح الهوية سارية بعد قبول الإدارة.':'تم إنشاء البطاقة وإرسالها إلى سجل الإدارة للمراجعة، لكن تعذر إرسالها إلى الخاص. فعّل استقبال الرسائل الخاصة من أعضاء السيرفر ثم اطلب من الإدارة إرسالها لك.'});
         }
