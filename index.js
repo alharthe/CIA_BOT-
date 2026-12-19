@@ -131,46 +131,45 @@ function panelEmbed(title, description) {
 }
 const CONTROL_SECTIONS = [
   { key:'staff', label:'الموظفون', description:'إدارة ملفات الموظفين والترقيات.' },
-  { key:'org', label:'الهيكل الإداري والقطاعات والرتب', description:'إضافة القطاعات والعناوين والرتب وتغيير ألوانها.' },
-  { key:'trips', label:'الرحلات والتقارير', description:'إنهاء الرحلات وحفظ تقارير الجهات وإدارة العصابات.' },
-  { key:'attendance', label:'الحضور والانصراف', description:'تسجيل بداية الدوام ونهايته.' },
+  { key:'sectors', label:'القطاعات', description:'إضافة القطاعات ومتابعة الهيكل الخاص بها.' },
+  { key:'org', label:'الرتب والعناوين', description:'إدارة مجموعات الرتب والعناوين الرئيسية.' },
+  { key:'trips', label:'الرحلات والتقارير', description:'إنشاء الرحلات وإنهاؤها ومراجعة التقارير.' },
+  { key:'attendance', label:'الحضور والانصراف', description:'تسجيل الحضور والانصراف ومتابعة الدوام.' },
   { key:'applications', label:'طلبات الانضمام', description:'فتح التقديم ومراجعة الطلبات.' },
-  { key:'finance', label:'البنك والميزانية', description:'الأرصدة والتحويلات وإدارة الميزانية.' },
-  { key:'fleet', label:'الأسطول والمركبات', description:'عرض المركبات وإضافتها وإدارتها.' },
-  { key:'server', label:'إدارة السيرفر والرتب', description:'إنشاء الأقسام والقنوات وإدارة الرتب.' },
-  { key:'design', label:'التصميم والهوية البصرية', description:'تغيير الصور والألوان والزخرفة.' },
-  { key:'services', label:'التذاكر والهويات والخدمات', description:'التذاكر والتفعيل والهويات والبطاقات والرخص والعقارات والإنعاش.' },
-  { key:'rules', label:'قوانين القطاعات', description:'إضافة وتعديل وعرض ونشر قوانين كل قطاع.' },
-  { key:'logs', label:'السجلات وتجربة الأوامر', description:'عرض السجلات ومعاينة أوامر البوت.' }
+  { key:'bank', label:'البنك', description:'أرصدة الحسابات والتحويلات والإيداع والخصم.' },
+  { key:'budget', label:'الميزانية', description:'متابعة ميزانية الوكالة والإيداعات والمصروفات.' },
+  { key:'fleet', label:'المركبات والمعارض', description:'إدارة مركبات الوكالة ومعارضها.' },
+  { key:'server', label:'السيرفر والرتب والقنوات', description:'إنشاء رتب Discord والأقسام والقنوات وإدارتها.' },
+  { key:'design', label:'التصميم والهوية البصرية', description:'تغيير صور اللوحات وألوانها.' },
+  { key:'identity', label:'الهويات', description:'إنشاء الهويات وعرضها والبحث عنها وإصدار البطاقات والرخص.' },
+  { key:'tickets', label:'التذاكر والتفعيل', description:'إعداد التذاكر ولوحة التفعيل ومراجعة طلباته.' },
+  { key:'laws', label:'القوانين العامة', description:'عرض وتعديل ونشر القوانين العامة.' },
+  { key:'sector_rules', label:'قوانين القطاعات', description:'إضافة وتعديل وعرض ونشر قوانين كل قطاع.' },
+  { key:'fingerprint', label:'التبصيم', description:'قسم مستقل مخصص لوظائف التبصيم.' },
+  { key:'logs', label:'السجلات', description:'عرض سجل العمليات وسجلات الأقسام.' }
 ];
-const PUBLISH_SECTIONS = [
-  { key: 'staff', label: 'الموظفون', title: 'الموظفون', description: 'إدارة ملفات الموظفين والترقيات.' },
-  { key: 'org', label: 'الهيكل الإداري والرتب', title: 'الهيكل الإداري والرتب', description: 'القطاعات والعناوين والرتب.' },
-  { key: 'trips', label: 'الرحلات والتقارير', title: 'الرحلات والتقارير', description: 'تقارير الرحلات وإدارة العصابات.' },
-  { key: 'attendance', label: 'الحضور والانصراف', title: 'الحضور والانصراف', description: 'تسجيل بداية ونهاية الدوام.' },
-  { key: 'applications', label: 'طلبات الانضمام', title: 'طلبات الانضمام', description: 'التقديم ومراجعة الطلبات.' },
-  { key: 'finance', label: 'البنك والميزانية', title: 'البنك والميزانية', description: 'الأرصدة والتحويلات والميزانية.' },
-  { key: 'fleet', label: 'الأسطول', title: 'الأسطول', description: 'عرض المركبات وإضافتها.' },
-  { key: 'server', label: 'إدارة السيرفر والرتب', title: 'إدارة السيرفر والرتب', description: 'إنشاء الأقسام والقنوات وإدارة الرتب.' },
-  { key: 'design', label: 'التصميم', title: 'التصميم', description: 'الصورة والألوان والزخرفة.' },
-  { key: 'services', label: 'خدمات الأعضاء', title: 'خدمات الأعضاء', description: 'التذاكر والتفعيل والهويات والاستدعاءات والترحيب.' },
-  { key: 'rules', label: 'قوانين القطاعات', title: 'قوانين القطاعات', description: 'إضافة وتعديل وعرض ونشر قوانين كل قطاع.' },
-  { key: 'logs', label: 'السجلات والتجربة', title: 'السجلات والتجربة', description: 'السجلات ومعاينة الأوامر.' }
-];
+const PUBLISH_SECTIONS = CONTROL_SECTIONS.map(item => ({
+  key:item.key, label:item.label, title:item.label, description:item.description
+}));
 
 const PUBLISH_ACTIONS = {
-  staff: { title: 'الموظفون', actions: [['staff_add','تسجيل موظف'],['staff_view','عرض ملف موظف'],['staff_update','تعديل / ترقية موظف'],['staff_remove','إنهاء خدمة موظف']] },
-  org: { title: 'الهيكل الإداري', actions: [['org_refresh','عرض الهيكل الإداري'],['rank_groups_create_all','إنشاء جميع مجموعات الرتب دفعة واحدة'],['sector_add','إضافة قطاع'],['rank_group_add','إضافة عنوان رئيسي للرتب'],['rank_add','إضافة عدة رتب دفعة واحدة'],['rank_group_delete','حذف مجموعة رتب كاملة'],['rank_header_color','تغيير لون العناوين الرئيسية'],['rank_group_color','تغيير لون رتب عنوان كامل']] },
-  attendance: { title: 'الحضور والانصراف', actions: [['clock_in','تسجيل حضور'],['clock_out','تسجيل انصراف']] },
-  trips: { title: 'الرحلات والتقارير', actions: [['trip_create','إنشاء رحلة جديدة'],['trip_finish','إنهاء رحلة وكتابة التقرير'],['trip_history','سجل الرحلات'],['trip_channels_setup','إعداد قنوات الرحلات'],['gang_manage','إدارة العصابات']] },
-  applications: { title: 'طلبات الانضمام', actions: [['apply_open','تقديم طلب انضمام'],['applications_view','مراجعة الطلبات']] },
-  finance: { title: 'البنك والميزانية', actions: [['bank_balance_btn','عرض رصيدي'],['bank_transfer_btn','تحويل رصيد'],['bank_add_btn','إضافة رصيد'],['bank_deduct_btn','خصم رصيد'],['budget_view_btn','عرض الميزانية'],['budget_add_btn','إيداع للميزانية'],['budget_spend_btn','تسجيل مصروف']] },
-  fleet: { title: 'الأسطول', actions: [['fleet_list_btn','عرض المركبات'],['fleet_add_btn','إضافة مركبة']] },
-  server: { title: 'إدارة السيرفر والرتب', actions: [['rank_groups_create_all','إنشاء جميع مجموعات الرتب دفعة واحدة'],['discord_role_create','إضافة عدة رتب دفعة واحدة'],['rank_group_delete','حذف مجموعة رتب كاملة'],['roles_configure','تحديد صلاحيات وظهور الرتب'],['role_edit','تعديل اسم ولون رتبة'],['role_group','توحيد لون عدة رتب'],['rank_group_color','تغيير لون رتب عنوان كامل'],['server_structure_btn','إنشاء قسم وقنواته'],['channel_create','إنشاء قناة']] },
-  design: { title: 'التصميم', actions: [['panel_image','تغيير صورة اللوحات'],['panel_style','تغيير الألوان والزخرفة']] },
-  services: { title: 'الخدمات والبطاقات الرسمية', actions: [['tickets_panel','إعداد ونشر التذاكر'],['activation_panel','نشر لوحة التفعيل'],['activation_review','مراجعة طلبات التفعيل'],['identity_panel','لوحة الهويات'],['world_panel','المركز المدني والبطاقات'],['world_identity_create','إنشاء هوية'],['world_identity_view','عرض هوياتي'],['world_identity_search','البحث عن هوية'],['world_card_issue','إصدار بطاقة'],['world_license_request','طلب رخصة'],['world_license_issue','إصدار رخصة'],['world_license_view','عرض الرخص'],['world_review_channel','قناة مراجعة الطلبات'],['world_audit','سجل المعاملات'],['world_activity_add','إضافة معاملة'],['world_property_add','إضافة ملكية'],['world_rescue_request','طلب إنعاش'],['world_more_services','المزيد من الخدمات'],['summons_create','إرسال استدعاء'],['welcome_setup','إعداد الترحيب']] },
-  rules: { title: 'قوانين القطاعات', actions: [['sector_rules_edit','إضافة / تعديل قوانين قطاع'],['sector_rules_view','عرض قوانين قطاع'],['sector_rules_publish','نشر قوانين قطاع']] },
-  logs: { title: 'السجلات', actions: [['logs_view','عرض السجلات'],['cia_test_mode','تجربة أوامر البوت']] }
+  staff: { title:'الموظفون', actions:[['staff_add','تسجيل موظف'],['staff_view','عرض ملف موظف'],['staff_update','تعديل / ترقية موظف'],['staff_remove','إنهاء خدمة موظف']] },
+  sectors: { title:'القطاعات', actions:[['sector_add','إضافة قطاع']] },
+  org: { title:'الرتب والعناوين', actions:[['org_refresh','عرض الهيكل الإداري'],['rank_groups_create_all','إنشاء جميع مجموعات الرتب دفعة واحدة'],['rank_group_add','إضافة عنوان رئيسي للرتب'],['rank_add','إضافة عدة رتب دفعة واحدة'],['rank_group_delete','حذف مجموعة رتب كاملة'],['rank_header_color','تغيير لون العناوين الرئيسية'],['rank_group_color','تغيير لون رتب عنوان كامل']] },
+  trips: { title:'الرحلات والتقارير', actions:[['trip_create','إنشاء رحلة جديدة'],['trip_finish','إنهاء رحلة وكتابة التقرير'],['trip_history','سجل الرحلات'],['trip_channels_setup','إعداد قنوات الرحلات'],['gang_manage','إدارة العصابات']] },
+  attendance: { title:'الحضور والانصراف', actions:[['clock_in','تسجيل حضور'],['clock_out','تسجيل انصراف']] },
+  applications: { title:'طلبات الانضمام', actions:[['apply_open','تقديم طلب انضمام'],['applications_view','مراجعة الطلبات']] },
+  bank: { title:'البنك', actions:[['bank_balance_btn','عرض رصيدي'],['bank_transfer_btn','تحويل رصيد'],['bank_add_btn','إضافة رصيد'],['bank_deduct_btn','خصم رصيد']] },
+  budget: { title:'الميزانية', actions:[['budget_view_btn','عرض الميزانية'],['budget_add_btn','إيداع للميزانية'],['budget_spend_btn','تسجيل مصروف']] },
+  fleet: { title:'المركبات والمعارض', actions:[['fleet_list_btn','عرض المركبات'],['fleet_add_btn','إضافة مركبة']] },
+  server: { title:'السيرفر والرتب والقنوات', actions:[['rank_groups_create_all','إنشاء مجموعات الرتب'],['discord_role_create','إنشاء رتب Discord'],['rank_group_delete','حذف مجموعة رتب'],['roles_configure','تحديد صلاحيات وظهور الرتب'],['role_edit','تعديل اسم ولون رتبة'],['role_group','توحيد لون عدة رتب'],['rank_group_color','تغيير لون رتب عنوان كامل'],['server_structure_btn','إنشاء قسم وقنواته'],['channel_create','إنشاء قناة']] },
+  design: { title:'التصميم', actions:[['panel_image','تغيير صورة اللوحات'],['panel_style','تغيير الألوان والزخرفة']] },
+  identity: { title:'الهويات', actions:[['identity_panel','لوحة الهويات'],['world_panel','المركز المدني والبطاقات'],['world_identity_create','إنشاء هوية'],['world_identity_view','عرض هوياتي'],['world_identity_search','البحث عن هوية'],['world_card_issue','إصدار بطاقة'],['world_license_request','طلب رخصة'],['world_license_issue','إصدار رخصة'],['world_license_view','عرض الرخص'],['world_review_channel','قناة مراجعة الطلبات'],['world_audit','سجل المعاملات'],['world_activity_add','إضافة معاملة'],['world_property_add','إضافة ملكية'],['world_rescue_request','طلب إنعاش'],['world_more_services','المزيد من الخدمات']] },
+  tickets: { title:'التذاكر والتفعيل', actions:[['tickets_panel','إعداد ونشر التذاكر'],['activation_panel','نشر لوحة التفعيل'],['activation_review','مراجعة طلبات التفعيل'],['summons_create','إرسال استدعاء'],['welcome_setup','إعداد الترحيب']] },
+  laws: { title:'القوانين العامة', actions:[['general_rules_view','عرض القوانين العامة'],['general_rules_edit','تعديل القوانين العامة'],['general_rules_publish','نشر القوانين العامة']] },
+  sector_rules: { title:'قوانين القطاعات', actions:[['sector_rules_edit','إضافة / تعديل قوانين قطاع'],['sector_rules_view','عرض قوانين قطاع'],['sector_rules_publish','نشر قوانين قطاع']] },
+  fingerprint: { title:'التبصيم', actions:[] },
+  logs: { title:'السجلات', actions:[['logs_view','عرض السجلات'],['cia_test_mode','تجربة أوامر البوت']] }
 };
 
 const ACTION_VISUALS = {
@@ -184,7 +183,7 @@ const ACTION_VISUALS = {
   discord_role_create:['🎭',ButtonStyle.Success], roles_configure:['🔐',ButtonStyle.Primary], role_edit:['✏️',ButtonStyle.Secondary], role_group:['🎨',ButtonStyle.Secondary], server_structure_btn:['🗂️',ButtonStyle.Success], channel_create:['#️⃣',ButtonStyle.Success],
   panel_image:['🖼️',ButtonStyle.Secondary], panel_style:['✨',ButtonStyle.Secondary],
   tickets_panel:['🎫',ButtonStyle.Primary], activation_panel:['🔑',ButtonStyle.Success], activation_review:['📥',ButtonStyle.Primary], identity_panel:['🪪',ButtonStyle.Primary], world_panel:['🏢',ButtonStyle.Primary], world_identity_create:['🪪',ButtonStyle.Success], world_identity_view:['👤',ButtonStyle.Primary], world_identity_search:['🔎',ButtonStyle.Secondary], world_card_issue:['💳',ButtonStyle.Success], world_license_request:['📄',ButtonStyle.Primary], world_license_issue:['📜',ButtonStyle.Success], world_license_view:['🗃️',ButtonStyle.Primary], world_review_channel:['📨',ButtonStyle.Secondary], world_audit:['📑',ButtonStyle.Secondary], world_activity_add:['➕',ButtonStyle.Success], world_property_add:['🏠',ButtonStyle.Success], world_rescue_request:['🚑',ButtonStyle.Danger], world_more_services:['➕',ButtonStyle.Primary], summons_create:['📣',ButtonStyle.Primary], welcome_setup:['👋',ButtonStyle.Secondary],
-  sector_rules_edit:['✏️',ButtonStyle.Primary], sector_rules_view:['📖',ButtonStyle.Secondary], sector_rules_publish:['📢',ButtonStyle.Success], logs_view:['📜',ButtonStyle.Primary], cia_test_mode:['🧪',ButtonStyle.Secondary]
+  general_rules_view:['📖',ButtonStyle.Primary], general_rules_edit:['✏️',ButtonStyle.Secondary], general_rules_publish:['📢',ButtonStyle.Success], sector_rules_edit:['✏️',ButtonStyle.Primary], sector_rules_view:['📖',ButtonStyle.Secondary], sector_rules_publish:['📢',ButtonStyle.Success], logs_view:['📜',ButtonStyle.Primary], cia_test_mode:['🧪',ButtonStyle.Secondary]
 };
 function sectionActionRows(key) {
   const section = PUBLISH_ACTIONS[key];
