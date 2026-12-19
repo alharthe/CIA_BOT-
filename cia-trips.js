@@ -25,11 +25,16 @@ module.exports = function registerCIATrips(client) {
       db = blank();
     }
   }
+  let saveQueue = Promise.resolve();
   function save() {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    const temp = FILE + '.tmp';
-    fs.writeFileSync(temp, JSON.stringify(db, null, 2));
-    fs.renameSync(temp, FILE);
+    const snapshot = JSON.stringify(db, null, 2);
+    saveQueue = saveQueue.then(async () => {
+      await fs.promises.mkdir(path.dirname(FILE), { recursive: true });
+      const temp = FILE + '.' + process.pid + '.tmp';
+      await fs.promises.writeFile(temp, snapshot);
+      await fs.promises.rename(temp, FILE);
+    }).catch(error => console.error('CIA trips save failed:', error));
+    return saveQueue;
   }
   function isAdmin(i) {
     return Boolean(i.memberPermissions?.has(PermissionFlagsBits.Administrator) ||
