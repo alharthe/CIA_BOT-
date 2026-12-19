@@ -322,12 +322,12 @@ module.exports = function registerCIAFeatures(client) {
         ];
     const photo = await sharp(photoBuffer).rotate().resize(390, 500, {fit:'cover', position:'north'}).png().toBuffer();
     const rows = fields.map(([label, value, isName], index) => {
-      const y = 245 + index * (isIdentity ? 68 : 104);
+      const y = 300 + index * (isIdentity ? 58 : 104);
       const text = esc(value);
-      const fontSize = isName ? 30 : 30;
+      const fontSize = isName ? 28 : 27;
       const fitText = String(value ?? '—').length > 28 ? ' textLength="625" lengthAdjust="spacingAndGlyphs"' : '';
-      return '<text x="510" y="' + y + '" text-anchor="start" direction="ltr" unicode-bidi="embed" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="600" letter-spacing="2" fill="#c9a85f">' + esc(label) + '</text>' +
-        '<text x="510" y="' + (y + 38) + '" text-anchor="start" direction="ltr" unicode-bidi="embed" font-family="Arial, Helvetica, sans-serif" font-size="' + fontSize + '" font-weight="bold" fill="#f6f1e5"' + fitText + '>' + text + '</text>' +
+      return '<text x="510" y="' + y + '" text-anchor="start" direction="ltr" unicode-bidi="embed" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" letter-spacing="1.5" fill="#e2c477">' + esc(label) + '</text>' +
+        '<text x="510" y="' + (y + 38) + '" text-anchor="start" direction="ltr" unicode-bidi="embed" font-family="Arial, Helvetica, sans-serif" font-size="' + fontSize + '" font-weight="bold" fill="#ffffff"' + fitText + '>' + text + '</text>' +
         '<path d="M510 ' + (y + 52) + ' H1135" stroke="#51452c" stroke-width="1.5"/>';
     }).join('');
     const svg = Buffer.from(
