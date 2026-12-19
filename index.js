@@ -159,7 +159,7 @@ function sectionActionRows(key) {
   for (let i = 0; i < section.actions.length; i += 5) {
     rows.push(row(...section.actions.slice(i, i + 5).map(([id, label]) => {
       const visual = ACTION_VISUALS[id] || ['▪️',ButtonStyle.Secondary];
-      return button(id, label, visual[1], visual[0]);
+      return button('cia_publish_action_' + id, label, visual[1], visual[0]);
     })));
   }
   rows.push(row(button('cia_section_back_' + key, '↩ العودة للأقسام', ButtonStyle.Secondary, '◀️')));
@@ -591,21 +591,24 @@ client.on('interactionCreate', async interaction => {
     }
 
     if (interaction.isButton() && interaction.customId === 'cia_more') {
-      const menu = new StringSelectMenuBuilder().setCustomId('cia_category_select').setPlaceholder('اضغط هنا لاختيار القسم').addOptions([
-        { label: 'الموظفون', value: 'staff', description: 'إدارة ملفات الموظفين والترقيات' },
-        { label: 'الهيكل الإداري والقطاعات والرتب', value: 'org', description: 'إضافة القطاعات والعناوين والرتب وتغيير لون العناوين' },
-        { label: '✈️ الرحلات والتقارير', value: 'trips', description: 'إنهاء الرحلات وحفظ تقارير الجهات وإدارة العصابات' },
-        { label: 'الحضور والانصراف', value: 'attendance', description: 'تسجيل بداية ونهاية الدوام' },
-        { label: 'طلبات الانضمام', value: 'applications', description: 'التقديم ومراجعة الطلبات' },
-        { label: 'البنك والميزانية', value: 'finance', description: 'الأرصدة والتحويلات والميزانية' },
-        { label: 'الأسطول', value: 'fleet', description: 'عرض المركبات وإضافتها' },
-        { label: 'إدارة السيرفر والرتب', value: 'server', description: 'إنشاء الأقسام والقنوات وإدارة الرتب' },
-        { label: 'التصميم', value: 'design', description: 'الصورة والألوان والزخرفة' },
-        { label: 'خدمات الأعضاء', value: 'services', description: 'التذاكر والتفعيل والهويات والاستدعاءات والترحيب' },
-        { label: 'قوانين القطاعات', value: 'rules', description: 'إضافة وتعديل وعرض ونشر قوانين كل قطاع' },
-        { label: 'السجلات والتجربة', value: 'logs', description: 'السجلات ومعاينة الأوامر' }
-      ]);
-      return interaction.update({ embeds: [panelEmbed('مركز التحكم — الأقسام', 'هذه القائمة المستطيلة تعرض أقسام C.I.A. اختر قسمًا لتظهر قائمة أوامره.')], components: [row(menu)] });
+      const categoryRows = [];
+      for (let i = 0; i < PUBLISH_SECTIONS.length; i += 4) {
+        categoryRows.push(row(...PUBLISH_SECTIONS.slice(i, i + 4).map(section =>
+          button('cia_category_' + section.key, section.label, ButtonStyle.Secondary, '📂')
+        )));
+      }
+      return interaction.update({
+        embeds: [panelEmbed('مركز التحكم — الأقسام', 'اختر القسم الرئيسي لفتح إمبده الخاص، ثم اختر الأمر الصغير الذي تريد نشره.')],
+        components: categoryRows
+      });
+    }
+
+    if (interaction.isButton() && interaction.customId.startsWith('cia_category_')) {
+      const key = interaction.customId.slice('cia_category_'.length);
+      const selected = PUBLISH_ACTIONS[key];
+      if (!selected) return interaction.reply({ content: 'القسم غير متاح.', ephemeral: true });
+      const embed = panelEmbed('لوحة القسم / ' + selected.title, 'اختر الأمر الصغير الذي تريد نشره. بعد اختياره ستحدد قناة النشر.');
+      return interaction.update({ embeds: [embed], components: sectionActionRows(key) });
     }
 
     if (interaction.isButton() && interaction.customId === 'cia_publish_setup') {
@@ -701,6 +704,69 @@ client.on('interactionCreate', async interaction => {
           (failed.length ? '\\nتعذر نشر: ' + failed.join('، ') : '') +
           '\\n\\n' + (published.length ? 'الأقسام: ' + published.join('، ') : '')
       });
+    }
+
+    if (interaction.isButton() && interaction.customId.startsWith('cia_publish_action_')) {
+      if (!adminOnly(interaction)) return interaction.reply({ content: 'نشر الأوامر مخصص للإدارة.', ephemeral: true });
+      const actionId = interaction.customId.slice('cia_publish_action_'.length);
+      let action = null, section = null;
+      for (const [key, group] of Object.entries(PUBLISH_ACTIONS)) {
+        const found = group.actions.find(item => item[0] === actionId);
+        if (found) { action = found; section = { key, title: group.title }; break; }
+      }
+      if (!action) return interaction.reply({ content: 'هذا الأمر غير موجود في قائمة النشر.', ephemeral: true });
+      const picker = new ChannelSelectMenuBuilder()
+        .setCustomId('cia_publish_action_channel_' + actionId)
+        .setPlaceholder('اختر القناة التي سينشر فيها: ' + action[1])
+        .setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+        .setMinValues(1).setMaxValues(1);
+      return interaction.reply({
+        ephemeral: true,
+        embeds: [panelEmbed('اختيار قناة النشر', 'الأمر: **' + action[1] + '**\\nالقسم: **' + section.title + '**\\nاختر القناة التي تريد نشر إمبد هذا الأمر فيها.')],
+        components: [row(picker)]
+      });
+    }
+
+    if (interaction.isChannelSelectMenu() && interaction.customId.startsWith('cia_publish_action_channel_')) {
+      if (!adminOnly(interaction)) return interaction.reply({ content: 'نشر الأوامر مخصص للإدارة.', ephemeral: true });
+      const actionId = interaction.customId.slice('cia_publish_action_channel_'.length);
+      let action = null, section = null;
+      for (const [key, group] of Object.entries(PUBLISH_ACTIONS)) {
+        const found = group.actions.find(item => item[0] === actionId);
+        if (found) { action = found; section = group; break; }
+      }
+      const channel = interaction.guild.channels.cache.get(interaction.values[0]);
+      if (!action || !channel || ![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(channel.type)) {
+        return interaction.reply({ content: 'الأمر أو القناة المحددة غير صالحة.', ephemeral: true });
+      }
+      db.settings.publishActionMessages = db.settings.publishActionMessages || {};
+      const previous = db.settings.publishActionMessages[actionId];
+      let message = null;
+      if (previous && previous.channelId === channel.id) {
+        try { message = await channel.messages.fetch(previous.messageId); } catch {}
+      }
+      const visual = ACTION_VISUALS[actionId] || ['▪️', ButtonStyle.Secondary];
+      const payload = {
+        embeds: [panelEmbed(action[1], 'هذه لوحة مستقلة لأمر **' + action[1] + '** ضمن قسم **' + section.title + '**.\\nاضغط الزر بالأسفل لبدء الإجراء. صلاحيات الإدارة تُطبق تلقائياً على الأوامر الإدارية.')],
+        components: [row(button(actionId, action[1], visual[1], visual[0]))]
+      };
+      if (message) {
+        await message.edit(payload);
+      } else {
+        message = await channel.send(payload);
+        if (previous && previous.channelId !== channel.id) {
+          const oldChannel = interaction.guild.channels.cache.get(previous.channelId);
+          if (oldChannel) {
+            try { const oldMessage = await oldChannel.messages.fetch(previous.messageId); await oldMessage.delete(); } catch {}
+          }
+        }
+      }
+      db.settings.publishActionMessages[actionId] = { channelId: channel.id, messageId: message.id };
+      db.settings.publishChannels = db.settings.publishChannels || {};
+      db.settings.publishChannels[actionId] = channel.id;
+      saveDb();
+      logAction(interaction.user.id, 'نشر أو تحديث أمر مستقل', action[1] + ' — #' + channel.name);
+      return interaction.reply({ content: 'تم نشر إمبد **' + action[1] + '** في ' + channel + '. ويمكن تحديثه لاحقاً دون تكرار.', ephemeral: true });
     }
 
     if (interaction.isButton() || (interaction.isStringSelectMenu() && interaction.customId === 'cia_action_select')) {
