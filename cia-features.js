@@ -165,10 +165,11 @@ module.exports = function registerCIAFeatures(client) {
             return i.showModal(m);
           }
           ticket.status = 'مغلقة'; ticket.closedBy = i.user.id; ticket.closedAt = new Date().toISOString();
+          await i.deferUpdate();
           await i.channel.permissionOverwrites.edit(ticket.ownerId, { SendMessages: false }).catch(() => {});
           await i.channel.setName(('closed-' + i.channel.name).slice(0, 100)).catch(() => {});
           save();
-          return i.reply({ content: 'تم إغلاق التذكرة. بقيت القناة محفوظة للمراجعة.', ephemeral: false });
+          return i.editReply({ content: 'تم إغلاق التذكرة. بقيت القناة محفوظة للمراجعة.', components: [] });
         }
       }
 
@@ -191,8 +192,9 @@ module.exports = function registerCIAFeatures(client) {
             embeds: [embed('نظام الهويات', 'أنشئ أكثر من هوية، وأدخل رابط صورة قراند داخل النموذج. كل طلب يُرسل للخاص وسجل الإدارة، ولا تصبح الهوية سارية إلا بعد اعتمادها.')],
             components: [row(btn('world_identity_create', 'إنشاء هوية', ButtonStyle.Success), btn('world_identity_view', 'هوياتي', ButtonStyle.Secondary))]
           };
+          await i.deferReply({ephemeral:true});
           await channel.send(payload);
-          return i.reply({ content: 'تم نشر اللوحة في ' + channel + '.', ephemeral: true });
+          return i.editReply({ content: 'تم نشر اللوحة في ' + channel + '.' });
         }
         if (id === 'xf_welcome_channel') {
           if (!adminOnly(i)) return;
@@ -259,11 +261,12 @@ module.exports = function registerCIAFeatures(client) {
           if (!admin(i)) return i.reply({ content: 'هذا الإجراء مخصص للإدارة.', ephemeral: true });
           const targetId = i.fields.getTextInputValue('target_id').trim();
           if (!validId(targetId)) return i.reply({ content: 'معرّف الموظف غير صحيح.', ephemeral: true });
+          await i.deferReply({ephemeral:true});
           let member;
-          try { member = await i.guild.members.fetch(targetId); } catch { return i.reply({ content: 'لم يتم العثور على الموظف داخل السيرفر.', ephemeral: true }); }
+          try { member = await i.guild.members.fetch(targetId); } catch { return i.editReply({ content: 'لم يتم العثور على الموظف داخل السيرفر.' }); }
           await i.channel.permissionOverwrites.edit(member.id, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true });
           ticket.assignedTo = member.id; ticket.transferredBy = i.user.id; save();
-          return i.reply({ content: 'تم تحويل التذكرة وإضافة ' + member + ' إلى القناة.', ephemeral: true });
+          return i.editReply({ content: 'تم تحويل التذكرة وإضافة ' + member + ' إلى القناة.' });
         }
       }
     } catch (error) {
