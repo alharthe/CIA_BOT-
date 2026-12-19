@@ -143,7 +143,7 @@ const PUBLISH_ACTIONS = {
   licenses: { title:'الرخص', actions:[['world_license_request','طلب رخصة'],['world_license_issue','إصدار رخصة'],['world_license_view','عرض الرخص']] },
   tickets: { title:'التذاكر', actions:[['tickets_panel','نشر لوحة التذاكر']] },
   activation: { title:'التفعيل', actions:[['activation_panel','نشر لوحة التفعيل'],['activation_review','مراجعة طلبات التفعيل']] },
-  laws: { title:'القوانين العامة', actions:[['general_rules_view','عرض القوانين العامة'],['general_rules_edit','تعديل القوانين العامة'],['general_rules_publish','نشر القوانين العامة']] },
+  laws: { title:'القوانين العامة وقوانين القطاعات', actions:[['general_rules_view','عرض القوانين العامة'],['general_rules_edit','تعديل القوانين العامة'],['general_rules_publish','نشر القوانين العامة'],['sector_rules_view','عرض قوانين القطاعات'],['sector_rules_edit','تعديل قوانين القطاعات'],['sector_rules_publish','نشر قوانين القطاعات']] },
   sector_rules: { title:'قوانين القطاعات', actions:[['sector_rules_edit','إضافة / تعديل قوانين قطاع'],['sector_rules_view','عرض قوانين قطاع'],['sector_rules_publish','نشر قوانين قطاع']] },
   fingerprint: { title:'التبصيم', actions:[['world_identity_search','البحث في سجل الهوية والبصمة']] },
   logs: { title:'السجلات العامة', actions:[['logs_view','عرض السجلات'],['world_audit','سجل معاملات الأنظمة']] },
@@ -487,9 +487,14 @@ client.on('interactionCreate', async interaction => {
       const titles = {trips:'الرحلات والتقارير', identity:'الهويات والبطاقات', tickets:'التذاكر', activation:'التفعيل', staff:'التوظيف والترقيات', sectors:'القطاعات', bank:command==='transfer'?'التحويلات المالية':'البنك والأرصدة', budget:'الميزانية', licenses:'الرخص', laws:'القوانين العامة وقوانين القطاعات'};
       const descriptions = {trips:'إدارة الرحلات الحالية وإنهاؤها وكتابة التقارير ومراجعة السجل وإعداد قنوات الرحلات.', identity:'إدارة الهويات والبطاقات وطلبات الإصدار والمراجعة.', tickets:'نشر لوحة التذاكر وفتح تذاكر الدعم وإدارتها.', activation:'نشر لوحة التفعيل ومراجعة طلبات الأعضاء.', staff:'استقبال طلبات الانضمام وتسجيل الموظفين وتعديل ملفاتهم وترقياتهم وإنهاء الخدمة.', sectors:'إضافة القطاعات واستعراضها.', bank:'عرض الأرصدة والتحويل والإضافة والخصم.', budget:'عرض الميزانية والإيداعات والمصروفات.', licenses:'طلب الرخص وإصدارها وعرض الرخص المعتمدة.', laws:'عرض القوانين العامة وقوانين القطاعات وإضافتها وتعديلها ونشرها.'};
       if (key === 'identity') return interaction.reply({ephemeral:true,...identityDashboardPayload()});
-      const actions = directSectionActionRows(key);
-      if (!actions.length) return interaction.reply({ephemeral:true,embeds:[panelEmbed(titles[key],descriptions[key])]});
-      return interaction.reply({ephemeral:true,embeds:[panelEmbed('لوحة '+titles[key],descriptions[key])],components:actions});
+      let actionRows = directSectionActionRows(key);
+      if (command === 'bank') {
+        const actions = PUBLISH_ACTIONS.bank.actions.filter(([id]) => id !== 'bank_transfer_btn');
+        actionRows = actions.map(([id,label]) => { const visual=ACTION_VISUALS[id]||['▪️',ButtonStyle.Secondary]; return button(id,label,visual[1],visual[0]); }).reduce((rows, item, index) => { if(index%5===0) rows.push([]); rows[rows.length-1].push(item); return rows; }, []).map(items => row(...items));
+      }
+      if (command === 'transfer') actionRows = [row(button('bank_transfer_btn','تحويل رصيد',ButtonStyle.Primary,'↗️'))];
+      if (!actionRows.length) return interaction.reply({ephemeral:true,embeds:[panelEmbed(titles[key],descriptions[key])]});
+      return interaction.reply({ephemeral:true,embeds:[panelEmbed('لوحة '+titles[key],descriptions[key])],components:actionRows});
     }
 
     if (interaction.isChatInputCommand() && interaction.commandName === 'cia') {
