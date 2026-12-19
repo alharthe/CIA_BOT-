@@ -24,7 +24,7 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBit
 require('./cia-features')(client);
 require('./cia-rules')(client);
 require('./cia-trips')(client);
-const blankDb = () => ({ gangs: ['العصابات الأولى', 'العصابات الثانية', 'العصابات الثالثة'], tripReports: [], sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], rankGroups: [], staff: {}, attendance: {}, applications: [], logs: [], budgetBalance: 0, budgetTransactions: [], bankAccounts: {}, fleet: [], settings: { panelImage: '', panelColor: '#343434', rankHeaderColor: '#D6A642', glow: true, publishChannels: {}, publishMessages: {} }, roleGroups: [] });
+const blankDb = () => ({ gangs: ['العصابات الأولى', 'العصابات الثانية', 'العصابات الثالثة'], tripReports: [], sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], rankGroups: [], staff: {}, attendance: {}, applications: [], logs: [], budgetBalance: 0, budgetTransactions: [], bankAccounts: {}, fleet: [], settings: { panelImage: '', panelColor: '#C9A227', rankHeaderColor: '#D6A642', glow: true, publishChannels: {}, publishMessages: {} }, roleGroups: [] });
 let db = blankDb();
 const pendingRoleGroups = new Map();
 const pendingRoleCreations = new Map();
@@ -74,6 +74,8 @@ function loadDb() {
     if (fs.existsSync(DATA_FILE)) db = { ...blankDb(), ...JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')) };
     else saveDb();
     db.settings = db.settings || {};
+    // Migrate the previous charcoal default to the newly selected gold CIA accent.
+    if (db.settings.panelColor === '#343434') db.settings.panelColor = '#C9A227';
     db.settings.publishChannels = db.settings.publishChannels || {};
     db.settings.publishMessages = db.settings.publishMessages || {};
   } catch (e) {
@@ -98,34 +100,12 @@ function logAction(userId, action, detail = '') {
   db.logs = db.logs.slice(0, 100);
   saveDb();
 }
-function logSectionAction(sectionKey, userId, action, detail = '') {
-  db.sectionLogs = db.sectionLogs || {};
-  db.sectionLogs[sectionKey] = db.sectionLogs[sectionKey] || [];
-  const at = new Date().toISOString();
-  db.sectionLogs[sectionKey].unshift({ userId, action, detail, at });
-  db.sectionLogs[sectionKey] = db.sectionLogs[sectionKey].slice(0, 100);
-  db.logs = db.logs || [];
-  db.logs.unshift({ userId, action: '[' + sectionKey + '] ' + action, detail, at });
-  db.logs = db.logs.slice(0, 100);
-  // Do not block Discord's 3-second interaction acknowledgement on synchronous volume I/O.
-  setImmediate(() => {
-    try { saveDb(); }
-    catch (error) { console.error('Deferred section log save failed:', error); }
-  });
-}
-function canAccessSection(member, sectionKey) {
-  if (isAdmin(member)) return true;
-  const allowed = db.settings?.sectionRoles?.[sectionKey] || [];
-  return allowed.some(roleId => member?.roles?.cache?.has(roleId));
-}
+
+
 function canOpenControlPanel(member) {
   return isAdmin(member);
 }
-function sectionPermissionReply(interaction, sectionKey) {
-  if (canAccessSection(interaction.member, sectionKey)) return true;
-  safeReply(interaction, { content:'لا تملك صلاحية الوصول إلى هذا القسم.', ephemeral:true });
-  return false;
-}
+
 function isAdmin(member) {
   return Boolean(member?.permissions?.has(PermissionFlagsBits.Administrator) ||
     (ADMIN_ROLE_ID && member?.roles?.cache?.has(ADMIN_ROLE_ID)));
@@ -469,7 +449,7 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.isChatInputCommand() && interaction.commandName === 'cia') {
       if (!canOpenControlPanel(interaction.member)) {
-        return interaction.reply({ content: 'لا تملك صلاحية فتح مركز التحكم. اطلب من الإدارة إضافتك إلى رتب أحد الأقسام.', ephemeral: true });
+        return interaction.reply({ content: 'لا تملك صلاحية فتح مركز التحكم. هذا الأمر مخصص لإدارة C.I.A.', ephemeral: true });
       }
       const menu = new StringSelectMenuBuilder()
         .setCustomId('cia_main_section_select')
