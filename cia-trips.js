@@ -199,6 +199,10 @@ module.exports = function registerCIATrips(client) {
       console.error('CIA trips interaction error:', error);
       if (i.isRepliable() && !i.replied && !i.deferred) {
         i.reply({ content: 'تعذر تنفيذ إجراء الرحلات. راجع سجلات الاستضافة.', ephemeral: true }).catch(() => {});
+      } else if (i.isRepliable() && i.deferred) {
+        i.editReply({ content: 'تعذر إكمال إجراء الرحلات. تم تسجيل الخطأ في سجلات البوت.' }).catch(() => {});
+      } else if (i.isRepliable() && i.replied) {
+        i.followUp({ content: 'تعذر إكمال إجراء الرحلات. تم تسجيل الخطأ في سجلات البوت.', ephemeral: true }).catch(() => {});
       }
     }
   });
