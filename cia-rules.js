@@ -271,7 +271,7 @@ module.exports = function registerCIASectorRules(client) {
       if (i.isButton() && i.customId === 'cia_gr_view')
         return i.reply({ ephemeral: true, embeds: [generalPageEmbed(0)], components: generalViewComponents(0) });
 
-      if (i.isButton() && /^cia_gr_view_page_\\d+$/.test(i.customId)) {
+      if (i.isButton() && /^cia_gr_view_page_\d+$/.test(i.customId)) {
         const page = Number(i.customId.slice('cia_gr_view_page_'.length));
         if (!Number.isInteger(page) || page < 0 || page >= generalPageCount()) return i.reply({ content: 'انتهت صلاحية الصفحة. افتح القوانين مجددًا.', ephemeral: true });
         return i.update({ embeds: [generalPageEmbed(page)], components: generalViewComponents(page) });
