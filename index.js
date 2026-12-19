@@ -680,11 +680,7 @@ client.on('interactionCreate', async interaction => {
       if (id === 'server_full_setup_cancel') {
         return interaction.update({ content: 'تم الإلغاء. لم يتم تغيير أي قناة.', embeds: [], components: [] });
       }
-      if (id === 'trip_finish') {
-        if (!adminOnly(interaction)) return;
-        const active = db.tripReports || [];
-        return interaction.reply({ content: 'استخدم قائمة الرحلات لاختيار الرحلة الحالية وإنهائها.', ephemeral: true });
-      }
+      if (id === 'trip_finish') return; // Handled by cia-trips.js
       if (id === 'gang_manage') {
         if (!adminOnly(interaction)) return;
         const modal = new ModalBuilder().setCustomId('gang_manage_modal').setTitle('🏴 إدارة العصابات');
