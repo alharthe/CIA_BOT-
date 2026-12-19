@@ -137,7 +137,8 @@ const CONTROL_SECTIONS = [
   { key:'rescues', label:'الإنعاشات', description:'إرسال طلبات الإنعاش ومراجعة الحالات المفتوحة.' },
   { key:'deeds', label:'العقارات والصكوك', description:'إدارة العقارات وطلبات الشراء وعرض الصكوك.' },
   { key:'announcements', label:'الإعلانات والتعميمات', description:'نشر تعميم في قناة تختارها وإرسال الاستدعاءات وإعداد الترحيب.' },
-  { key:'warehouse', label:'المستودعات', description:'إضافة الأصناف إلى المستودع وعرض المخزون وصرف الكميات.' }
+  { key:'warehouse', label:'المستودعات', description:'إضافة الأصناف إلى المستودع وعرض المخزون وصرف الكميات.' },
+  { key:'server_admin', label:'إدارة سيرفر Discord', description:'إدارة رتب Discord والقنوات والأقسام والمجموعات والصلاحيات من لوحة واحدة.' }
 ];
 const PUBLISH_SECTIONS = CONTROL_SECTIONS.map(item => ({
   key:item.key, label:item.label, title:item.label, description:item.description
@@ -163,7 +164,8 @@ const PUBLISH_ACTIONS = {
   rescues: { title:'الإنعاشات', actions:[['world_rescue_request','طلب إنعاش'],['world_rescue_queue','طلبات الإنعاش']] },
   deeds: { title:'العقارات والصكوك', actions:[['world_property_add','إضافة عقار'],['world_property_list','عرض العقارات'],['world_property_buy','طلب شراء عقار'],['world_my_deeds','عرض صكوكي']] },
   announcements: { title:'الإعلانات والتعميمات', actions:[['announcement_send','نشر تعميم'],['summons_create','إرسال استدعاء'],['welcome_setup','إعداد الترحيب']] },
-  warehouse: { title:'المستودعات', actions:[['warehouse_view','عرض المخزون'],['warehouse_add','إضافة صنف'],['warehouse_remove','صرف كمية']] }
+  warehouse: { title:'المستودعات', actions:[['warehouse_view','عرض المخزون'],['warehouse_add','إضافة صنف'],['warehouse_remove','صرف كمية']] },
+  server_admin: { title:'إدارة سيرفر Discord', actions:[['server_menu','فتح إدارة الرتب والقنوات والأقسام']] }
 };
 
 const ACTION_VISUALS = {
@@ -176,7 +178,7 @@ const ACTION_VISUALS = {
   apply_open:['📝',ButtonStyle.Success], applications_view:['📨',ButtonStyle.Primary],
   bank_balance_btn:['💳',ButtonStyle.Primary], bank_transfer_btn:['↗️',ButtonStyle.Primary], bank_add_btn:['➕',ButtonStyle.Success], bank_deduct_btn:['➖',ButtonStyle.Danger], budget_view_btn:['📊',ButtonStyle.Primary], budget_add_btn:['💰',ButtonStyle.Success], budget_spend_btn:['🧾',ButtonStyle.Secondary],
   fleet_list_btn:['🚘',ButtonStyle.Primary], fleet_add_btn:['➕',ButtonStyle.Success],
-  discord_role_create:['🎭',ButtonStyle.Success], roles_configure:['🔐',ButtonStyle.Primary], role_edit:['✏️',ButtonStyle.Secondary], role_group:['🎨',ButtonStyle.Secondary], server_structure_btn:['🗂️',ButtonStyle.Success], channel_create:['#️⃣',ButtonStyle.Success],
+  server_menu:['🛠️',ButtonStyle.Primary], discord_role_create:['🎭',ButtonStyle.Success], roles_configure:['🔐',ButtonStyle.Primary], role_edit:['✏️',ButtonStyle.Secondary], role_group:['🎨',ButtonStyle.Secondary], server_structure_btn:['🗂️',ButtonStyle.Success], channel_create:['#️⃣',ButtonStyle.Success],
   panel_image:['🖼️',ButtonStyle.Secondary], panel_style:['✨',ButtonStyle.Secondary],
   tickets_panel:['🎫',ButtonStyle.Primary], activation_panel:['🔑',ButtonStyle.Success], activation_review:['📥',ButtonStyle.Primary], identity_panel:['🪪',ButtonStyle.Primary], world_panel:['🏢',ButtonStyle.Primary], world_identity_create:['🪪',ButtonStyle.Success], world_identity_view:['👤',ButtonStyle.Primary], world_identity_search:['🔎',ButtonStyle.Secondary], world_card_issue:['💳',ButtonStyle.Success], world_license_request:['📄',ButtonStyle.Primary], world_license_issue:['📜',ButtonStyle.Success], world_license_view:['🗃️',ButtonStyle.Primary], world_review_channel:['📨',ButtonStyle.Secondary], world_audit:['📑',ButtonStyle.Secondary], world_activity_add:['➕',ButtonStyle.Success], world_property_add:['🏠',ButtonStyle.Success], world_rescue_request:['🚑',ButtonStyle.Danger], world_more_services:['➕',ButtonStyle.Primary], summons_create:['📣',ButtonStyle.Primary], welcome_setup:['👋',ButtonStyle.Secondary],
   general_rules_view:['📖',ButtonStyle.Primary], general_rules_edit:['✏️',ButtonStyle.Secondary], general_rules_publish:['📢',ButtonStyle.Success], sector_rules_edit:['✏️',ButtonStyle.Primary], sector_rules_view:['📖',ButtonStyle.Secondary], sector_rules_publish:['📢',ButtonStyle.Success], logs_view:['📜',ButtonStyle.Primary], cia_test_mode:['🧪',ButtonStyle.Secondary]
@@ -385,39 +387,6 @@ const commands = [
   new SlashCommandBuilder().setName('design').setDescription('تخصيص صورة وألوان إمبدات البوت')
     .addSubcommand(s => s.setName('image').setDescription('تغيير صورة اللوحات'))
     .addSubcommand(s => s.setName('style').setDescription('تغيير لون وزخرفة اللوحات')),
-  new SlashCommandBuilder().setName('server').setDescription('إدارة أقسام السيرفر')
-    .addSubcommand(s => s.setName('create-structure').setDescription('إنشاء قسم وقنواته دفعة واحدة'))
-    .addSubcommand(s => s.setName('delete-category').setDescription('حذف قسم').addChannelOption(o => o.setName('category').setDescription('القسم المطلوب حذفه').addChannelTypes(ChannelType.GuildCategory).setRequired(true))),
-  new SlashCommandBuilder().setName('channels').setDescription('إدارة قنوات السيرفر')
-    .addSubcommand(s => s.setName('create').setDescription('إنشاء قناة')
-      .addStringOption(o => o.setName('name').setDescription('اسم القناة').setRequired(true))
-      .addStringOption(o => o.setName('type').setDescription('نوع القناة').setRequired(true).addChoices({name:'كتابية',value:'text'},{name:'صوتية',value:'voice'}))
-      .addChannelOption(o => o.setName('category').setDescription('القسم الذي توضع فيه القناة').addChannelTypes(ChannelType.GuildCategory).setRequired(false)))
-    .addSubcommand(s => s.setName('delete').setDescription('حذف قناة')
-      .addChannelOption(o => o.setName('channel').setDescription('القناة المطلوب حذفها').setRequired(true))),
-  new SlashCommandBuilder().setName('roles').setDescription('إدارة رتب Discord')
-    .addSubcommand(s => s.setName('create').setDescription('إنشاء رتبة')
-      .addStringOption(o => o.setName('name').setDescription('اسم الرتبة').setRequired(true))
-      .addStringOption(o => o.setName('color').setDescription('لون HEX مثل #C9A227').setRequired(true)))
-    .addSubcommand(s => s.setName('delete').setDescription('حذف رتبة')
-      .addRoleOption(o => o.setName('role').setDescription('الرتبة').setRequired(true)))
-    .addSubcommand(s => s.setName('edit').setDescription('تعديل اسم ولون رتبة')
-      .addRoleOption(o => o.setName('role').setDescription('الرتبة').setRequired(true))
-      .addStringOption(o => o.setName('name').setDescription('الاسم الجديد').setRequired(true))
-      .addStringOption(o => o.setName('color').setDescription('اللون الجديد HEX').setRequired(true)))
-    .addSubcommand(s => s.setName('assign').setDescription('إسناد رتبة لعضو')
-      .addUserOption(o => o.setName('member').setDescription('العضو').setRequired(true))
-      .addRoleOption(o => o.setName('role').setDescription('الرتبة').setRequired(true)))
-    .addSubcommand(s => s.setName('unassign').setDescription('سحب رتبة من عضو')
-      .addUserOption(o => o.setName('member').setDescription('العضو').setRequired(true))
-      .addRoleOption(o => o.setName('role').setDescription('الرتبة').setRequired(true)))
-    .addSubcommand(s => s.setName('move').setDescription('تغيير ترتيب رتبة')
-      .addRoleOption(o => o.setName('role').setDescription('الرتبة').setRequired(true))
-      .addIntegerOption(o => o.setName('position').setDescription('الترتيب الجديد').setRequired(true).setMinValue(1)))
-    .addSubcommand(s => s.setName('group').setDescription('توحيد لون مجموعة رتب')
-      .addStringOption(o => o.setName('name').setDescription('اسم المجموعة').setRequired(true))
-      .addStringOption(o => o.setName('color').setDescription('اللون HEX').setRequired(true))
-      .addStringOption(o => o.setName('role_ids').setDescription('معرفات الرتب مفصولة بفواصل').setRequired(true).setMaxLength(500))),
   new SlashCommandBuilder().setName('ranks').setDescription('إدارة الرتب الوظيفية الداخلية')
     .addSubcommand(s => s.setName('list').setDescription('عرض الرتب الوظيفية'))
     .addSubcommand(s => s.setName('add').setDescription('إضافة رتب وظيفية'))
@@ -1136,7 +1105,7 @@ client.on('interactionCreate', async interaction => {
       }
       if (id === 'server_menu') {
         if (!adminOnly(interaction)) return;
-        return interaction.reply({ephemeral:true,embeds:[panelEmbed('إدارة السيرفر','إنشاء قسم مع عدة قنوات، أو إنشاء قناة منفردة، وإدارة رتب ديسكورد من لوحة القطاعات والرتب.')],components:[row(button('discord_role_create','➕ إضافة عدة رتب',ButtonStyle.Success),button('rank_group_delete','🗑️ حذف مجموعة رتب',ButtonStyle.Danger)),row(button('roles_configure','صلاحيات وظهور الرتب',ButtonStyle.Primary)),row(button('server_structure_btn','إنشاء قسم وقنواته',ButtonStyle.Secondary),button('channel_create','إنشاء قناة',ButtonStyle.Primary))]});
+        return interaction.reply({ephemeral:true,embeds:[panelEmbed('إدارة سيرفر Discord','كل إدارة السيرفر من هنا: إنشاء الرتب وتعديلها وتجميع ألوانها، ضبط صلاحياتها، وإنشاء الأقسام والقنوات.')],components:[row(button('discord_role_create','➕ إنشاء رتب',ButtonStyle.Success),button('role_edit','✏️ تعديل رتبة',ButtonStyle.Secondary),button('role_group','🎨 تجميع ألوان الرتب',ButtonStyle.Primary)),row(button('rank_group_delete','🗑️ حذف مجموعة رتب',ButtonStyle.Danger),button('rank_group_color','🌈 لون مجموعة',ButtonStyle.Secondary),button('role_color_existing','تلوين رتبة موجودة',ButtonStyle.Secondary)),row(button('roles_configure','🔐 صلاحيات وظهور الرتب',ButtonStyle.Primary),button('server_structure_btn','🗂️ إنشاء قسم وقنواته',ButtonStyle.Secondary)),row(button('channel_create','➕ إنشاء قناة',ButtonStyle.Primary),button('rank_header_color','🎨 لون عناوين الرتب',ButtonStyle.Secondary))]});
       }
       if (id === 'design_menu') {
         if (!adminOnly(interaction)) return;
