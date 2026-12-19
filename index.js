@@ -24,8 +24,20 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBit
 require('./cia-features')(client);
 require('./cia-rules')(client);
 require('./cia-trips')(client);
-const blankDb = () => ({ gangs: ['العصابات الأولى', 'العصابات الثانية', 'العصابات الثالثة'], tripReports: [], sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], rankGroups: [], staff: {}, attendance: {}, applications: [], logs: [], budgetBalance: 0, budgetTransactions: [], bankAccounts: {}, fleet: [], warehouse: [], settings: { panelImage: '', panelColor: '#C9A227', rankHeaderColor: '#D6A642', glow: true, publishChannels: {}, publishMessages: {} }, roleGroups: [] });
+const blankDb = () => ({ gangs: ['العصابات الأولى', 'العصابات الثانية', 'العصابات الثالثة'], tripReports: [], sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], rankGroups: [], staff: {}, attendance: {}, applications: [], logs: [], budgetBalance: 0, budgetTransactions: [], bankAccounts: {}, fleet: [], warehouse: [], settings: { panelImage: '', panelColor: '#C9A227', rankHeaderColor: '#D6A642', glow: true, publishChannels: {}, publishMessages: {}, buttonLabels: {} }, roleGroups: [] });
 let db = blankDb();
+const BUTTON_LABEL_DEFAULTS = {
+  ticketOpen:'فتح تذكرة', ticketClaim:'استلام التذكرة', ticketTransfer:'تحويل التذكرة', ticketClose:'إغلاق التذكرة',
+  sectorAdd:'إضافة قطاع', sectorList:'عرض القطاعات',
+  applicationApply:'التقديم على الوظيفة', applicationReview:'مراجعة طلبات التقديم', applicationApprove:'قبول', applicationReject:'رفض',
+  activationApply:'طلب تفعيل', activationReview:'مراجعة طلبات التفعيل', activationApprove:'قبول', activationReject:'رفض'
+};
+client.ciaButtonLabel = (key, fallback) => String(db.settings?.buttonLabels?.[key] || BUTTON_LABEL_DEFAULTS[key] || fallback || '').slice(0, 80);
+function actionButtonLabel(id, fallback) {
+  const keys = {sector_add:'sectorAdd',sector_list:'sectorList',apply_open:'applicationApply',applications_view:'applicationReview'};
+  const key = keys[id];
+  return key ? client.ciaButtonLabel(key, fallback) : fallback;
+}
 const pendingRoleGroups = new Map();
 const pendingRoleCreations = new Map();
 const pendingRankAdds = new Map();
@@ -79,6 +91,7 @@ function loadDb() {
     if (db.settings.panelColor === '#343434') db.settings.panelColor = '#C9A227';
     db.settings.publishChannels = db.settings.publishChannels || {};
     db.settings.publishMessages = db.settings.publishMessages || {};
+    db.settings.buttonLabels = { ...BUTTON_LABEL_DEFAULTS, ...(db.settings.buttonLabels || {}) };
   } catch (e) {
     console.error('Database load failed:', e);
     db = blankDb();
@@ -175,7 +188,7 @@ function sectionActionRows(key) {
   for (let i = 0; i < section.actions.length; i += 5) {
     rows.push(row(...section.actions.slice(i, i + 5).map(([id, label]) => {
       const visual = ACTION_VISUALS[id] || ['▪️',ButtonStyle.Secondary];
-      return button('cia_publish_action_' + key + '_' + id, label, visual[1], visual[0]);
+      return button('cia_publish_action_' + key + '_' + id, actionButtonLabel(id, label), visual[1], visual[0]);
     })));
   }
   rows.push(row(button('cia_section_back_' + key, '↩ العودة للأقسام', ButtonStyle.Secondary, '◀️')));
@@ -188,7 +201,7 @@ function directSectionActionRows(key) {
   for (let i=0;i<section.actions.length;i+=5) {
     rows.push(row(...section.actions.slice(i,i+5).map(([id,label])=>{
       const visual=ACTION_VISUALS[id]||['▪️',ButtonStyle.Secondary];
-      return button(id,label,visual[1],visual[0]);
+      return button(id,actionButtonLabel(id,label),visual[1],visual[0]);
     })));
   }
   return rows;
@@ -348,6 +361,11 @@ function adminOnly(interaction) {
 }
 
 const commands = [
+  new SlashCommandBuilder().setName('button-labels').setDescription('تخصيص أسماء أزرار اللوحات والطلبات')
+    .addSubcommand(x => x.setName('tickets').setDescription('تغيير أزرار التذاكر'))
+    .addSubcommand(x => x.setName('sectors').setDescription('تغيير أزرار القطاعات'))
+    .addSubcommand(x => x.setName('applications').setDescription('تغيير أزرار التوظيف والقبول والرفض'))
+    .addSubcommand(x => x.setName('activation').setDescription('تغيير أزرار التفعيل والقبول والرفض')),
   new SlashCommandBuilder().setName('cia').setDescription('فتح مركز التحكم الإداري العام للاستخبارات المركزية'),
   new SlashCommandBuilder().setName('trips').setDescription('فتح لوحة الرحلات والتقارير الخاصة'),
   new SlashCommandBuilder().setName('identities').setDescription('فتح لوحة الهويات والبطاقات'),
@@ -474,6 +492,21 @@ client.on('interactionCreate', async interaction => {
     }
   }
   try {
+    if (interaction.isChatInputCommand() && interaction.commandName === 'button-labels') {
+      if (!adminOnly(interaction)) return;
+      const category = interaction.options.getSubcommand();
+      const fields = {
+        tickets: [['ticketOpen','زر فتح التذكرة'],['ticketClaim','زر استلام التذكرة'],['ticketTransfer','زر تحويل التذكرة'],['ticketClose','زر إغلاق التذكرة']],
+        sectors: [['sectorAdd','زر إضافة قطاع'],['sectorList','زر عرض القطاعات']],
+        applications: [['applicationApply','زر التقديم على الوظيفة'],['applicationReview','زر مراجعة الطلبات'],['applicationApprove','زر قبول الطلب'],['applicationReject','زر رفض الطلب']],
+        activation: [['activationApply','زر طلب التفعيل'],['activationReview','زر مراجعة طلبات التفعيل'],['activationApprove','زر قبول التفعيل'],['activationReject','زر رفض التفعيل']]
+      }[category];
+      if (!fields) return interaction.reply({content:'الفئة غير معروفة.',ephemeral:true});
+      const modal = new ModalBuilder().setCustomId('button_labels_modal_' + category).setTitle('تخصيص أزرار ' + ({tickets:'التذاكر',sectors:'القطاعات',applications:'التوظيف',activation:'التفعيل'}[category]));
+      modal.addComponents(...fields.map(([key,label]) => row(new TextInputBuilder().setCustomId(key).setLabel(label).setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(80).setValue(client.ciaButtonLabel(key, BUTTON_LABEL_DEFAULTS[key])))));
+      return interaction.showModal(modal);
+    }
+
     if (interaction.isChatInputCommand() && interaction.commandName === 'add-money') {
       if (!isAdmin(interaction.member)) return interaction.reply({content:'ليس لديك صلاحية استخدام أمر إضافة الرصيد.',ephemeral:true});
       const selectedUser = interaction.options.getUser('member', true);
@@ -1642,7 +1675,7 @@ client.on('interactionCreate', async interaction => {
       const app=db.applications.find(x=>x.id===interaction.values[0]);
       if(!app) return interaction.reply({content:'هذا الطلب لم يعد متاحًا.',ephemeral:true});
       const embed=panelEmbed('مراجعة طلب انضمام','**المتقدم:** <@'+app.userId+'>\n**الشخصية:** '+app.character+'\n**عمر الشخصية:** '+app.age+'\n**سبب التقديم:** '+app.reason+'\n**الحالة:** '+app.status);
-      return interaction.reply({ephemeral:true,embeds:[embed],components:[row(button('app_decide_approve_'+app.id,'قبول',ButtonStyle.Success),button('app_decide_reject_'+app.id,'رفض',ButtonStyle.Danger))]});
+      return interaction.reply({ephemeral:true,embeds:[embed],components:[row(button('app_decide_approve_'+app.id,client.ciaButtonLabel('applicationApprove','قبول'),ButtonStyle.Success),button('app_decide_reject_'+app.id,client.ciaButtonLabel('applicationReject','رفض'),ButtonStyle.Danger))]});
     }
 
 
@@ -1681,6 +1714,26 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.isModalSubmit()) {
       const id = interaction.customId;
+      if (id.startsWith('button_labels_modal_')) {
+        if (!adminOnly(interaction)) return;
+        const category = id.slice('button_labels_modal_'.length);
+        const keys = {
+          tickets:['ticketOpen','ticketClaim','ticketTransfer','ticketClose'],
+          sectors:['sectorAdd','sectorList'],
+          applications:['applicationApply','applicationReview','applicationApprove','applicationReject'],
+          activation:['activationApply','activationReview','activationApprove','activationReject']
+        }[category];
+        if (!keys) return interaction.reply({content:'فئة الأزرار غير صالحة.',ephemeral:true});
+        db.settings.buttonLabels = db.settings.buttonLabels || {};
+        for (const key of keys) {
+          const value = interaction.fields.getTextInputValue(key).trim();
+          if (!value) return interaction.reply({content:'لا يمكن ترك اسم زر فارغًا.',ephemeral:true});
+          db.settings.buttonLabels[key] = value;
+        }
+        saveDb();
+        logAction(interaction.user.id,'تخصيص أسماء الأزرار',category);
+        return interaction.reply({content:'تم حفظ أسماء الأزرار. ستظهر في اللوحات عند نشرها أو تحديثها من جديد.',ephemeral:true});
+      }
       if (id === 'rank_group_color_input_modal') {
         if (!adminOnly(interaction)) return;
         const title = pendingRankGroupColor.get(interaction.user.id);
