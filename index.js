@@ -663,7 +663,17 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.isButton() || (interaction.isStringSelectMenu() && interaction.customId === 'cia_action_select')) {
       const id = interaction.isButton() ? interaction.customId : interaction.values[0];
-      if (id === 'world_more_services') {\n        return interaction.reply({ ephemeral: true, embeds: [panelEmbed('المزيد من الخدمات', 'الخدمات الإضافية للمركز المدني والعمليات المساندة.')], components: [\n          row(button('world_property_list', 'عرض الممتلكات'), button('world_property_buy', 'شراء ملكية'), button('world_rescue_queue', 'طلبات الإنعاش')),\n          row(button('world_publish', 'نشر لوحة الخدمات', ButtonStyle.Primary), button('cia_section_back_services', 'العودة إلى الخدمات'))\n        ] });\n      }\n      if (id === 'cia_publish_panel') {
+      if (id === 'world_more_services') {
+        return interaction.reply({
+          ephemeral: true,
+          embeds: [panelEmbed('المزيد من الخدمات', 'الخدمات الإضافية للمركز المدني والعمليات المساندة.')],
+          components: [
+            row(button('world_property_list', 'عرض الممتلكات'), button('world_property_buy', 'شراء ملكية'), button('world_rescue_queue', 'طلبات الإنعاش')),
+            row(button('world_publish', 'نشر لوحة الخدمات', ButtonStyle.Primary), button('cia_section_back_services', 'العودة إلى الخدمات'))
+          ]
+        });
+      }
+      if (id === 'cia_publish_panel') {
         if (!adminOnly(interaction)) return;
         const picker = new ChannelSelectMenuBuilder().setCustomId('cia_publish_channel').setPlaceholder('اختر قناة نشر لوحة C.I.A').setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement).setMinValues(1).setMaxValues(1);
         return interaction.reply({ ephemeral: true, embeds: [panelEmbed('نشر لوحة C.I.A', 'اختر القناة التي تريد نشر لوحة التحكم فيها.')], components: [row(picker)] });
