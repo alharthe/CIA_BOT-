@@ -91,6 +91,23 @@ function logAction(userId, action, detail = '') {
   db.logs = db.logs.slice(0, 100);
   saveDb();
 }
+function logSectionAction(sectionKey, userId, action, detail = '') {
+  db.sectionLogs = db.sectionLogs || {};
+  db.sectionLogs[sectionKey] = db.sectionLogs[sectionKey] || [];
+  db.sectionLogs[sectionKey].unshift({ userId, action, detail, at: new Date().toISOString() });
+  db.sectionLogs[sectionKey] = db.sectionLogs[sectionKey].slice(0, 100);
+  logAction(userId, '[' + sectionKey + '] ' + action, detail);
+}
+function canAccessSection(member, sectionKey) {
+  if (isAdmin(member)) return true;
+  const allowed = db.settings?.sectionRoles?.[sectionKey] || [];
+  return allowed.some(roleId => member?.roles?.cache?.has(roleId));
+}
+function sectionPermissionReply(interaction, sectionKey) {
+  if (canAccessSection(interaction.member, sectionKey)) return true;
+  safeReply(interaction, { content:'لا تملك صلاحية الوصول إلى هذا القسم.', ephemeral:true });
+  return false;
+}
 function isAdmin(member) {
   return Boolean(member?.permissions?.has(PermissionFlagsBits.Administrator) ||
     (ADMIN_ROLE_ID && member?.roles?.cache?.has(ADMIN_ROLE_ID)));
@@ -109,6 +126,14 @@ function panelEmbed(title, description) {
   if (db.settings?.panelImage) embed.setThumbnail(db.settings.panelImage);
   return embed;
 }
+const CONTROL_SECTIONS = [
+  { key:'staff', label:'الموظفون', description:'إدارة ملفات الموظفين والترقيات.' },
+  { key:'org', label:'الهيكل الإداري والقطاعات والرتب', description:'إضافة القطاعات والعناوين والرتب وتغيير ألوانها.' },
+  { key:'trips', label:'الرحلات والتقارير', description:'إنهاء الرحلات وحفظ تقارير الجهات وإدارة العصابات.' },
+  { key:'attendance', label:'الحضور والانصراف', description:'تسجيل بداية الدوام ونهايته.' },
+  { key:'applications', label:'طلبات الانضمام', description:'فتح التقديم ومراجعة الطلبات.' },
+  { key:'finance', label:'البنك والميزانية', description:'الأرصدة والتحويلات وإدارة الميزانية.' }
+];
 const PUBLISH_SECTIONS = [
   { key: 'staff', label: 'الموظفون', title: 'الموظفون', description: 'إدارة ملفات الموظفين والترقيات.' },
   { key: 'org', label: 'الهيكل الإداري والرتب', title: 'الهيكل الإداري والرتب', description: 'القطاعات والعناوين والرتب.' },
@@ -164,6 +189,19 @@ function sectionActionRows(key) {
   }
   rows.push(row(button('cia_section_back_' + key, '↩ العودة للأقسام', ButtonStyle.Secondary, '◀️')));
   return rows;
+}
+function sectionDashboardPayload(key) {
+  const section = CONTROL_SECTIONS.find(x => x.key === key);
+  const config = db.settings?.sectionRoles?.[key] || [];
+  const embed = panelEmbed(section?.label || 'القسم', section?.description || '')
+    .addFields(
+      { name:'صلاحيات القسم', value: config.length ? config.map(id => '<@&' + id + '>').join('، ') : 'مديرو السيرفر فقط حتى يتم تحديد رتب للقسم.', inline:false },
+      { name:'السجلات', value:'سجل مستقل لهذا القسم، لا يختلط بسجلات الأقسام الأخرى.', inline:false }
+    );
+  const menu = new StringSelectMenuBuilder().setCustomId('cia_main_section_select')
+    .setPlaceholder('الانتقال إلى قسم آخر')
+    .addOptions(CONTROL_SECTIONS.map(item => ({label:item.label,value:item.key,default:item.key===key})));
+  return { embeds:[embed], components:[...sectionActionRows(key), row(button('cia_section_logs_' + key,'سجل القسم',ButtonStyle.Secondary,'📑'),button('cia_section_permissions_' + key,'صلاحيات القسم',ButtonStyle.Secondary,'🔐')), row(menu)] };
 }
 function sectionLandingPayload(key) {
   const section = PUBLISH_SECTIONS.find(x => x.key === key);
@@ -303,21 +341,16 @@ client.on('interactionCreate', async interaction => {
       if (!isAdmin(interaction.member)) {
         return interaction.reply({ content: 'فتح مركز التحكم مخصص للإدارة.', ephemeral: true });
       }
-      const embed = panelEmbed('مركز القيادة والتحكم', 'مرحباً بك في نظام إدارة وكالة الاستخبارات المركزية.\nاختر القسم المطلوب للوصول إلى أدواته وإجراءاته.')
-        .addFields(
-          { name: '▰ إدارة الوكالة', value: 'الموظفون  •  الهيكل الإداري  •  الرتب  •  القطاعات', inline: false },
-          { name: '▰ العمليات اليومية', value: 'الرحلات  •  الحضور والانصراف  •  طلبات الانضمام', inline: false },
-          { name: '▰ الموارد والخدمات', value: 'البنك والميزانية  •  الأسطول  •  خدمات الأعضاء', inline: false },
-          { name: '▰ الإعدادات والرقابة', value: 'إدارة السيرفر  •  التصميم  •  القوانين  •  السجلات', inline: false }
-        );
-      return interaction.reply({
-        ephemeral: true,
-        embeds: [embed],
-        components: [
-          row(button('cia_more', 'عرض جميع الأقسام', ButtonStyle.Primary, '🗂️'), button('world_panel', 'الأنظمة المركزية', ButtonStyle.Secondary, '🏛️')),
-          row(button('cia_publish_setup', 'إعداد قنوات النشر', ButtonStyle.Secondary, '⚙️'), button('cia_publish_all', 'نشر / تحديث اللوحات', ButtonStyle.Success, '🚀'))
-        ]
-      });
+      const menu = new StringSelectMenuBuilder()
+        .setCustomId('cia_main_section_select')
+        .setPlaceholder('اختر القسم الذي تريد فتحه')
+        .addOptions(CONTROL_SECTIONS.map(section => ({
+          label: section.label,
+          value: section.key,
+          description: section.description.slice(0, 100)
+        })));
+      const embed = panelEmbed('مركز القيادة والتحكم', 'اختر أحد الأقسام الستة من القائمة المنسدلة. ستفتح لك لوحة مستقلة بصلاحيات وسجل خاصين بالقسم.');
+      return interaction.reply({ ephemeral:true, embeds:[embed], components:[row(menu)] });
     }
 
     if (interaction.isChatInputCommand() && ['server','channels','roles'].includes(interaction.commandName)) {
@@ -568,6 +601,42 @@ client.on('interactionCreate', async interaction => {
       return interaction.reply({ content: 'تم إرسال لوحة التحكم في ' + target + '.', ephemeral: true });
     }
 
+    if (interaction.isStringSelectMenu() && interaction.customId === 'cia_main_section_select') {
+      const key=interaction.values[0], section=CONTROL_SECTIONS.find(x=>x.key===key);
+      if (!section) return interaction.reply({content:'القسم غير متاح.',ephemeral:true});
+      if (!sectionPermissionReply(interaction,key)) return;
+      logSectionAction(key,interaction.user.id,'فتح القسم');
+      return interaction.update(sectionDashboardPayload(key));
+    }
+
+    if (interaction.isButton() && interaction.customId.startsWith('cia_section_permissions_')) {
+      if (!adminOnly(interaction)) return;
+      const key=interaction.customId.slice('cia_section_permissions_'.length);
+      if (!CONTROL_SECTIONS.some(x=>x.key===key)) return interaction.reply({content:'القسم غير متاح.',ephemeral:true});
+      const picker=new RoleSelectMenuBuilder().setCustomId('cia_section_roles_' + key).setPlaceholder('اختر الرتب المسموح لها بالقسم').setMinValues(0).setMaxValues(10);
+      return interaction.reply({ephemeral:true,embeds:[panelEmbed('صلاحيات القسم','اختر الرتب التي يسمح لها بدخول هذا القسم. اترك القائمة فارغة لمسؤولي السيرفر فقط.')],components:[row(picker)]});
+    }
+
+    if (interaction.isRoleSelectMenu() && interaction.customId.startsWith('cia_section_roles_')) {
+      if (!adminOnly(interaction)) return;
+      const key=interaction.customId.slice('cia_section_roles_'.length);
+      if (!CONTROL_SECTIONS.some(x=>x.key===key)) return interaction.reply({content:'القسم غير متاح.',ephemeral:true});
+      db.settings.sectionRoles=db.settings.sectionRoles||{};
+      db.settings.sectionRoles[key]=interaction.values;
+      saveDb();
+      logSectionAction(key,interaction.user.id,'تعديل صلاحيات القسم',interaction.values.join(',')||'مديرو السيرفر فقط');
+      return interaction.update({content:'تم حفظ صلاحيات قسم **'+CONTROL_SECTIONS.find(x=>x.key===key).label+'**.',embeds:[],components:[]});
+    }
+
+    if (interaction.isButton() && interaction.customId.startsWith('cia_section_logs_')) {
+      const key=interaction.customId.slice('cia_section_logs_'.length);
+      if (!CONTROL_SECTIONS.some(x=>x.key===key)) return interaction.reply({content:'القسم غير متاح.',ephemeral:true});
+      if (!sectionPermissionReply(interaction,key)) return;
+      const entries=(db.sectionLogs?.[key]||[]).slice(0,15);
+      const body=entries.map((entry,n)=>'**'+(n+1)+'.** <@'+entry.userId+'> — '+entry.action+'\\n'+(entry.detail||'بدون تفاصيل')+'\\n<t:'+Math.floor(new Date(entry.at).getTime()/1000)+':R>').join('\\n\\n');
+      return interaction.reply({ephemeral:true,embeds:[panelEmbed('سجل قسم '+CONTROL_SECTIONS.find(x=>x.key===key).label,body||'لا توجد عمليات مسجلة لهذا القسم بعد.')]});
+    }
+
     if (interaction.isStringSelectMenu() && interaction.customId === 'cia_category_select') {
       const key = interaction.values[0], selected = PUBLISH_ACTIONS[key];
       if (!selected) return interaction.reply({ content: 'القسم غير متاح.', ephemeral: true });
@@ -585,30 +654,24 @@ client.on('interactionCreate', async interaction => {
     }
 
     if (interaction.isButton() && interaction.customId.startsWith('cia_section_back_')) {
-      const key = interaction.customId.slice('cia_section_back_'.length), payload = sectionLandingPayload(key);
-      if (!payload) return interaction.reply({ content: 'القسم غير متاح.', ephemeral: true });
-      return interaction.update(payload);
+      const menu=new StringSelectMenuBuilder().setCustomId('cia_main_section_select').setPlaceholder('اختر القسم')
+        .addOptions(CONTROL_SECTIONS.map(section=>({label:section.label,value:section.key})));
+      return interaction.update({embeds:[panelEmbed('مركز القيادة والتحكم','اختر أحد الأقسام من القائمة المنسدلة.')],components:[row(menu)]});
     }
 
     if (interaction.isButton() && interaction.customId === 'cia_more') {
-      const categoryRows = [];
-      for (let i = 0; i < PUBLISH_SECTIONS.length; i += 4) {
-        categoryRows.push(row(...PUBLISH_SECTIONS.slice(i, i + 4).map(section =>
-          button('cia_category_' + section.key, section.label, ButtonStyle.Secondary, '📂')
-        )));
-      }
-      return interaction.update({
-        embeds: [panelEmbed('مركز التحكم — الأقسام', 'اختر القسم الرئيسي لفتح إمبده الخاص، ثم اختر الأمر الصغير الذي تريد نشره.')],
-        components: categoryRows
-      });
+      const menu=new StringSelectMenuBuilder().setCustomId('cia_main_section_select').setPlaceholder('اختر القسم الذي تريد فتحه')
+        .addOptions(CONTROL_SECTIONS.map(section=>({label:section.label,value:section.key,description:section.description.slice(0,100)})));
+      return interaction.update({embeds:[panelEmbed('مركز التحكم — الأقسام','اختر القسم من القائمة المنسدلة.')],components:[row(menu)]});
     }
 
     if (interaction.isButton() && interaction.customId.startsWith('cia_category_')) {
-      const key = interaction.customId.slice('cia_category_'.length);
-      const selected = PUBLISH_ACTIONS[key];
-      if (!selected) return interaction.reply({ content: 'القسم غير متاح.', ephemeral: true });
-      const embed = panelEmbed('لوحة القسم / ' + selected.title, 'اختر الأمر الصغير الذي تريد نشره. بعد اختياره ستحدد قناة النشر.');
-      return interaction.update({ embeds: [embed], components: sectionActionRows(key) });
+      const key=interaction.customId.slice('cia_category_'.length);
+      const section=CONTROL_SECTIONS.find(x=>x.key===key);
+      if (!section) return interaction.reply({content:'القسم غير متاح.',ephemeral:true});
+      if (!sectionPermissionReply(interaction,key)) return;
+      logSectionAction(key,interaction.user.id,'فتح القسم');
+      return interaction.update(sectionDashboardPayload(key));
     }
 
     if (interaction.isButton() && interaction.customId === 'cia_publish_setup') {
@@ -771,6 +834,11 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.isButton() || (interaction.isStringSelectMenu() && interaction.customId === 'cia_action_select')) {
       const id = interaction.isButton() ? interaction.customId : interaction.values[0];
+      const ownerSection=CONTROL_SECTIONS.find(section=>PUBLISH_ACTIONS[section.key]?.actions.some(action=>action[0]===id));
+      if (ownerSection) {
+        if (!sectionPermissionReply(interaction,ownerSection.key)) return;
+        logSectionAction(ownerSection.key,interaction.user.id,'تنفيذ '+(PUBLISH_ACTIONS[ownerSection.key].actions.find(action=>action[0]===id)?.[1]||id));
+      }
       if (id === 'world_more_services') {
         return interaction.reply({
           ephemeral: true,
