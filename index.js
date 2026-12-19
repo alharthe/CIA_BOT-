@@ -417,7 +417,7 @@ async function registerCommands() {
 client.on('messageCreate', async message => {
   if (message.author.bot || !message.guild || !message.content.trim().toLowerCase().startsWith('-add-money')) return;
   if (!isAdmin(message.member)) return message.reply('ليس لديك صلاحية استخدام أمر إضافة الرصيد.');
-  const parts = message.content.trim().split(/\\s+/);
+  const parts = message.content.trim().split(/\s+/);
   const target = message.mentions.members.first();
   if (parts.length !== 2 || !target) {
     return message.reply('الاستخدام الصحيح: `-add-money @member` ثم اختر المبلغ من القائمة.');
@@ -434,7 +434,7 @@ client.on('messageCreate', async message => {
     .setPlaceholder('اختر مبلغ الإضافة')
     .addOptions(options.map(([label,value]) => ({ label: label + ' نقطة', value })));
   return message.reply({
-    embeds: [panelEmbed('إضافة رصيد بنكي', 'العضو المستهدف: <@' + target.id + '>\\nاختر المبلغ المطلوب إضافته. الحد الأعلى للعملية الواحدة **5,000,000** نقطة.')],
+    embeds: [panelEmbed('إضافة رصيد بنكي', 'العضو المستهدف: <@' + target.id + '>\nاختر المبلغ المطلوب إضافته. الحد الأعلى للعملية الواحدة **5,000,000** نقطة.')],
     components: [row(menu)]
   });
 });
@@ -460,7 +460,7 @@ client.on('interactionCreate', async interaction => {
     saveDb();
     logAction(interaction.user.id,'إضافة رصيد بنكي',targetId+' — '+amount);
     return interaction.update({
-      embeds:[panelEmbed('تمت إضافة الرصيد','**العضو:** <@'+targetId+'>\\n**المبلغ المضاف:** '+amount.toLocaleString('en-US')+' نقطة\\n**الرصيد الجديد:** '+db.bankAccounts[targetId].toLocaleString('en-US')+' نقطة')],
+      embeds:[panelEmbed('تمت إضافة الرصيد','**العضو:** <@'+targetId+'>\n**المبلغ المضاف:** '+amount.toLocaleString('en-US')+' نقطة\n**الرصيد الجديد:** '+db.bankAccounts[targetId].toLocaleString('en-US')+' نقطة')],
       components:[]
     });
   }
