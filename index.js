@@ -94,9 +94,17 @@ function logAction(userId, action, detail = '') {
 function logSectionAction(sectionKey, userId, action, detail = '') {
   db.sectionLogs = db.sectionLogs || {};
   db.sectionLogs[sectionKey] = db.sectionLogs[sectionKey] || [];
-  db.sectionLogs[sectionKey].unshift({ userId, action, detail, at: new Date().toISOString() });
+  const at = new Date().toISOString();
+  db.sectionLogs[sectionKey].unshift({ userId, action, detail, at });
   db.sectionLogs[sectionKey] = db.sectionLogs[sectionKey].slice(0, 100);
-  logAction(userId, '[' + sectionKey + '] ' + action, detail);
+  db.logs = db.logs || [];
+  db.logs.unshift({ userId, action: '[' + sectionKey + '] ' + action, detail, at });
+  db.logs = db.logs.slice(0, 100);
+  // Do not block Discord's 3-second interaction acknowledgement on synchronous volume I/O.
+  setImmediate(() => {
+    try { saveDb(); }
+    catch (error) { console.error('Deferred section log save failed:', error); }
+  });
 }
 function canAccessSection(member, sectionKey) {
   if (isAdmin(member)) return true;
