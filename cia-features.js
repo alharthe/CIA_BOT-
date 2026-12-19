@@ -29,11 +29,16 @@ module.exports = function registerCIAFeatures(client) {
       data = blank();
     }
   }
+  let saveQueue = Promise.resolve();
   function save() {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    const tmp = FILE + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
-    fs.renameSync(tmp, FILE);
+    const snapshot = JSON.stringify(data, null, 2);
+    saveQueue = saveQueue.then(async () => {
+      await fs.promises.mkdir(path.dirname(FILE), { recursive: true });
+      const tmp = FILE + '.' + process.pid + '.tmp';
+      await fs.promises.writeFile(tmp, snapshot);
+      await fs.promises.rename(tmp, FILE);
+    }).catch(error => console.error('CIA features save failed:', error));
+    return saveQueue;
   }
   function admin(i) {
     return Boolean(i.memberPermissions?.has(PermissionFlagsBits.Administrator) ||
