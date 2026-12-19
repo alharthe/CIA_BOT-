@@ -1244,8 +1244,9 @@ client.on('interactionCreate', async interaction => {
         app.reviewedBy = interaction.user.id;
         app.reviewedAt = new Date().toISOString();
         saveDb(); logAction(interaction.user.id, approve ? 'قبول طلب انضمام' : 'رفض طلب انضمام', app.userId);
+        await interaction.deferReply({ephemeral:true});
         try { const applicant = await client.users.fetch(app.userId); await applicant.send('تم تحديث طلب انضمامك إلى C.I.A: **' + app.status + '**.'); } catch {}
-        return safeReply(interaction, { content: 'تم تحديث حالة الطلب إلى: **' + app.status + '**', ephemeral: true });
+        return interaction.editReply({ content: 'تم تحديث حالة الطلب إلى: **' + app.status + '**' });
       }
       if (id === 'logs_view') {
         if (!adminOnly(interaction)) return;
