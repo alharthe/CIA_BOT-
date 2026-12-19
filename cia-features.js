@@ -296,6 +296,46 @@ module.exports = function registerCIAFeatures(client) {
   });
 
 
+  const pendingWorldPhotos = new Map();
+  async function renderNightCityCard(photoBuffer, data, kind) {
+    const sharp = require('sharp'), size = 900;
+    const esc = v => String(v || '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const base = await sharp(photoBuffer).rotate().resize(size,size,{fit:'cover',position:sharp.strategy.attention}).png().toBuffer();
+    const isId = kind === 'identity', title = isId ? 'هــويــة' : 'رخصــة';
+    const fields = isId ? [['الاسم',data.name],['رقم الهوية',data.number],['البصمة',data.fingerprint],['الميلاد',data.birthDate+' - '+data.birthCity]] : [['الاسم',data.name],['نوع الرخصة',data.type],['رقم الرخصة',data.key],['الحالة',data.status]];
+    const rows = fields.map((v,n)=>'<text x="55" y="'+(665+n*48)+'" font-size="27" fill="#f7e7bf">'+esc(v[0])+': '+esc(v[1])+'</text>').join('');
+    const svg = Buffer.from('<svg width="900" height="900" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#080b12"/><stop offset="1" stop-color="#292015"/></linearGradient></defs><rect x="12" y="12" width="876" height="876" rx="42" fill="none" stroke="#c9a227" stroke-width="12"/><rect x="28" y="28" width="844" height="140" rx="28" fill="url(#g)"/><text x="450" y="83" text-anchor="middle" font-size="48" font-weight="bold" fill="#e7c46c">'+title+'</text><text x="450" y="128" text-anchor="middle" font-size="25" fill="#f5e6c5">NIGHT CITY • ROLEPLAY</text><rect x="28" y="610" width="844" height="262" rx="28" fill="url(#g)"/><rect x="45" y="625" width="810" height="232" rx="20" fill="none" stroke="#c9a227" stroke-width="2"/>'+rows+'</svg>');
+    return sharp(base).composite([{input:svg}]).png().toBuffer();
+  }
+  client.on('messageCreate', async message => {
+    try {
+      if (message.author.bot || !message.guild) return;
+      const pending = pendingWorldPhotos.get(message.author.id);
+      if (!pending || pending.guildId !== message.guild.id || pending.channelId !== message.channelId || pending.expires < Date.now()) return;
+      const file = message.attachments.find(x => x.contentType?.startsWith('image/') && x.size <= 8*1024*1024);
+      if (!file) return message.reply('أرسل صورة PNG أو JPG أو WEBP بحجم أقل من 8MB.');
+      const response = await fetch(file.url);
+      if (!response.ok) throw new Error('portrait download failed');
+      const buffer = Buffer.from(await response.arrayBuffer()), sharp = require('sharp'), meta = await sharp(buffer).metadata();
+      if (!['jpeg','png','webp'].includes(meta.format)) return message.reply('الصيغ المدعومة PNG وJPG وWEBP فقط.');
+      let data, kind;
+      if (pending.kind === 'identity') {
+        data = world.identities[pending.memberId]; if (!data) return;
+        data.portraitUrl = file.url; kind = 'identity';
+      } else {
+        const identity = world.identities[pending.memberId], member = await message.guild.members.fetch(pending.memberId);
+        const key='LIC-'+Date.now().toString().slice(-8);
+        data={key,name:identity?.name || member.user.username,type:pending.licenseType,status:'سارية'};
+        world.licenses[key]={key,memberId:pending.memberId,type:pending.licenseType,note:pending.licenseNote,portraitUrl:file.url,issuedBy:message.author.id,issuedAt:new Date().toISOString(),status:'سارية'};
+        kind='license';
+      }
+      const png = await renderNightCityCard(buffer,data,kind);
+      worldSave(); worldLog(message.author.id,'إصدار '+(kind==='identity'?'هوية':'رخصة')+' NIGHT CITY',kind==='identity'?data.number:data.key);
+      pendingWorldPhotos.delete(message.author.id);
+      return message.reply({content:'تم تجهيز بطاقة NIGHT CITY المربعة:',files:[{attachment:png,name:'night-city-'+kind+'.png'}]});
+    } catch (e) { console.error('NIGHT CITY card generation failed:',e); message.reply('تعذر تجهيز البطاقة. حاول بصورة أوضح.').catch(()=>{}); }
+  });
+
   // Shared RP identity, rescue, property deed and activity registry.
   const WORLD_FILE = process.env.CIA_WORLD_FILE || path.join(process.env.RAILWAY_PROJECT_ID ? '/data' : path.join(__dirname, 'data'), 'cia-world.json');
   const MEDIC_ROLE_ID = process.env.MEDIC_ROLE_ID || '';
@@ -370,8 +410,7 @@ module.exports = function registerCIAFeatures(client) {
           m.addComponents(
             worldRow(worldInput('full_name','الاسم الكامل الرباعي',TextInputStyle.Short,true,80)),
             worldRow(worldInput('birth_date','تاريخ الميلاد',TextInputStyle.Short,true,30)),
-            worldRow(worldInput('birth_city','مدينة الميلاد',TextInputStyle.Short,true,50)),
-            worldRow(worldInput('portrait_url','رابط صورة شخصية قراند',TextInputStyle.Short,true,300,'رابط صورة مباشر https://'))
+            worldRow(worldInput('birth_city','مدينة الميلاد',TextInputStyle.Short,true,50))
           );
           return i.showModal(m);
         }
@@ -521,13 +560,13 @@ module.exports = function registerCIAFeatures(client) {
         const id=i.customId;
         if (id==='world_identity_modal') {
           const name=i.fields.getTextInputValue('full_name').trim(), birthDate=i.fields.getTextInputValue('birth_date').trim();
-          const birthCity=i.fields.getTextInputValue('birth_city').trim(), portrait=i.fields.getTextInputValue('portrait_url').trim();
-          if (!worldUrl(portrait)) return i.reply({content:'رابط الصورة غير صالح؛ استخدم رابط صورة مباشر.',ephemeral:true});
+          const birthCity=i.fields.getTextInputValue('birth_city').trim();
           const number=worldId('ID-','identity',6), crypto=require('node:crypto');
           const fingerprint='FP-'+crypto.randomBytes(5).toString('hex').toUpperCase();
-          world.identities[i.user.id]={number,fingerprint,name,birthDate,birthCity,portraitUrl:portrait,active:true,createdAt:new Date().toISOString()};
-          worldLog(i.user.id,'إنشاء هوية مركزية',number+' — '+name);
-          return i.reply({ephemeral:true,embeds:[worldEmbed('تم إصدار الهوية',worldIdentityText(i.user.id),0xC9A227,portrait)]});
+          world.identities[i.user.id]={number,fingerprint,name,birthDate,birthCity,portraitUrl:'',active:true,createdAt:new Date().toISOString()};
+          worldSave(); worldLog(i.user.id,'إنشاء هوية NIGHT CITY',number+' — '+name);
+          pendingWorldPhotos.set(i.user.id,{kind:'identity',memberId:i.user.id,channelId:i.channelId,guildId:i.guildId,expires:Date.now()+10*60*1000});
+          return i.reply({ephemeral:true,content:'تم تسجيل بياناتك. أرسل صورة شخصية قراند كمرفق صورة في هذه القناة خلال 10 دقائق ليجهز البوت بطاقة هوية NIGHT CITY المربعة.'});
         }
         if (id==='world_identity_search_modal') {
           if (!adminOnly(i)) return;
@@ -549,10 +588,15 @@ module.exports = function registerCIAFeatures(client) {
           if (!adminOnly(i)) return;
           const uid=i.fields.getTextInputValue('member_id').trim();
           let member; try { member=await i.guild.members.fetch(uid); } catch { return i.reply({content:'لم يتم العثور على العضو.',ephemeral:true}); }
+          const identity=world.identities[uid];
+          if (!identity?.portraitUrl) {
+            pendingWorldPhotos.set(i.user.id,{kind:'license',memberId:uid,licenseType:i.fields.getTextInputValue('license_type').trim(),licenseNote:i.fields.getTextInputValue('license_note').trim(),channelId:i.channelId,guildId:i.guildId,expires:Date.now()+10*60*1000});
+            return i.reply({ephemeral:true,content:'أرسل صورة شخصية العضو كمرفق صورة في هذه القناة خلال 10 دقائق لإكمال رخصة NIGHT CITY.'});
+          }
           const key='LIC-'+Date.now().toString().slice(-8), license={key,memberId:uid,type:i.fields.getTextInputValue('license_type').trim(),
-            note:i.fields.getTextInputValue('license_note').trim(),issuedBy:i.user.id,issuedAt:new Date().toISOString(),status:'سارية'};
-          world.licenses[key]=license; worldLog(i.user.id,'إصدار رخصة RP',key+' — '+uid);
-          return i.reply({ephemeral:true,embeds:[worldEmbed('رخصة RP','**العضو:** '+member+'\n**النوع:** '+license.type+'\n**الرقم:** '+key+'\n**الحالة:** سارية')]});
+            note:i.fields.getTextInputValue('license_note').trim(),portraitUrl:identity.portraitUrl,issuedBy:i.user.id,issuedAt:new Date().toISOString(),status:'سارية'};
+          world.licenses[key]=license; worldLog(i.user.id,'إصدار رخصة NIGHT CITY',key+' — '+uid);
+          return i.reply({ephemeral:true,embeds:[worldEmbed('رخصة NIGHT CITY','**العضو:** '+member+'\n**النوع:** '+license.type+'\n**الرقم:** '+key+'\n**الحالة:** سارية',0xC9A227,identity.portraitUrl)]});
         }
         if (id.startsWith('world_rescue_media_')) {
           if (!worldMedic(i)) return i.reply({content:'هذا الإجراء مخصص للمسعفين.',ephemeral:true});
