@@ -637,7 +637,7 @@ module.exports = function registerCIAFeatures(client) {
       if (i.isModalSubmit()) {
         const id=i.customId;
         if (id==='world_identity_modal') {
-          const name=i.fields.getTextInputValue('full_name').trim(), age=i.fields.getTextInputValue('age').trim(), family=i.fields.getTextInputValue('family').trim(), birthField=i.fields.fields.map(row=>row.components).flat().find(field=>field.customId==='birth_date'||field.customId==='birth_city'), birthDate=(birthField?.value||'').trim(), portraitUrl=i.fields.getTextInputValue('portrait_url').trim();
+          const name=i.fields.getTextInputValue('full_name').trim(), age=i.fields.getTextInputValue('age').trim(), family=i.fields.getTextInputValue('family').trim(), birthField=i.fields.fields.get('birth_date')||i.fields.fields.get('birth_city'), birthDate=(birthField?.value||'').trim(), portraitUrl=i.fields.getTextInputValue('portrait_url').trim();
           if (!/^\d{1,3}$/.test(age) || Number(age)<1 || Number(age)>120) return i.reply({content:'العمر يجب أن يكون رقماً صحيحاً.',ephemeral:true});
 
           if (!worldPortraitUrl(portraitUrl)) return i.reply({content:'رابط الصورة غير صالح. استخدم رابط صورة مباشر من Discord يبدأ بـ HTTPS ومن cdn.discordapp.com أو media.discordapp.net.',ephemeral:true});
