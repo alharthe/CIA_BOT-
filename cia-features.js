@@ -366,7 +366,7 @@ module.exports = function registerCIAFeatures(client) {
       if (!reviewChannel) return message.reply('قناة مراجعة الطلبات غير مضبوطة. لم يُرسل الطلب؛ تواصل مع الإدارة.');
       req.identity.portraitUrl=file.url;
       const png=await renderCIACard(buffer,req.identity,'identity');
-      const reviewEmbed=worldEmbed('NEW IDENTITY APPLICATION — PERSONNEL RECORDS','**المتقدم:** <@'+req.userId+'>\n**رقم الطلب:** '+req.id+'\n**الاسم:** '+req.identity.name+'\n**رقم الهوية:** '+req.identity.number+'\n**العمر:** '+req.identity.age+'\n**أفراد العائلة:** '+req.identity.family+'\n**الحالة:** بانتظار تحقق الإدارة',0xC9A227);
+      const reviewEmbed=worldEmbed('NEW IDENTITY APPLICATION — PERSONNEL RECORDS','**APPLICANT:** <@'+req.userId+'>\n**REQUEST ID:** '+req.id+'\n**FULL NAME:** '+req.identity.name+'\n**IDENTITY NUMBER:** '+req.identity.number+'\n**AGE:** '+req.identity.age+'\n**FAMILY / HOUSEHOLD:** '+req.identity.family+'\n**STATUS:** PENDING REVIEW',0xC9A227);
       reviewEmbed.setImage('attachment://cia-identity.png');
       const review=await reviewChannel.send({embeds:[reviewEmbed],files:[{attachment:png,name:'cia-identity.png'}],components:[worldReviewButtons(req.id)]});
       req.status='بانتظار المراجعة'; req.reviewChannelId=reviewChannel.id; req.reviewMessageId=review.id; req.portraitUrl=file.url; req.cardUrl=review.attachments.first()?.url||null;
@@ -762,10 +762,10 @@ module.exports = function registerCIAFeatures(client) {
           await i.update({embeds:[worldEmbed(req.status==='مقبول'?'تم قبول الطلب':'تم رفض الطلب','**رقم الطلب:** '+requestId+'\n**العضو:** <@'+req.userId+'>\n**نوع الطلب:** '+(req.type==='identity'?'هوية':'رخصة')+'\n**المسؤول:** <@'+i.user.id+'>\n**القرار:** '+req.status,req.status==='مقبول'?0x2ECC71:0xE74C3C)],components:[]});
           const member=await i.guild.members.fetch(req.userId).catch(()=>null);
           if (member && req.status==='مقبول' && req.type==='identity') {
-            const cardEmbed=worldEmbed('IDENTITY APPROVED — PERSONNEL RECORDS','**رقم الهوية:** '+req.identity.number+'\n**الاسم:** '+req.identity.name+'\n**الحالة:** سارية',0x2ECC71,req.cardUrl||req.portraitUrl);
+            const cardEmbed=worldEmbed('IDENTITY APPROVED — PERSONNEL RECORDS','**IDENTITY NUMBER:** '+req.identity.number+'\n**FULL NAME:** '+req.identity.name+'\n**STATUS:** ACTIVE',0x2ECC71,req.cardUrl||req.portraitUrl);
             member.send({content:'Your C.I.A. identity application has been approved.',embeds:[cardEmbed]}).catch(()=>{});
           } else if (member && req.status==='مقبول' && req.type==='license') {
-            const cardEmbed=worldEmbed('C.I.A LICENSE APPROVED','**LICENSE NUMBER:** '+req.licenseKey+'\n**LICENSE TYPE:** '+req.license.type+'\n**STATUS:** ACTIVE,0x2ECC71);
+            const cardEmbed=worldEmbed('C.I.A LICENSE APPROVED','**LICENSE NUMBER:** '+req.licenseKey+'\n**LICENSE TYPE:** '+req.license.type+'\n**STATUS:** ACTIVE',0x2ECC71);
             try {
               const response=await fetch(req.portraitUrl);
               if (!response.ok) throw new Error('license portrait unavailable');
