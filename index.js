@@ -243,7 +243,7 @@ client.on('interactionCreate', async interaction => {
       return interaction.reply({
         ephemeral: true,
         embeds: [embed],
-        components: [row(button('cia_more', 'اضغط للمزيد', ButtonStyle.Secondary), button('cia_publish_setup', 'تحديد قنوات الأقسام', ButtonStyle.Secondary)), row(button('cia_publish_all', 'نشر جميع الأقسام', ButtonStyle.Primary))]
+        components: [row(button('cia_more', 'اضغط للمزيد', ButtonStyle.Secondary), button('world_panel', 'الأنظمة المركزية', ButtonStyle.Primary)), row(button('cia_publish_setup', 'تحديد قنوات الأقسام', ButtonStyle.Secondary), button('cia_publish_all', 'نشر جميع الأقسام', ButtonStyle.Primary))]
       });
     }
 
