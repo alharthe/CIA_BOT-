@@ -382,6 +382,23 @@ client.on('error', error => console.error('Discord client error:', error));
 process.on('unhandledRejection', error => console.error('Unhandled promise rejection:', error));
 
 client.on('interactionCreate', async interaction => {
+  // These interactions are owned by the dedicated feature modules below.
+  // Do not let the main panel router apply section permissions or acknowledge them first.
+  if (interaction.isButton() || interaction.isStringSelectMenu() ||
+      interaction.isChannelSelectMenu() || interaction.isModalSubmit()) {
+    const delegatedId = interaction.customId || '';
+    const delegated =
+      delegatedId.startsWith('trip_') ||
+      (delegatedId.startsWith('world_') && delegatedId !== 'world_more_services') ||
+      delegatedId.startsWith('xf_') ||
+      delegatedId.startsWith('ticket_') ||
+      delegatedId.startsWith('tickets_') ||
+      delegatedId.startsWith('activation_') ||
+      delegatedId.startsWith('identity_') ||
+      delegatedId.startsWith('summons_') ||
+      delegatedId.startsWith('welcome_');
+    if (delegated) return;
+  }
   try {
     if (interaction.isChatInputCommand() && interaction.commandName === 'cia') {
       if (!canOpenControlPanel(interaction.member)) {
