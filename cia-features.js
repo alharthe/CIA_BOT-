@@ -416,7 +416,7 @@ module.exports = function registerCIAFeatures(client) {
         if (id === 'world_identity_create') {
           const list = worldIdentityList(i.user.id);
           if (list.length >= 3) return i.reply({content:'وصلت إلى الحد الأقصى: 3 هويات لكل عضو.',ephemeral:true});
-          const pending = Object.values(world.requests || {}).some(r => r.userId === i.user.id && r.type === 'identity' && r.status === 'بانتظار الصورة أو المراجعة');
+          const pending = Object.values(world.requests || {}).some(r => r.userId === i.user.id && r.type === 'identity' && ['بانتظار الصورة أو المراجعة','بانتظار المراجعة'].includes(r.status));
           if (pending) return i.reply({content:'لديك طلب هوية قيد الإجراء بالفعل. انتظر مراجعة الإدارة.',ephemeral:true});
           const m = new ModalBuilder().setCustomId('world_identity_modal').setTitle('طلب هوية الأحوال المدنية');
           m.addComponents(worldRow(worldInput('full_name','الاسم الكامل',TextInputStyle.Short,true,80)),worldRow(worldInput('age','العمر',TextInputStyle.Short,true,3)),worldRow(worldInput('family','أفراد العائلة',TextInputStyle.Short,true,80)),worldRow(worldInput('birth_city','مدينة الميلاد',TextInputStyle.Short,true,50)));
@@ -426,6 +426,11 @@ module.exports = function registerCIAFeatures(client) {
           const list = worldIdentityList(i.user.id);
           if (!list.length) return i.reply({content:'لا توجد هوية مسجلة لك. أنشئ هويتك أولاً.',ephemeral:true});
           return i.reply({ephemeral:true,embeds:list.map((x,n)=>worldEmbed('الأحوال المدنية — NIGHT CITY | الهوية ' + (n+1),'**الاسم:** '+x.name+'\n**رقم الهوية:** '+x.number+'\n**العمر:** '+(x.age||'غير مسجل')+'\n**أفراد العائلة:** '+(x.family||'غير مسجل')+'\n**البصمة:** '+x.fingerprint+'\n**الحالة:** '+(x.active?'سارية':'موقوفة'),0xC9A227,x.portraitUrl)).slice(0,3)});
+        }
+        if (id === 'world_license_view') {
+          const licenses=Object.values(world.licenses).filter(x=>x.memberId===i.user.id);
+          if (!licenses.length) return i.reply({content:'لا توجد رخص معتمدة باسمك.',ephemeral:true});
+          return i.reply({ephemeral:true,embeds:licenses.slice(0,10).map(x=>worldEmbed('رخصة NIGHT CITY','**الرقم:** '+x.key+'\n**النوع:** '+x.type+'\n**رقم الهوية:** '+(x.identityNumber||'غير محدد')+'\n**الحالة:** '+x.status+'\n**تاريخ الإصدار:** '+new Date(x.issuedAt).toLocaleDateString('ar-SA'),0xC9A227,x.portraitUrl))});
         }
         if (id === 'world_license_request') {
           const list = worldIdentityList(i.user.id).filter(x => x.active && x.portraitUrl);
@@ -579,7 +584,8 @@ module.exports = function registerCIAFeatures(client) {
         const ch=i.guild.channels.cache.get(i.values[0]);
         if (!ch || ![ChannelType.GuildText,ChannelType.GuildAnnouncement].includes(ch.type)) return i.reply({content:'القناة غير صالحة.',ephemeral:true});
         await ch.send({embeds:[worldEmbed('الخدمات المركزية للأعضاء','أنشئ هويتك، اطلب الإنعاش، أو استعرض العقارات.')],
-          components:[worldRow(worldBtn('world_identity_create','طلب هوية',ButtonStyle.Success),worldBtn('world_identity_view','هوياتي'),worldBtn('world_license_request','طلب رخصة'),worldBtn('world_my_deeds','صكوكي')),
+          components:[worldRow(worldBtn('world_identity_create','طلب هوية',ButtonStyle.Success),worldBtn('world_identity_view','هوياتي'),worldBtn('world_license_request','طلب رخصة'),worldBtn('world_license_view','رخصي')),
+            worldRow(worldBtn('world_my_deeds','صكوكي')),
             worldRow(worldBtn('world_rescue_request','طلب إنعاش',ButtonStyle.Danger),worldBtn('world_property_list','عرض العقارات'),worldBtn('world_property_buy','طلب شراء'))]});
         return i.reply({content:'تم نشر لوحة الأعضاء في '+ch+'.',ephemeral:true});
       }
@@ -653,7 +659,15 @@ module.exports = function registerCIAFeatures(client) {
           worldSave(); worldLog(i.user.id,req.status==='مقبول'?'قبول طلب '+req.type:'رفض طلب '+req.type,requestId+' — '+req.userId);
           await i.update({embeds:[worldEmbed(req.status==='مقبول'?'تم قبول الطلب':'تم رفض الطلب','**رقم الطلب:** '+requestId+'\n**العضو:** <@'+req.userId+'>\n**نوع الطلب:** '+(req.type==='identity'?'هوية':'رخصة')+'\n**المسؤول:** <@'+i.user.id+'>\n**القرار:** '+req.status,req.status==='مقبول'?0x2ECC71:0xE74C3C)],components:[]});
           const member=await i.guild.members.fetch(req.userId).catch(()=>null);
-          if (member) member.send(req.status==='مقبول'?(req.type==='identity'?'تم اعتماد هويتك رقم '+req.identity.number+' في NIGHT CITY.':'تم اعتماد رخصتك رقم '+req.licenseKey+' في NIGHT CITY.'):'تم رفض طلبك رقم '+requestId+'. يمكنك التواصل مع الإدارة للاستفسار.').catch(()=>{});
+          if (member && req.status==='مقبول' && req.type==='identity') {
+            const cardEmbed=worldEmbed('تم اعتماد هويتك — الأحوال المدنية','**رقم الهوية:** '+req.identity.number+'\n**الاسم:** '+req.identity.name+'\n**الحالة:** سارية',0x2ECC71,req.cardUrl||req.portraitUrl);
+            member.send({content:'تم اعتماد هويتك في NIGHT CITY.',embeds:[cardEmbed]}).catch(()=>{});
+          } else if (member && req.status==='مقبول' && req.type==='license') {
+            const cardEmbed=worldEmbed('تم اعتماد رخصتك — NIGHT CITY','**رقم الرخصة:** '+req.licenseKey+'\n**النوع:** '+req.license.type+'\n**الحالة:** سارية',0x2ECC71,req.portraitUrl);
+            member.send({content:'تم اعتماد رخصتك في NIGHT CITY.',embeds:[cardEmbed]}).catch(()=>{});
+          } else if (member) {
+            member.send('تم رفض طلبك رقم '+requestId+'. يمكنك التواصل مع الإدارة للاستفسار.').catch(()=>{});
+          }
           return;
         }
         if (id.startsWith('world_rescue_media_')) {
