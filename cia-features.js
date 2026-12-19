@@ -101,13 +101,13 @@ module.exports = function registerCIAFeatures(client) {
         }
 
         if (id === 'identity_create') {
-          const m = new ModalBuilder().setCustomId('world_identity_modal').setTitle('طلب هوية الأحوال المدنية');
+          const m = new ModalBuilder().setCustomId('world_identity_modal').setTitle('C.I.A Identity Application');
           m.addComponents(
-            worldRow(worldInput('full_name','الاسم الكامل',TextInputStyle.Short,true,80)),
-            worldRow(worldInput('age','العمر',TextInputStyle.Short,true,3)),
-            worldRow(worldInput('family','أفراد العائلة',TextInputStyle.Short,true,80)),
-            worldRow(worldInput('birth_date','تاريخ الميلاد (يوم/شهر/سنة)',TextInputStyle.Short,true,20,'مثال: 15/08/2000')),
-            worldRow(worldInput('portrait_url','رابط الصورة (ضعه هنا)',TextInputStyle.Short,true,200,'الصق رابط صورة قراند المباشر هنا'))
+            worldRow(worldInput('full_name','Full Legal Name',TextInputStyle.Short,true,80)),
+            worldRow(worldInput('age','Age',TextInputStyle.Short,true,3)),
+            worldRow(worldInput('family','Family / Household',TextInputStyle.Short,true,80)),
+            worldRow(worldInput('birth_date','Date of Birth (DD/MM/YYYY)',TextInputStyle.Short,true,20,'Example: 15/08/2000')),
+            worldRow(worldInput('portrait_url','Portrait Image URL',TextInputStyle.Short,true,200,'Paste a direct HTTPS image URL'))
           );
           return i.showModal(m);
         }
@@ -299,22 +299,54 @@ module.exports = function registerCIAFeatures(client) {
 
   const pendingWorldPhotos = new Map();
   async function renderCIACard(photoBuffer, data, kind) {
-    const sharp=require('sharp'), size=1000;
-    const esc=v=>String(v??'—').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-    const isId=kind==='identity';
-    const title=isId?'IDENTITY CARD':'OFFICIAL LICENSE';
-    const subtitle=isId?'بطاقة هوية مدنية':'رخصة معتمدة';
-    const fields=isId
-      ? [['الاسم الكامل',data.name],['رقم الهوية',data.number],['العمر',data.age],['تاريخ الميلاد',data.birthDate],['العائلة',data.family],['البصمة الرقمية',data.fingerprint]]
-      : [['الاسم الكامل',data.name],['نوع الرخصة',data.type],['رقم الرخصة',data.key],['الحالة',data.status]];
-    const photo=await sharp(photoBuffer).rotate().resize(370,590,{fit:'cover',position:'north'}).png().toBuffer();
-    const rows=fields.map((v,n)=>{
-      const y=300+n*88;
-      return '<text x="930" y="'+y+'" text-anchor="end" direction="rtl" unicode-bidi="plaintext" font-family="Noto Sans Arabic, Noto Sans, DejaVu Sans, sans-serif" font-size="25" fill="#b9a16a">'+esc(v[0])+'</text><text x="930" y="'+(y+43)+'" text-anchor="end" direction="rtl" unicode-bidi="plaintext" font-family="Noto Sans Arabic, Noto Sans, DejaVu Sans, sans-serif" font-size="31" font-weight="bold" fill="#f6f1e5">'+esc(v[1])+'</text><path d="M480 '+(y+62)+' H930" stroke="#51452c" stroke-width="2"/>';
+    const sharp = require('sharp');
+    const width = 1200, height = 760;
+    const esc = value => String(value ?? '—').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+    const isIdentity = kind === 'identity';
+    const title = isIdentity ? 'IDENTITY CARD' : 'OFFICIAL LICENSE';
+    const subtitle = isIdentity ? 'PERSONNEL IDENTIFICATION' : 'LICENSE CERTIFICATE';
+    const fields = isIdentity
+      ? [
+          ['FULL NAME', data.name, true],
+          ['IDENTIFICATION NUMBER', data.number],
+          ['AGE', data.age],
+          ['DATE OF BIRTH', data.birthDate],
+          ['FAMILY / HOUSEHOLD', data.family],
+          ['DIGITAL FINGERPRINT', data.fingerprint]
+        ]
+      : [
+          ['FULL NAME', data.name, true],
+          ['LICENSE TYPE', data.type],
+          ['LICENSE NUMBER', data.key],
+          ['STATUS', data.status]
+        ];
+    const photo = await sharp(photoBuffer).rotate().resize(390, 500, {fit:'cover', position:'north'}).png().toBuffer();
+    const rows = fields.map(([label, value, isName], index) => {
+      const y = 250 + index * (isIdentity ? 76 : 104);
+      const text = esc(value);
+      const fontSize = isName ? Math.max(22, Math.min(34, 680 / Math.max(String(value ?? '—').length, 18) * 1.35)) : 30;
+      return '<text x="510" y="' + y + '" text-anchor="start" direction="ltr" unicode-bidi="embed" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="600" letter-spacing="2" fill="#c9a85f">' + esc(label) + '</text>' +
+        '<text x="510" y="' + (y + 38) + '" text-anchor="start" direction="ltr" unicode-bidi="embed" font-family="Arial, Helvetica, sans-serif" font-size="' + fontSize + '" font-weight="bold" fill="#f6f1e5">' + text + '</text>' +
+        '<path d="M510 ' + (y + 52) + ' H1135" stroke="#51452c" stroke-width="1.5"/>';
     }).join('');
-    const svg=Buffer.from('<svg width="1000" height="1000" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#080b10"/><stop offset="1" stop-color="#171b22"/></linearGradient><linearGradient id="gold" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#8b6b2e"/><stop offset=".5" stop-color="#e2c477"/><stop offset="1" stop-color="#8b6b2e"/></linearGradient></defs><rect width="1000" height="1000" fill="url(#bg)"/><rect x="18" y="18" width="964" height="964" rx="34" fill="none" stroke="url(#gold)" stroke-width="5"/><rect x="42" y="42" width="916" height="132" rx="18" fill="#10151c" stroke="#5f4a25" stroke-width="2"/><text x="500" y="96" text-anchor="middle" font-family="Arial,sans-serif" font-size="46" font-weight="bold" letter-spacing="5" fill="#e4c477">C.I.A</text><text x="500" y="139" text-anchor="middle" font-family="Arial,sans-serif" font-size="22" letter-spacing="3" fill="#e9e3d5">CENTRAL INTELLIGENCE AGENCY</text><rect x="55" y="205" width="384" height="618" rx="18" fill="#0d1117" stroke="#c7a45b" stroke-width="3"/><rect x="67" y="217" width="360" height="594" rx="12" fill="#20242a"/><text x="930" y="236" text-anchor="end" direction="rtl" unicode-bidi="plaintext" font-family="Noto Sans Arabic, Noto Sans, DejaVu Sans, sans-serif" font-size="24" fill="#d7b96e">'+title+'</text><text x="930" y="272" text-anchor="end" direction="rtl" unicode-bidi="plaintext" font-family="Noto Sans Arabic, Noto Sans, DejaVu Sans, sans-serif" font-size="25" fill="#f1e8d4">'+subtitle+'</text>'+rows+'<rect x="55" y="866" width="890" height="72" rx="14" fill="#11161d" stroke="#7d6332" stroke-width="2"/><text x="500" y="911" text-anchor="middle" font-family="Arial,sans-serif" font-size="24" letter-spacing="4" fill="#d9bd78">OFFICIAL • C.I.A • VERIFIED RECORD</text></svg>');
-    return sharp({create:{width:size,height:size,channels:4,background:'#080b10'}})
-      .composite([{input:svg},{input:photo,left:62,top:219}]).png().toBuffer();
+    const svg = Buffer.from(
+      '<svg width="' + width + '" height="' + height + '" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#080b10"/><stop offset="1" stop-color="#171b22"/></linearGradient><linearGradient id="gold" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#8b6b2e"/><stop offset=".5" stop-color="#e2c477"/><stop offset="1" stop-color="#8b6b2e"/></linearGradient></defs>' +
+      '<rect width="1200" height="760" fill="url(#bg)"/><rect x="18" y="18" width="1164" height="724" rx="30" fill="none" stroke="url(#gold)" stroke-width="5"/>' +
+      '<rect x="42" y="42" width="1116" height="132" rx="18" fill="#10151c" stroke="#5f4a25" stroke-width="2"/>' +
+      '<text x="600" y="96" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="46" font-weight="bold" letter-spacing="6" fill="#e4c477">C.I.A</text>' +
+      '<text x="600" y="139" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="22" letter-spacing="3" fill="#e9e3d5">CENTRAL INTELLIGENCE AGENCY</text>' +
+      '<rect x="55" y="205" width="410" height="520" rx="18" fill="#0d1117" stroke="#c7a45b" stroke-width="3"/>' +
+      '<rect x="67" y="217" width="386" height="496" rx="12" fill="#20242a"/>' +
+      '<text x="510" y="220" text-anchor="start" direction="ltr" font-family="Arial, Helvetica, sans-serif" font-size="25" font-weight="bold" letter-spacing="2" fill="#d7b96e">' + title + '</text>' +
+      '<text x="510" y="252" text-anchor="start" direction="ltr" font-family="Arial, Helvetica, sans-serif" font-size="17" letter-spacing="2" fill="#f1e8d4">' + subtitle + '</text>' +
+      rows +
+      '<rect x="55" y="665" width="1090" height="48" rx="12" fill="#11161d" stroke="#7d6332" stroke-width="2"/>' +
+      '<text x="600" y="697" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="18" letter-spacing="4" fill="#d9bd78">OFFICIAL • C.I.A • VERIFIED RECORD</text>' +
+      '</svg>'
+    );
+    return sharp({create:{width,height,channels:4,background:'#080b10'}})
+      .composite([{input:svg},{input:photo,left:65,top:217}]).png().toBuffer();
   }
   client.on('messageCreate', async message => {
     try {
@@ -326,14 +358,14 @@ module.exports = function registerCIAFeatures(client) {
       const response = await fetch(file.url);
       if (!response.ok) throw new Error('portrait download failed');
       const buffer = Buffer.from(await response.arrayBuffer()), sharp = require('sharp'), meta = await sharp(buffer).metadata();
-      if (!['jpeg','png','webp'].includes(meta.format)) return message.reply('الصيغ المدعومة PNG وJPG وWEBP فقط.');
+      if (!['jpeg','png','webp'].includes(meta.format)) return message.reply('Supported image formats: PNG, JPG, and WEBP only.');
       const req=world.requests[pending.requestId];
       if (!req || req.status!=='بانتظار الصورة أو المراجعة') return message.reply('طلب الهوية غير متاح. ابدأ طلباً جديداً.');
       const reviewChannel=await worldReviewChannel(message.guild);
       if (!reviewChannel) return message.reply('قناة مراجعة الطلبات غير مضبوطة. لم يُرسل الطلب؛ تواصل مع الإدارة.');
       req.identity.portraitUrl=file.url;
       const png=await renderCIACard(buffer,req.identity,'identity');
-      const reviewEmbed=worldEmbed('طلب هوية جديد — الأحوال المدنية','**المتقدم:** <@'+req.userId+'>\n**رقم الطلب:** '+req.id+'\n**الاسم:** '+req.identity.name+'\n**رقم الهوية:** '+req.identity.number+'\n**العمر:** '+req.identity.age+'\n**أفراد العائلة:** '+req.identity.family+'\n**الحالة:** بانتظار تحقق الإدارة',0xC9A227);
+      const reviewEmbed=worldEmbed('NEW IDENTITY APPLICATION — PERSONNEL RECORDS','**المتقدم:** <@'+req.userId+'>\n**رقم الطلب:** '+req.id+'\n**الاسم:** '+req.identity.name+'\n**رقم الهوية:** '+req.identity.number+'\n**العمر:** '+req.identity.age+'\n**أفراد العائلة:** '+req.identity.family+'\n**الحالة:** بانتظار تحقق الإدارة',0xC9A227);
       reviewEmbed.setImage('attachment://cia-identity.png');
       const review=await reviewChannel.send({embeds:[reviewEmbed],files:[{attachment:png,name:'cia-identity.png'}],components:[worldReviewButtons(req.id)]});
       req.status='بانتظار المراجعة'; req.reviewChannelId=reviewChannel.id; req.reviewMessageId=review.id; req.portraitUrl=file.url; req.cardUrl=review.attachments.first()?.url||null;
@@ -453,8 +485,8 @@ module.exports = function registerCIAFeatures(client) {
             ]});
         }
         if (id === 'world_identity_create') {
-          const m = new ModalBuilder().setCustomId('world_identity_modal').setTitle('طلب هوية الأحوال المدنية');
-          m.addComponents(worldRow(worldInput('full_name','الاسم الكامل',TextInputStyle.Short,true,80)),worldRow(worldInput('age','العمر',TextInputStyle.Short,true,3)),worldRow(worldInput('family','أفراد العائلة',TextInputStyle.Short,true,80)),worldRow(worldInput('birth_city','مدينة الميلاد',TextInputStyle.Short,true,50)),worldRow(worldInput('portrait_url','رابط صورة قراند (Discord CDN)',TextInputStyle.Short,true,200,'https://cdn.discordapp.com/...')));
+          const m = new ModalBuilder().setCustomId('world_identity_modal').setTitle('C.I.A Identity Application');
+          m.addComponents(worldRow(worldInput('full_name','Full Legal Name',TextInputStyle.Short,true,80)),worldRow(worldInput('age','Age',TextInputStyle.Short,true,3)),worldRow(worldInput('family','Family / Household',TextInputStyle.Short,true,80)),worldRow(worldInput('birth_city','City of Birth',TextInputStyle.Short,true,50)),worldRow(worldInput('portrait_url','Portrait Image URL (Discord CDN)',TextInputStyle.Short,true,200,'https://cdn.discordapp.com/...')));
           return i.showModal(m);
         }
         if (id === 'world_identity_view') {
@@ -477,7 +509,7 @@ module.exports = function registerCIAFeatures(client) {
         if (id === 'world_license_request') {
           const list = worldIdentityList(i.user.id).filter(x => x.active && x.portraitUrl);
           if (!list.length) return i.reply({content:'تحتاج هوية معتمدة وصورة شخصية قبل طلب رخصة.',ephemeral:true});
-          const m = new ModalBuilder().setCustomId('world_license_request_modal').setTitle('طلب رخصة C.I.A');
+          const m = new ModalBuilder().setCustomId('world_license_request_modal').setTitle('C.I.A LICENSE APPLICATION');
           m.addComponents(worldRow(worldInput('identity_number','رقم الهوية NC-000001',TextInputStyle.Short,true,20)),worldRow(worldInput('license_type','نوع الرخصة',TextInputStyle.Short,true,50)),worldRow(worldInput('license_note','ملاحظات أو مدة الصلاحية',TextInputStyle.Short,false,100)));
           return i.showModal(m);
         }
@@ -638,35 +670,35 @@ module.exports = function registerCIAFeatures(client) {
         const id=i.customId;
         if (id==='world_identity_modal') {
           const name=i.fields.getTextInputValue('full_name').trim(), age=i.fields.getTextInputValue('age').trim(), family=i.fields.getTextInputValue('family').trim(), birthField=i.fields.fields.get('birth_date')||i.fields.fields.get('birth_city'), birthDate=(birthField?.value||'').trim(), portraitUrl=i.fields.getTextInputValue('portrait_url').trim();
-          if (!/^\d{1,3}$/.test(age) || Number(age)<1 || Number(age)>120) return i.reply({content:'العمر يجب أن يكون رقماً صحيحاً.',ephemeral:true});
+          if (!/^\d{1,3}$/.test(age) || Number(age)<1 || Number(age)>120) return i.reply({content:'Age must be a valid number.',ephemeral:true});
 
-          if (!worldPortraitUrl(portraitUrl)) return i.reply({content:'رابط الصورة غير صالح. استخدم رابط صورة مباشر من Discord يبدأ بـ HTTPS ومن cdn.discordapp.com أو media.discordapp.net.',ephemeral:true});
+          if (!worldPortraitUrl(portraitUrl)) return i.reply({content:'Invalid image URL. Use a direct HTTPS image URL from cdn.discordapp.com or media.discordapp.net.',ephemeral:true});
           await i.deferReply({ephemeral:true});
           const reviewChannel=await worldReviewChannel(i.guild);
-          if (!reviewChannel) return i.editReply({content:'قناة مراجعة الطلبات غير محددة. اطلب من الإدارة ضبطها أولاً.'});
+          if (!reviewChannel) return i.editReply({content:'The review channel is not configured. Please contact an administrator.'});
           const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),12000);
           let response;
           try { response=await fetch(portraitUrl,{signal:controller.signal}); } finally { clearTimeout(timeout); }
-          if (!response.ok) return i.editReply({content:'تعذر تحميل الصورة من الرابط. تأكد أن الرابط مباشر ومتاح.'});
+          if (!response.ok) return i.editReply({content:'Unable to download the image. Make sure the URL is direct and publicly accessible.'});
           const contentType=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
           const declaredSize=Number(response.headers.get('content-length')||0);
-          if (!contentType.startsWith('image/') || (declaredSize && declaredSize>8*1024*1024)) return i.editReply({content:'الرابط يجب أن يعرض صورة PNG أو JPG أو WEBP وحجمها أقل من 8MB.'});
+          if (!contentType.startsWith('image/') || (declaredSize && declaredSize>8*1024*1024)) return i.editReply({content:'Image must be PNG, JPG, or WEBP and smaller than 8 MB.'});
           const buffer=Buffer.from(await response.arrayBuffer());
-          if (!buffer.length || buffer.length>8*1024*1024) return i.editReply({content:'حجم الصورة غير مناسب. الحد الأقصى 8MB.'});
+          if (!buffer.length || buffer.length>8*1024*1024) return i.editReply({content:'Image is too large. Maximum file size is 8 MB.'});
           const sharp=require('sharp'), meta=await sharp(buffer).metadata();
-          if (!['jpeg','png','webp'].includes(meta.format)) return i.editReply({content:'الصيغ المدعومة PNG وJPG وWEBP فقط.'});
+          if (!['jpeg','png','webp'].includes(meta.format)) return i.editReply({content:'Supported image formats: PNG, JPG, and WEBP only.'});
           const number=worldId('NC-','identity',6), crypto=require('node:crypto'), fingerprint='FP-'+crypto.randomBytes(5).toString('hex').toUpperCase(), requestId=worldId('REQ-','request',6);
           const identity={number,fingerprint,name,age,family,birthDate,portraitUrl,active:true,createdAt:new Date().toISOString()};
           const png=await renderCIACard(buffer,identity,'identity');
-          const reviewEmbed=worldEmbed('طلب هوية جديد — الأحوال المدنية','**المتقدم:** <@'+i.user.id+'>\\n**رقم الطلب:** '+requestId+'\\n**الاسم:** '+name+'\\n**رقم الهوية:** '+number+'\\n**العمر:** '+age+'\\n**أفراد العائلة:** '+family+'\\n**تاريخ الميلاد:** '+birthDate+'\\n**رابط الصورة:** '+portraitUrl+'\\n**الحالة:** بانتظار تحقق الإدارة',0xC9A227);
+          const reviewEmbed=worldEmbed('NEW IDENTITY APPLICATION — PERSONNEL RECORDS','**المتقدم:** <@'+i.user.id+'>\\n**رقم الطلب:** '+requestId+'\\n**الاسم:** '+name+'\\n**رقم الهوية:** '+number+'\\n**العمر:** '+age+'\\n**أفراد العائلة:** '+family+'\\n**تاريخ الميلاد:** '+birthDate+'\\n**رابط الصورة:** '+portraitUrl+'\\n**الحالة:** بانتظار تحقق الإدارة',0xC9A227);
           reviewEmbed.setImage('attachment://cia-identity.png');
           const review=await reviewChannel.send({embeds:[reviewEmbed],files:[{attachment:png,name:'cia-identity.png'}],components:[worldReviewButtons(requestId)]});
           world.requests[requestId]={id:requestId,type:'identity',userId:i.user.id,guildId:i.guildId,status:'بانتظار المراجعة',identity,reviewChannelId:reviewChannel.id,reviewMessageId:review.id,portraitUrl,cardUrl:review.attachments.first()?.url||null,createdAt:new Date().toISOString()};
           worldSave(); worldLog(i.user.id,'إرسال طلب هوية للمراجعة',requestId);
           let dmSent=true;
-          try { await i.user.send({content:'هذه معاينة بطاقة هويتك في C.I.A. الطلب ما زال بانتظار اعتماد الإدارة.',embeds:[worldEmbed('بطاقة الهوية — معاينة','**رقم الطلب:** '+requestId+'\\n**رقم الهوية:** '+number+'\\n**الاسم:** '+name+'\\n**رابط الصورة:** '+portraitUrl+'\\n**الحالة:** بانتظار المراجعة',0xC9A227)],files:[{attachment:png,name:'cia-identity-preview.png'}]}); }
+          try { await i.user.send({content:'This is your C.I.A. identity card preview. Your application is pending administrator approval.',embeds:[worldEmbed('IDENTITY CARD — PREVIEW','**رقم الطلب:** '+requestId+'\\n**رقم الهوية:** '+number+'\\n**الاسم:** '+name+'\\n**رابط الصورة:** '+portraitUrl+'\\n**الحالة:** بانتظار المراجعة',0xC9A227)],files:[{attachment:png,name:'cia-identity-preview.png'}]}); }
           catch { dmSent=false; }
-          return i.editReply({content:dmSent?'تم إنشاء البطاقة وإرسالها إلى الخاص فوراً، وأُرسلت نسخة إلى سجل الإدارة للمراجعة. ستصبح الهوية سارية بعد قبول الإدارة.':'تم إنشاء البطاقة وإرسالها إلى سجل الإدارة للمراجعة، لكن تعذر إرسالها إلى الخاص. فعّل استقبال الرسائل الخاصة من أعضاء السيرفر ثم اطلب من الإدارة إرسالها لك.'});
+          return i.editReply({content:dmSent?'Your identity card has been created and sent to your DMs. A copy was sent to the review team. It becomes valid after approval.':'Your card was sent to the review team, but I could not DM you. Enable server DMs and contact an administrator.'});
         }
         if (id==='world_license_request_modal') {
           const identityNumber=i.fields.getTextInputValue('identity_number').trim().toUpperCase(), type=i.fields.getTextInputValue('license_type').trim(), note=i.fields.getTextInputValue('license_note').trim();
@@ -674,12 +706,12 @@ module.exports = function registerCIAFeatures(client) {
           if (!identity) return i.reply({content:'رقم الهوية غير صحيح أو لا توجد صورة معتمدة لها.',ephemeral:true});
           await i.deferReply({ephemeral:true});
           const reviewChannel=await worldReviewChannel(i.guild);
-          if (!reviewChannel) return i.editReply({content:'قناة مراجعة الطلبات غير محددة. اطلب من الإدارة ضبطها أولاً.'});
+          if (!reviewChannel) return i.editReply({content:'The review channel is not configured. Please contact an administrator.'});
           const requestId=worldId('REQ-','request',6);
           world.requests[requestId]={id:requestId,type:'license',userId:i.user.id,guildId:i.guildId,status:'بانتظار المراجعة',identityNumber:identity.number,identityName:identity.name,portraitUrl:identity.portraitUrl,license:{type,note},createdAt:new Date().toISOString()};
-          const review=await reviewChannel.send({embeds:[worldEmbed('طلب رخصة جديد','**المتقدم:** <@'+i.user.id+'>\n**رقم الطلب:** '+requestId+'\n**رقم الهوية:** '+identity.number+'\n**الاسم:** '+identity.name+'\n**نوع الرخصة:** '+type+'\n**ملاحظات:** '+(note||'لا يوجد')+'\n**الحالة:** بانتظار قرار الإدارة',0xC9A227,identity.portraitUrl)],components:[worldReviewButtons(requestId)]});
+          const review=await reviewChannel.send({embeds:[worldEmbed('NEW LICENSE APPLICATION','**المتقدم:** <@'+i.user.id+'>\n**رقم الطلب:** '+requestId+'\n**رقم الهوية:** '+identity.number+'\n**الاسم:** '+identity.name+'\n**نوع الرخصة:** '+type+'\n**ملاحظات:** '+(note||'لا يوجد')+'\n**الحالة:** بانتظار قرار الإدارة',0xC9A227,identity.portraitUrl)],components:[worldReviewButtons(requestId)]});
           world.requests[requestId].reviewMessageId=review.id; world.requests[requestId].reviewChannelId=reviewChannel.id; worldSave(); worldLog(i.user.id,'تقديم طلب رخصة',requestId+' — '+type);
-          return i.editReply({content:'تم إرسال طلب الرخصة للإدارة للمراجعة والقبول أو الرفض.'});
+          return i.editReply({content:'Your license application has been sent to the review team.'});
         }
         if (id==='world_identity_search_modal') {
           if (!adminOnly(i)) return;
@@ -729,10 +761,10 @@ module.exports = function registerCIAFeatures(client) {
           await i.update({embeds:[worldEmbed(req.status==='مقبول'?'تم قبول الطلب':'تم رفض الطلب','**رقم الطلب:** '+requestId+'\n**العضو:** <@'+req.userId+'>\n**نوع الطلب:** '+(req.type==='identity'?'هوية':'رخصة')+'\n**المسؤول:** <@'+i.user.id+'>\n**القرار:** '+req.status,req.status==='مقبول'?0x2ECC71:0xE74C3C)],components:[]});
           const member=await i.guild.members.fetch(req.userId).catch(()=>null);
           if (member && req.status==='مقبول' && req.type==='identity') {
-            const cardEmbed=worldEmbed('تم اعتماد هويتك — الأحوال المدنية','**رقم الهوية:** '+req.identity.number+'\n**الاسم:** '+req.identity.name+'\n**الحالة:** سارية',0x2ECC71,req.cardUrl||req.portraitUrl);
-            member.send({content:'تم اعتماد هويتك في C.I.A.',embeds:[cardEmbed]}).catch(()=>{});
+            const cardEmbed=worldEmbed('IDENTITY APPROVED — PERSONNEL RECORDS','**رقم الهوية:** '+req.identity.number+'\n**الاسم:** '+req.identity.name+'\n**الحالة:** سارية',0x2ECC71,req.cardUrl||req.portraitUrl);
+            member.send({content:'Your C.I.A. identity application has been approved.',embeds:[cardEmbed]}).catch(()=>{});
           } else if (member && req.status==='مقبول' && req.type==='license') {
-            const cardEmbed=worldEmbed('تم اعتماد رخصتك — C.I.A','**رقم الرخصة:** '+req.licenseKey+'\n**النوع:** '+req.license.type+'\n**الحالة:** سارية\n**رابط الصورة:** '+req.portraitUrl,0x2ECC71);
+            const cardEmbed=worldEmbed('C.I.A LICENSE APPROVED','**رقم الرخصة:** '+req.licenseKey+'\n**النوع:** '+req.license.type+'\n**الحالة:** سارية\n**رابط الصورة:** '+req.portraitUrl,0x2ECC71);
             try {
               const response=await fetch(req.portraitUrl);
               if (!response.ok) throw new Error('license portrait unavailable');
@@ -740,10 +772,10 @@ module.exports = function registerCIAFeatures(client) {
               const identity=worldIdentityList(req.userId).find(x=>x.number===req.identityNumber);
               const png=await renderCIACard(photo,{name:req.identityName||identity?.name||member.user.username,type:req.license.type,key:req.licenseKey,status:'سارية'},'license');
               cardEmbed.setImage('attachment://cia-license.png');
-              await member.send({content:'تم اعتماد رخصتك في C.I.A. هذه بطاقتك الرسمية:',embeds:[cardEmbed],files:[{attachment:png,name:'cia-license.png'}]});
+              await member.send({content:'Your C.I.A. license has been approved. Your official card is attached.',embeds:[cardEmbed],files:[{attachment:png,name:'cia-license.png'}]});
             } catch (error) {
               console.error('CIA license card render failed:',error);
-              await member.send({content:'تم اعتماد رخصتك في C.I.A.',embeds:[cardEmbed]}).catch(()=>{});
+              await member.send({content:'Your C.I.A. license has been approved.',embeds:[cardEmbed]}).catch(()=>{});
             }
           } else if (member) {
             member.send('تم رفض طلبك رقم '+requestId+'. يمكنك التواصل مع الإدارة للاستفسار.').catch(()=>{});
