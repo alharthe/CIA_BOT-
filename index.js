@@ -848,9 +848,8 @@ client.on('interactionCreate', async interaction => {
     if (interaction.isChannelSelectMenu() && interaction.customId.startsWith('cia_publish_action_channel_')) {
       if (!adminOnly(interaction)) return interaction.reply({ content: 'نشر الأوامر مخصص للإدارة.', ephemeral: true });
       const selected = interaction.customId.slice('cia_publish_action_channel_'.length);
-      const splitAt = selected.indexOf('_');
-      const sectionKey = splitAt > 0 ? selected.slice(0, splitAt) : '';
-      const actionId = splitAt > 0 ? selected.slice(splitAt + 1) : '';
+      const sectionKey = Object.keys(PUBLISH_ACTIONS).sort((a,b) => b.length-a.length).find(key => selected.startsWith(key + '_')) || '';
+      const actionId = sectionKey ? selected.slice(sectionKey.length + 1) : '';
       const section = PUBLISH_ACTIONS[sectionKey];
       const action = section?.actions.find(item => item[0] === actionId);
       const channel = interaction.guild.channels.cache.get(interaction.values[0]);
