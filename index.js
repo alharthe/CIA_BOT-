@@ -361,7 +361,50 @@ const commands = [
   new SlashCommandBuilder().setName('identities').setDescription('فتح لوحة الهويات والبطاقات والرخص فقط'),
   new SlashCommandBuilder().setName('rescues').setDescription('فتح لوحة طلبات الإنعاش ومراجعتها'),
   new SlashCommandBuilder().setName('properties').setDescription('فتح لوحة العقارات وإدارتها'),
-  new SlashCommandBuilder().setName('deeds').setDescription('فتح لوحة الصكوك العقارية')
+  new SlashCommandBuilder().setName('deeds').setDescription('فتح لوحة الصكوك العقارية'),
+  new SlashCommandBuilder().setName('design').setDescription('تخصيص صورة وألوان إمبدات البوت')
+    .addSubcommand(s => s.setName('image').setDescription('تغيير صورة اللوحات'))
+    .addSubcommand(s => s.setName('style').setDescription('تغيير لون وزخرفة اللوحات')),
+  new SlashCommandBuilder().setName('server').setDescription('إدارة أقسام السيرفر')
+    .addSubcommand(s => s.setName('create-structure').setDescription('إنشاء قسم وقنواته دفعة واحدة'))
+    .addSubcommand(s => s.setName('delete-category').setDescription('حذف قسم').addChannelOption(o => o.setName('category').setDescription('القسم المطلوب حذفه').addChannelTypes(ChannelType.GuildCategory).setRequired(true))),
+  new SlashCommandBuilder().setName('channels').setDescription('إدارة قنوات السيرفر')
+    .addSubcommand(s => s.setName('create').setDescription('إنشاء قناة')
+      .addStringOption(o => o.setName('name').setDescription('اسم القناة').setRequired(true))
+      .addStringOption(o => o.setName('type').setDescription('نوع القناة').setRequired(true).addChoices({name:'كتابية',value:'text'},{name:'صوتية',value:'voice'}))
+      .addChannelOption(o => o.setName('category').setDescription('القسم الذي توضع فيه القناة').addChannelTypes(ChannelType.GuildCategory).setRequired(false)))
+    .addSubcommand(s => s.setName('delete').setDescription('حذف قناة')
+      .addChannelOption(o => o.setName('channel').setDescription('القناة المطلوب حذفها').setRequired(true))),
+  new SlashCommandBuilder().setName('roles').setDescription('إدارة رتب Discord')
+    .addSubcommand(s => s.setName('create').setDescription('إنشاء رتبة')
+      .addStringOption(o => o.setName('name').setDescription('اسم الرتبة').setRequired(true))
+      .addStringOption(o => o.setName('color').setDescription('لون HEX مثل #C9A227').setRequired(true)))
+    .addSubcommand(s => s.setName('delete').setDescription('حذف رتبة')
+      .addRoleOption(o => o.setName('role').setDescription('الرتبة').setRequired(true)))
+    .addSubcommand(s => s.setName('edit').setDescription('تعديل اسم ولون رتبة')
+      .addRoleOption(o => o.setName('role').setDescription('الرتبة').setRequired(true))
+      .addStringOption(o => o.setName('name').setDescription('الاسم الجديد').setRequired(true))
+      .addStringOption(o => o.setName('color').setDescription('اللون الجديد HEX').setRequired(true)))
+    .addSubcommand(s => s.setName('assign').setDescription('إسناد رتبة لعضو')
+      .addUserOption(o => o.setName('member').setDescription('العضو').setRequired(true))
+      .addRoleOption(o => o.setName('role').setDescription('الرتبة').setRequired(true)))
+    .addSubcommand(s => s.setName('unassign').setDescription('سحب رتبة من عضو')
+      .addUserOption(o => o.setName('member').setDescription('العضو').setRequired(true))
+      .addRoleOption(o => o.setName('role').setDescription('الرتبة').setRequired(true)))
+    .addSubcommand(s => s.setName('move').setDescription('تغيير ترتيب رتبة')
+      .addRoleOption(o => o.setName('role').setDescription('الرتبة').setRequired(true))
+      .addIntegerOption(o => o.setName('position').setDescription('الترتيب الجديد').setRequired(true).setMinValue(1)))
+    .addSubcommand(s => s.setName('group').setDescription('توحيد لون مجموعة رتب')
+      .addStringOption(o => o.setName('name').setDescription('اسم المجموعة').setRequired(true))
+      .addStringOption(o => o.setName('color').setDescription('اللون HEX').setRequired(true))
+      .addStringOption(o => o.setName('role_ids').setDescription('معرفات الرتب مفصولة بفواصل').setRequired(true).setMaxLength(500))),
+  new SlashCommandBuilder().setName('ranks').setDescription('إدارة الرتب الوظيفية الداخلية')
+    .addSubcommand(s => s.setName('list').setDescription('عرض الرتب الوظيفية'))
+    .addSubcommand(s => s.setName('add').setDescription('إضافة رتب وظيفية'))
+    .addSubcommand(s => s.setName('remove').setDescription('حذف رتبة وظيفية').addStringOption(o => o.setName('name').setDescription('اسم الرتبة').setRequired(true))),
+  new SlashCommandBuilder().setName('groups').setDescription('عرض أو حذف مجموعات الرتب')
+    .addSubcommand(s => s.setName('list').setDescription('عرض مجموعات الرتب'))
+    .addSubcommand(s => s.setName('delete').setDescription('حذف مجموعة رتب').addStringOption(o => o.setName('name').setDescription('اسم المجموعة').setRequired(true)))
 ];
 const rest = new REST({ version: '10' }).setToken(TOKEN);
 
