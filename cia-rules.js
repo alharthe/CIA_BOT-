@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const { createCIAEmbed } = require('./cia-theme');
 const {
   EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle,
   ModalBuilder, TextInputBuilder, TextInputStyle,
@@ -80,10 +81,7 @@ module.exports = function registerCIASectorRules(client) {
       (ADMIN_ROLE_ID && i.member?.roles?.cache?.has(ADMIN_ROLE_ID)));
   }
   function embed(title, body) {
-    return new EmbedBuilder().setColor(0xC9A227)
-      .setTitle('C.I.A  |  CENTRAL INTELLIGENCE AGENCY')
-      .setDescription('**' + title + '**\n\n' + body)
-      .setFooter({ text: 'C.I.A • القوانين واللوائح' }).setTimestamp();
+    return createCIAEmbed(title, body, null, 'C.I.A • القوانين واللوائح');
   }
   function row(...items) { return new ActionRowBuilder().addComponents(...items); }
   function button(id, label, style = ButtonStyle.Secondary) {
