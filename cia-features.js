@@ -339,11 +339,17 @@ module.exports = function registerCIAFeatures(client) {
   const worldBlank = () => ({ identities:{}, identityResetVersion:0, cards:{}, licenses:{}, requests:{}, reviewChannelId:null, rescues:{}, properties:{}, deeds:{}, activities:[], audit:[], counters:{identity:0,deed:0,property:0,request:0} });
   let world = worldBlank();
 
+  let worldSaveQueue = Promise.resolve();
   function worldSave() {
-    fs.mkdirSync(path.dirname(WORLD_FILE), { recursive:true });
-    const tmp = WORLD_FILE + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(world, null, 2));
-    fs.renameSync(tmp, WORLD_FILE);
+    // Keep interaction handlers responsive; serialize snapshots off the synchronous event path.
+    const snapshot = JSON.stringify(world, null, 2);
+    worldSaveQueue = worldSaveQueue.then(async () => {
+      await fs.promises.mkdir(path.dirname(WORLD_FILE), { recursive:true });
+      const tmp = WORLD_FILE + '.' + process.pid + '.tmp';
+      await fs.promises.writeFile(tmp, snapshot);
+      await fs.promises.rename(tmp, WORLD_FILE);
+    }).catch(error => console.error('World database save failed:', error));
+    return worldSaveQueue;
   }
   function worldLoad() {
     try {
@@ -625,9 +631,9 @@ module.exports = function registerCIAFeatures(client) {
           if (!/^\d{1,3}$/.test(age) || Number(age)<1 || Number(age)>120) return i.reply({content:'العمر يجب أن يكون رقماً صحيحاً.',ephemeral:true});
 
           if (!worldPortraitUrl(portraitUrl)) return i.reply({content:'رابط الصورة غير صالح. استخدم رابط صورة مباشر من Discord يبدأ بـ HTTPS ومن cdn.discordapp.com أو media.discordapp.net.',ephemeral:true});
-          const reviewChannel=await worldReviewChannel(i.guild);
-          if (!reviewChannel) return i.reply({content:'قناة مراجعة الطلبات غير محددة. اطلب من الإدارة ضبطها أولاً.',ephemeral:true});
           await i.deferReply({ephemeral:true});
+          const reviewChannel=await worldReviewChannel(i.guild);
+          if (!reviewChannel) return i.editReply({content:'قناة مراجعة الطلبات غير محددة. اطلب من الإدارة ضبطها أولاً.'});
           const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),12000);
           let response;
           try { response=await fetch(portraitUrl,{signal:controller.signal}); } finally { clearTimeout(timeout); }
@@ -656,13 +662,14 @@ module.exports = function registerCIAFeatures(client) {
           const identityNumber=i.fields.getTextInputValue('identity_number').trim().toUpperCase(), type=i.fields.getTextInputValue('license_type').trim(), note=i.fields.getTextInputValue('license_note').trim();
           const identity=worldIdentityList(i.user.id).find(x=>x.number===identityNumber && x.active && x.portraitUrl);
           if (!identity) return i.reply({content:'رقم الهوية غير صحيح أو لا توجد صورة معتمدة لها.',ephemeral:true});
+          await i.deferReply({ephemeral:true});
           const reviewChannel=await worldReviewChannel(i.guild);
-          if (!reviewChannel) return i.reply({content:'قناة مراجعة الطلبات غير محددة. اطلب من الإدارة ضبطها أولاً.',ephemeral:true});
+          if (!reviewChannel) return i.editReply({content:'قناة مراجعة الطلبات غير محددة. اطلب من الإدارة ضبطها أولاً.'});
           const requestId=worldId('REQ-','request',6);
           world.requests[requestId]={id:requestId,type:'license',userId:i.user.id,guildId:i.guildId,status:'بانتظار المراجعة',identityNumber:identity.number,identityName:identity.name,portraitUrl:identity.portraitUrl,license:{type,note},createdAt:new Date().toISOString()};
           const review=await reviewChannel.send({embeds:[worldEmbed('طلب رخصة جديد','**المتقدم:** <@'+i.user.id+'>\n**رقم الطلب:** '+requestId+'\n**رقم الهوية:** '+identity.number+'\n**الاسم:** '+identity.name+'\n**نوع الرخصة:** '+type+'\n**ملاحظات:** '+(note||'لا يوجد')+'\n**الحالة:** بانتظار قرار الإدارة',0xC9A227,identity.portraitUrl)],components:[worldReviewButtons(requestId)]});
           world.requests[requestId].reviewMessageId=review.id; world.requests[requestId].reviewChannelId=reviewChannel.id; worldSave(); worldLog(i.user.id,'تقديم طلب رخصة',requestId+' — '+type);
-          return i.reply({content:'تم إرسال طلب الرخصة للإدارة للمراجعة والقبول أو الرفض.',ephemeral:true});
+          return i.editReply({content:'تم إرسال طلب الرخصة للإدارة للمراجعة والقبول أو الرفض.'});
         }
         if (id==='world_identity_search_modal') {
           if (!adminOnly(i)) return;
