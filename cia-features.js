@@ -713,8 +713,19 @@ module.exports = function registerCIAFeatures(client) {
             const cardEmbed=worldEmbed('تم اعتماد هويتك — الأحوال المدنية','**رقم الهوية:** '+req.identity.number+'\n**الاسم:** '+req.identity.name+'\n**الحالة:** سارية',0x2ECC71,req.cardUrl||req.portraitUrl);
             member.send({content:'تم اعتماد هويتك في C.I.A.',embeds:[cardEmbed]}).catch(()=>{});
           } else if (member && req.status==='مقبول' && req.type==='license') {
-            const cardEmbed=worldEmbed('تم اعتماد رخصتك — C.I.A','**رقم الرخصة:** '+req.licenseKey+'\n**النوع:** '+req.license.type+'\n**الحالة:** سارية',0x2ECC71,req.portraitUrl);
-            member.send({content:'تم اعتماد رخصتك في C.I.A.',embeds:[cardEmbed]}).catch(()=>{});
+            const cardEmbed=worldEmbed('تم اعتماد رخصتك — C.I.A','**رقم الرخصة:** '+req.licenseKey+'\n**النوع:** '+req.license.type+'\n**الحالة:** سارية\n**رابط الصورة:** '+req.portraitUrl,0x2ECC71);
+            try {
+              const response=await fetch(req.portraitUrl);
+              if (!response.ok) throw new Error('license portrait unavailable');
+              const photo=Buffer.from(await response.arrayBuffer());
+              const identity=worldIdentityList(req.userId).find(x=>x.number===req.identityNumber);
+              const png=await renderCIACard(photo,{name:req.identityName||identity?.name||member.user.username,type:req.license.type,key:req.licenseKey,status:'سارية'},'license');
+              cardEmbed.setImage('attachment://cia-license.png');
+              await member.send({content:'تم اعتماد رخصتك في C.I.A. هذه بطاقتك الرسمية:',embeds:[cardEmbed],files:[{attachment:png,name:'cia-license.png'}]});
+            } catch (error) {
+              console.error('CIA license card render failed:',error);
+              await member.send({content:'تم اعتماد رخصتك في C.I.A.',embeds:[cardEmbed]}).catch(()=>{});
+            }
           } else if (member) {
             member.send('تم رفض طلبك رقم '+requestId+'. يمكنك التواصل مع الإدارة للاستفسار.').catch(()=>{});
           }
