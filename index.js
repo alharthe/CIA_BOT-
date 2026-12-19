@@ -27,14 +27,14 @@ require('./cia-trips')(client);
 const blankDb = () => ({ gangs: ['العصابات الأولى', 'العصابات الثانية', 'العصابات الثالثة'], tripReports: [], sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], rankGroups: [], staff: {}, attendance: {}, applications: [], logs: [], budgetBalance: 0, budgetTransactions: [], bankAccounts: {}, fleet: [], warehouse: [], settings: { panelImage: '', panelColor: '#C9A227', rankHeaderColor: '#D6A642', glow: true, publishChannels: {}, publishMessages: {}, buttonLabels: {} }, roleGroups: [] });
 let db = blankDb();
 const BUTTON_LABEL_DEFAULTS = {
-  ticketOpen:'فتح تذكرة', ticketClaim:'استلام التذكرة', ticketTransfer:'تحويل التذكرة', ticketClose:'إغلاق التذكرة',
+  ticketPanel:'نشر لوحة التذاكر', ticketOpen:'فتح تذكرة', ticketClaim:'استلام التذكرة', ticketTransfer:'تحويل التذكرة', ticketClose:'إغلاق التذكرة',
   sectorAdd:'إضافة قطاع', sectorList:'عرض القطاعات',
   applicationApply:'التقديم على الوظيفة', applicationReview:'مراجعة طلبات التقديم', applicationApprove:'قبول', applicationReject:'رفض',
-  activationApply:'طلب تفعيل', activationReview:'مراجعة طلبات التفعيل', activationApprove:'قبول', activationReject:'رفض'
+  activationPanel:'نشر لوحة التفعيل', activationApply:'طلب تفعيل', activationReview:'مراجعة طلبات التفعيل', activationApprove:'قبول', activationReject:'رفض'
 };
 client.ciaButtonLabel = (key, fallback) => String(db.settings?.buttonLabels?.[key] || BUTTON_LABEL_DEFAULTS[key] || fallback || '').slice(0, 80);
 function actionButtonLabel(id, fallback) {
-  const keys = {sector_add:'sectorAdd',sector_list:'sectorList',apply_open:'applicationApply',applications_view:'applicationReview'};
+  const keys = {sector_add:'sectorAdd',sector_list:'sectorList',apply_open:'applicationApply',applications_view:'applicationReview',tickets_panel:'ticketPanel',activation_panel:'activationPanel',activation_review:'activationReview'};
   const key = keys[id];
   return key ? client.ciaButtonLabel(key, fallback) : fallback;
 }
@@ -496,10 +496,10 @@ client.on('interactionCreate', async interaction => {
       if (!adminOnly(interaction)) return;
       const category = interaction.options.getSubcommand();
       const fields = {
-        tickets: [['ticketOpen','زر فتح التذكرة'],['ticketClaim','زر استلام التذكرة'],['ticketTransfer','زر تحويل التذكرة'],['ticketClose','زر إغلاق التذكرة']],
+        tickets: [['ticketPanel','زر نشر لوحة التذاكر'],['ticketOpen','زر فتح التذكرة'],['ticketClaim','زر استلام التذكرة'],['ticketTransfer','زر تحويل التذكرة'],['ticketClose','زر إغلاق التذكرة']],
         sectors: [['sectorAdd','زر إضافة قطاع'],['sectorList','زر عرض القطاعات']],
         applications: [['applicationApply','زر التقديم على الوظيفة'],['applicationReview','زر مراجعة الطلبات'],['applicationApprove','زر قبول الطلب'],['applicationReject','زر رفض الطلب']],
-        activation: [['activationApply','زر طلب التفعيل'],['activationReview','زر مراجعة طلبات التفعيل'],['activationApprove','زر قبول التفعيل'],['activationReject','زر رفض التفعيل']]
+        activation: [['activationPanel','زر نشر لوحة التفعيل'],['activationApply','زر طلب التفعيل'],['activationReview','زر مراجعة طلبات التفعيل'],['activationApprove','زر قبول التفعيل'],['activationReject','زر رفض التفعيل']]
       }[category];
       if (!fields) return interaction.reply({content:'الفئة غير معروفة.',ephemeral:true});
       const modal = new ModalBuilder().setCustomId('button_labels_modal_' + category).setTitle('تخصيص أزرار ' + ({tickets:'التذاكر',sectors:'القطاعات',applications:'التوظيف',activation:'التفعيل'}[category]));
@@ -1718,10 +1718,10 @@ client.on('interactionCreate', async interaction => {
         if (!adminOnly(interaction)) return;
         const category = id.slice('button_labels_modal_'.length);
         const keys = {
-          tickets:['ticketOpen','ticketClaim','ticketTransfer','ticketClose'],
+          tickets:['ticketPanel','ticketOpen','ticketClaim','ticketTransfer','ticketClose'],
           sectors:['sectorAdd','sectorList'],
           applications:['applicationApply','applicationReview','applicationApprove','applicationReject'],
-          activation:['activationApply','activationReview','activationApprove','activationReject']
+          activation:['activationPanel','activationApply','activationReview','activationApprove','activationReject']
         }[category];
         if (!keys) return interaction.reply({content:'فئة الأزرار غير صالحة.',ephemeral:true});
         db.settings.buttonLabels = db.settings.buttonLabels || {};
