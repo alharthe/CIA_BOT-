@@ -135,7 +135,13 @@ const CONTROL_SECTIONS = [
   { key:'trips', label:'الرحلات والتقارير', description:'إنهاء الرحلات وحفظ تقارير الجهات وإدارة العصابات.' },
   { key:'attendance', label:'الحضور والانصراف', description:'تسجيل بداية الدوام ونهايته.' },
   { key:'applications', label:'طلبات الانضمام', description:'فتح التقديم ومراجعة الطلبات.' },
-  { key:'finance', label:'البنك والميزانية', description:'الأرصدة والتحويلات وإدارة الميزانية.' }
+  { key:'finance', label:'البنك والميزانية', description:'الأرصدة والتحويلات وإدارة الميزانية.' },
+  { key:'fleet', label:'الأسطول والمركبات', description:'عرض المركبات وإضافتها وإدارتها.' },
+  { key:'server', label:'إدارة السيرفر والرتب', description:'إنشاء الأقسام والقنوات وإدارة الرتب.' },
+  { key:'design', label:'التصميم والهوية البصرية', description:'تغيير الصور والألوان والزخرفة.' },
+  { key:'services', label:'التذاكر والهويات والخدمات', description:'التذاكر والتفعيل والهويات والبطاقات والرخص والعقارات والإنعاش.' },
+  { key:'rules', label:'قوانين القطاعات', description:'إضافة وتعديل وعرض ونشر قوانين كل قطاع.' },
+  { key:'logs', label:'السجلات وتجربة الأوامر', description:'عرض السجلات ومعاينة أوامر البوت.' }
 ];
 const PUBLISH_SECTIONS = [
   { key: 'staff', label: 'الموظفون', title: 'الموظفون', description: 'إدارة ملفات الموظفين والترقيات.' },
@@ -207,16 +213,28 @@ function directSectionActionRows(key) {
 }
 function sectionDashboardPayload(key) {
   const section = CONTROL_SECTIONS.find(x => x.key === key);
+  const actions = PUBLISH_ACTIONS[key]?.actions || [];
   const config = db.settings?.sectionRoles?.[key] || [];
   const embed = panelEmbed(section?.label || 'القسم', section?.description || '')
     .addFields(
+      { name:'الأوامر المتاحة', value: String(actions.length) + ' أمر — اختر الأمر من القائمة المنسدلة أدناه.', inline:false },
       { name:'صلاحيات القسم', value: config.length ? config.map(id => '<@&' + id + '>').join('، ') : 'مديرو السيرفر فقط حتى يتم تحديد رتب للقسم.', inline:false },
       { name:'السجلات', value:'سجل مستقل لهذا القسم، لا يختلط بسجلات الأقسام الأخرى.', inline:false }
     );
-  const menu = new StringSelectMenuBuilder().setCustomId('cia_main_section_select')
+  const actionMenu = new StringSelectMenuBuilder().setCustomId('cia_action_select')
+    .setPlaceholder('اختر الأمر الذي تريد تنفيذه')
+    .addOptions(actions.map(([id,label]) => {
+      const visual = ACTION_VISUALS[id] || ['▪️',ButtonStyle.Secondary];
+      return { label: label.slice(0,100), value:id, emoji:visual[0] };
+    }));
+  const sectionMenu = new StringSelectMenuBuilder().setCustomId('cia_main_section_select')
     .setPlaceholder('الانتقال إلى قسم آخر')
     .addOptions(CONTROL_SECTIONS.map(item => ({label:item.label,value:item.key,default:item.key===key})));
-  return { embeds:[embed], components:[...directSectionActionRows(key), row(button('cia_section_logs_' + key,'سجل القسم',ButtonStyle.Secondary,'📑'),button('cia_section_permissions_' + key,'صلاحيات القسم',ButtonStyle.Secondary,'🔐')), row(menu)] };
+  return { embeds:[embed], components:[
+    ...(actions.length ? [row(actionMenu)] : []),
+    row(button('cia_section_logs_' + key,'سجل القسم',ButtonStyle.Secondary,'📑'),button('cia_section_permissions_' + key,'صلاحيات القسم',ButtonStyle.Secondary,'🔐')),
+    row(sectionMenu)
+  ] };
 }
 function sectionLandingPayload(key) {
   const section = PUBLISH_SECTIONS.find(x => x.key === key);
