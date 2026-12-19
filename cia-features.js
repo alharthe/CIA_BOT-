@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const { createCIAEmbed } = require('./cia-theme');
 const {
   EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle,
   ModalBuilder, TextInputBuilder, TextInputStyle,
@@ -46,10 +47,7 @@ module.exports = function registerCIAFeatures(client) {
       (ADMIN_ROLE_ID && i.member?.roles?.cache?.has(ADMIN_ROLE_ID)));
   }
   function embed(title, description) {
-    return new EmbedBuilder().setColor(0xC9A227)
-      .setTitle('C.I.A  |  CENTRAL INTELLIGENCE AGENCY')
-      .setDescription('**' + title + '**\n\n' + description)
-      .setFooter({ text: 'C.I.A • CENTRAL INTELLIGENCE AGENCY' }).setTimestamp();
+    return createCIAEmbed(title, description, null, 'C.I.A • CENTRAL INTELLIGENCE AGENCY');
   }
   function btn(id, label, style) {
     return new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style || ButtonStyle.Secondary);
@@ -391,10 +389,8 @@ module.exports = function registerCIAFeatures(client) {
     return prefix + String(world.counters[key]).padStart(digits, '0');
   }
   function worldEmbed(title, body, color = 0xC9A227, imageUrl) {
-    const e = new EmbedBuilder().setColor(color).setTitle('CENTRAL ROLEPLAY SYSTEM')
-      .setDescription('**' + title + '**\n\n' + body)
-      .setFooter({ text:'C.I.A • وزارة الداخلية • السجل المركزي' }).setTimestamp();
-    if (imageUrl && /^https?:\/\//i.test(imageUrl)) e.setImage(imageUrl);
+    const e = createCIAEmbed(title, body, null, 'C.I.A • السجل المركزي والأنظمة');
+    if (imageUrl && /^https:\/\//i.test(imageUrl)) e.setThumbnail(imageUrl);
     return e;
   }
   function worldBtn(id, label, style = ButtonStyle.Secondary) { return new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style); }
