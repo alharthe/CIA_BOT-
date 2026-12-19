@@ -68,6 +68,29 @@ module.exports = function registerCIAFeatures(client) {
     return false;
   }
   function validId(value) { return /^\d{17,22}$/.test(value); }
+  async function openTicket(i, type) {
+    await i.deferReply({ ephemeral: true });
+    const existing = Object.values(data.tickets).find(t => t.guildId === i.guild.id && t.ownerId === i.user.id && t.status === 'مفتوحة');
+    if (existing) return i.editReply({ content: 'لديك تذكرة مفتوحة بالفعل: <#' + existing.channelId + '>' });
+    const activation = type === 'activation';
+    const overwrites = [
+      { id: i.guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
+      { id: i.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles] }
+    ];
+    if (ADMIN_ROLE_ID && i.guild.roles.cache.has(ADMIN_ROLE_ID)) overwrites.push({ id: ADMIN_ROLE_ID, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] });
+    const ch = await i.guild.channels.create({
+      name: ((activation ? 'activation-' : 'ticket-') + i.user.username).toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 90),
+      type: ChannelType.GuildText, permissionOverwrites: overwrites,
+      reason: activation ? 'C.I.A activation request ticket' : 'C.I.A private support ticket'
+    });
+    data.tickets[ch.id] = { guildId: i.guild.id, channelId: ch.id, ownerId: i.user.id, claimedBy: null, status: 'مفتوحة', type: activation ? 'activation' : 'support', createdAt: new Date().toISOString() };
+    save();
+    await ch.send({
+      embeds: [embed(activation ? 'تذكرة طلب تفعيل' : 'تذكرة جديدة', activation ? 'صاحب الطلب: <@' + i.user.id + '>\\nاكتب بيانات طلب التفعيل هنا، وسيقوم فريق C.I.A بمراجعته.' : 'صاحب التذكرة: <@' + i.user.id + '>\\nاكتب طلبك هنا، وسيقوم الفريق المختص بمتابعته.')],
+      components: [row(btn('ticket_claim', label('ticketClaim','استلام التذكرة'), ButtonStyle.Primary), btn('ticket_transfer', label('ticketTransfer','تحويل التذكرة')), btn('ticket_close', label('ticketClose','إغلاق التذكرة'), ButtonStyle.Danger))]
+    });
+    return i.editReply({ content: (activation ? 'تم فتح تذكرة طلب التفعيل: ' : 'تم فتح تذكرتك: ') + ch });
+  }
 
   client.on('interactionCreate', async i => {
     try {
@@ -92,14 +115,7 @@ module.exports = function registerCIAFeatures(client) {
           return i.reply({ ephemeral: true, embeds: [embed('طلبات التفعيل', 'اختر طلبًا لمراجعته.')], components: [row(menu)] });
         }
 
-        if (id === 'activation_apply') {
-          const m = new ModalBuilder().setCustomId('xf_activation_modal').setTitle('طلب تفعيل C.I.A')
-            .addComponents(
-              row(modalText('character', 'اسم الشخصية', TextInputStyle.Short, true, 50)),
-              row(modalText('reason', 'سبب طلب التفعيل', TextInputStyle.Paragraph, true, 500))
-            );
-          return i.showModal(m);
-        }
+        if (id === 'activation_apply') return openTicket(i, 'activation');
 
         if (id === 'identity_create') {
           const m = new ModalBuilder().setCustomId('world_identity_modal').setTitle('C.I.A Identity Application');
@@ -130,30 +146,7 @@ module.exports = function registerCIAFeatures(client) {
           return i.reply({ ephemeral: true, embeds: [embed('إعداد الترحيب', 'اختر القناة التي تُرسل فيها رسالة الترحيب تلقائيًا عند دخول عضو جديد.')], components: [row(channelPicker('xf_welcome_channel', 'اختر قناة الترحيب'))] });
         }
 
-        if (id === 'ticket_open') {
-          await i.deferReply({ ephemeral: true });
-          const existing = Object.values(data.tickets).find(t => t.guildId === i.guild.id && t.ownerId === i.user.id && t.status === 'مفتوحة');
-          if (existing) return i.editReply({ content: 'لديك تذكرة مفتوحة بالفعل: <#' + existing.channelId + '>' });
-          const overwrites = [
-            { id: i.guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
-            { id: i.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles] }
-          ];
-          if (ADMIN_ROLE_ID && i.guild.roles.cache.has(ADMIN_ROLE_ID)) {
-            overwrites.push({ id: ADMIN_ROLE_ID, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] });
-          }
-          const ch = await i.guild.channels.create({
-            name: ('ticket-' + i.user.username).toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 90),
-            type: ChannelType.GuildText, permissionOverwrites: overwrites,
-            reason: 'C.I.A private support ticket'
-          });
-          data.tickets[ch.id] = { guildId: i.guild.id, channelId: ch.id, ownerId: i.user.id, claimedBy: null, status: 'مفتوحة', createdAt: new Date().toISOString() };
-          save();
-          await ch.send({
-            embeds: [embed('تذكرة جديدة', 'صاحب التذكرة: <@' + i.user.id + '>\nاكتب طلبك هنا، وسيقوم الفريق المختص بمتابعته.')],
-            components: [row(btn('ticket_claim', label('ticketClaim','استلام التذكرة'), ButtonStyle.Primary), btn('ticket_transfer', label('ticketTransfer','تحويل التذكرة')), btn('ticket_close', label('ticketClose','إغلاق التذكرة'), ButtonStyle.Danger))]
-          });
-          return i.editReply({ content: 'تم فتح تذكرتك: ' + ch });
-        }
+        if (id === 'ticket_open') return openTicket(i, 'support');
 
         if (['ticket_claim', 'ticket_transfer', 'ticket_close'].includes(id)) {
           const ticket = data.tickets[i.channelId];
@@ -185,12 +178,12 @@ module.exports = function registerCIAFeatures(client) {
           const kind = id.slice('xf_publish_'.length);
           let payload;
           if (kind === 'tickets') payload = {
-            embeds: [embed('الدعم والتذاكر', 'اضغط الزر بالأسفل لفتح تذكرة خاصة مع فريق C.I.A.')],
-            components: [row(btn('ticket_open', label('ticketOpen','فتح تذكرة'), ButtonStyle.Primary))]
+            embeds: [embed('الدعم والتذاكر', 'اختر نوع التذكرة التي تريد فتحها مع فريق C.I.A.')],
+            components: [row(btn('ticket_open', label('ticketOpen','فتح تذكرة'), ButtonStyle.Primary), btn('activation_apply', label('ticketActivation','طلب تفعيل'), ButtonStyle.Success))]
           };
           else if (kind === 'activation') payload = {
             embeds: [embed('تفعيل العضوية', 'لإرسال طلب التفعيل، اضغط الزر بالأسفل واملأ البيانات المطلوبة.')],
-            components: [row(btn('activation_apply', label('activationApply','طلب تفعيل'), ButtonStyle.Success))]
+            components: [row(btn('activation_apply', label('ticketActivation','طلب تفعيل'), ButtonStyle.Success))]
           };
           else payload = {
             embeds: [embed('نظام الهويات', 'أنشئ أكثر من هوية، وأدخل رابط صورة قراند داخل النموذج. كل طلب يُرسل للخاص وسجل الإدارة، ولا تصبح الهوية سارية إلا بعد اعتمادها.')],
