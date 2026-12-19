@@ -10,7 +10,7 @@ const {
 module.exports = function registerCIAFeatures(client) {
   const FILE = process.env.CIA_FEATURES_FILE || path.join(process.env.RAILWAY_PROJECT_ID ? '/data' : path.join(__dirname, 'data'), 'cia-features.json');
   const ADMIN_ROLE_ID = process.env.ADMIN_ROLE_ID || '';
-  const blank = () => ({ tickets: {}, activations: [], identities: {}, summons: [], welcome: {} });
+  const blank = () => ({ tickets: {}, activations: [], identities: {}, identityResetVersion: 0, summons: [], welcome: {} });
   let data = blank();
 
   function load() {
@@ -18,6 +18,12 @@ module.exports = function registerCIAFeatures(client) {
       fs.mkdirSync(path.dirname(FILE), { recursive: true });
       if (fs.existsSync(FILE)) data = { ...blank(), ...JSON.parse(fs.readFileSync(FILE, 'utf8')) };
       else save();
+      if ((data.identityResetVersion || 0) < 1) {
+        data.identities = {};
+        data.identityResetVersion = 1;
+        save();
+        console.log('Legacy CIA identities cleared for identity-system reset v1.');
+      }
     } catch (e) {
       console.error('CIA features database load failed:', e);
       data = blank();
@@ -92,24 +98,18 @@ module.exports = function registerCIAFeatures(client) {
         }
 
         if (id === 'identity_create') {
-          const mine = data.identities[i.user.id] || [];
-          if (mine.length >= 4) return i.reply({ content: 'وصلت للحد الأقصى: 4 هويات لكل عضو.', ephemeral: true });
-          const m = new ModalBuilder().setCustomId('xf_identity_modal').setTitle('إنشاء هوية جديدة')
-            .addComponents(
-              row(modalText('character', 'اسم الشخصية', TextInputStyle.Short, true, 50)),
-              row(modalText('age', 'العمر', TextInputStyle.Short, true, 3)),
-              row(modalText('city', 'مدينة الميلاد', TextInputStyle.Short, true, 50)),
-              row(modalText('gender', 'الجنس', TextInputStyle.Short, true, 20))
-            );
+          const m = new ModalBuilder().setCustomId('world_identity_modal').setTitle('طلب هوية الأحوال المدنية');
+          m.addComponents(
+            worldRow(worldInput('full_name','الاسم الكامل',TextInputStyle.Short,true,80)),
+            worldRow(worldInput('age','العمر',TextInputStyle.Short,true,3)),
+            worldRow(worldInput('family','أفراد العائلة',TextInputStyle.Short,true,80)),
+            worldRow(worldInput('birth_city','مدينة الميلاد',TextInputStyle.Short,true,50)),
+            worldRow(worldInput('portrait_url','رابط صورة قراند (Discord CDN)',TextInputStyle.Short,true,200,'https://cdn.discordapp.com/...'))
+          );
           return i.showModal(m);
         }
 
-        if (id === 'identity_view') {
-          const list = data.identities[i.user.id] || [];
-          const body = list.map((x, n) => (n + 1) + '. **' + x.character + '** — رقم الهوية: ' + x.number +
-            '\nالعمر: ' + x.age + ' | الميلاد: ' + x.city + ' | الجنس: ' + x.gender).join('\n\n');
-          return i.reply({ ephemeral: true, embeds: [embed('هوياتي', body || 'لا توجد هويات مسجلة لك حتى الآن.')] });
-        }
+        if (id === 'identity_view') return i.reply(worldIdentityPage(i.user.id, 0));
 
         if (id === 'summons_create') {
           if (!adminOnly(i)) return;
@@ -188,8 +188,8 @@ module.exports = function registerCIAFeatures(client) {
             components: [row(btn('activation_apply', 'طلب تفعيل', ButtonStyle.Success))]
           };
           else payload = {
-            embeds: [embed('نظام الهويات', 'أنشئ هويتك أو اعرض الهويات المسجلة باسمك. الحد الأقصى 4 هويات.')],
-            components: [row(btn('identity_create', 'إنشاء هوية', ButtonStyle.Success), btn('identity_view', 'هوياتي', ButtonStyle.Secondary))]
+            embeds: [embed('نظام الهويات', 'أنشئ أكثر من هوية، وأدخل رابط صورة قراند داخل النموذج. كل طلب يُرسل للخاص وسجل الإدارة، ولا تصبح الهوية سارية إلا بعد اعتمادها.')],
+            components: [row(btn('world_identity_create', 'إنشاء هوية', ButtonStyle.Success), btn('world_identity_view', 'هوياتي', ButtonStyle.Secondary))]
           };
           await channel.send(payload);
           return i.reply({ content: 'تم نشر اللوحة في ' + channel + '.', ephemeral: true });
@@ -304,11 +304,11 @@ module.exports = function registerCIAFeatures(client) {
     const title=isId?'IDENTITY CARD':'OFFICIAL LICENSE';
     const subtitle=isId?'بطاقة هوية مدنية':'رخصة معتمدة';
     const fields=isId
-      ? [['الاسم الكامل',data.name],['رقم الهوية',data.number],['العمر',data.age],['العائلة',data.family],['البصمة الرقمية',data.fingerprint]]
+      ? [['الاسم الكامل',data.name],['رقم الهوية',data.number],['العمر',data.age],['العائلة',data.family],['مدينة الميلاد',data.birthCity],['البصمة الرقمية',data.fingerprint]]
       : [['الاسم الكامل',data.name],['نوع الرخصة',data.type],['رقم الرخصة',data.key],['الحالة',data.status]];
     const photo=await sharp(photoBuffer).rotate().resize(370,590,{fit:'cover',position:sharp.strategy.attention}).png().toBuffer();
     const rows=fields.map((v,n)=>{
-      const y=310+n*112;
+      const y=300+n*88;
       return '<text x="480" y="'+y+'" font-size="25" fill="#b9a16a">'+esc(v[0])+'</text><text x="480" y="'+(y+43)+'" font-size="31" font-weight="bold" fill="#f6f1e5">'+esc(v[1])+'</text><path d="M480 '+(y+62)+' H930" stroke="#51452c" stroke-width="2"/>';
     }).join('');
     const svg=Buffer.from('<svg width="1000" height="1000" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#080b10"/><stop offset="1" stop-color="#171b22"/></linearGradient><linearGradient id="gold" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#8b6b2e"/><stop offset=".5" stop-color="#e2c477"/><stop offset="1" stop-color="#8b6b2e"/></linearGradient></defs><rect width="1000" height="1000" fill="url(#bg)"/><rect x="18" y="18" width="964" height="964" rx="34" fill="none" stroke="url(#gold)" stroke-width="5"/><rect x="42" y="42" width="916" height="132" rx="18" fill="#10151c" stroke="#5f4a25" stroke-width="2"/><text x="500" y="96" text-anchor="middle" font-family="Arial,sans-serif" font-size="46" font-weight="bold" letter-spacing="5" fill="#e4c477">C.I.A</text><text x="500" y="139" text-anchor="middle" font-family="Arial,sans-serif" font-size="22" letter-spacing="3" fill="#e9e3d5">CENTRAL INTELLIGENCE AGENCY</text><rect x="55" y="205" width="384" height="618" rx="18" fill="#0d1117" stroke="#c7a45b" stroke-width="3"/><rect x="67" y="217" width="360" height="594" rx="12" fill="#20242a"/><text x="480" y="236" font-family="Arial,sans-serif" font-size="24" letter-spacing="2" fill="#d7b96e">'+title+'</text><text x="480" y="272" font-family="Arial,sans-serif" font-size="25" fill="#f1e8d4">'+subtitle+'</text>'+rows+'<rect x="55" y="866" width="890" height="72" rx="14" fill="#11161d" stroke="#7d6332" stroke-width="2"/><text x="500" y="911" text-anchor="middle" font-family="Arial,sans-serif" font-size="24" letter-spacing="4" fill="#d9bd78">OFFICIAL • C.I.A • VERIFIED RECORD</text></svg>');
@@ -345,7 +345,7 @@ module.exports = function registerCIAFeatures(client) {
   // Shared RP identity, rescue, property deed and activity registry.
   const WORLD_FILE = process.env.CIA_WORLD_FILE || path.join(process.env.RAILWAY_PROJECT_ID ? '/data' : path.join(__dirname, 'data'), 'cia-world.json');
   const MEDIC_ROLE_ID = process.env.MEDIC_ROLE_ID || '';
-  const worldBlank = () => ({ identities:{}, cards:{}, licenses:{}, requests:{}, reviewChannelId:null, rescues:{}, properties:{}, deeds:{}, activities:[], audit:[], counters:{identity:0,deed:0,property:0,request:0} });
+  const worldBlank = () => ({ identities:{}, identityResetVersion:0, cards:{}, licenses:{}, requests:{}, reviewChannelId:null, rescues:{}, properties:{}, deeds:{}, activities:[], audit:[], counters:{identity:0,deed:0,property:0,request:0} });
   let world = worldBlank();
 
   function worldSave() {
@@ -360,7 +360,16 @@ module.exports = function registerCIAFeatures(client) {
       if (fs.existsSync(WORLD_FILE)) {
         const old = JSON.parse(fs.readFileSync(WORLD_FILE, 'utf8'));
         world = { ...worldBlank(), ...old, counters:{ ...worldBlank().counters, ...(old.counters || {}) } };
-      } else worldSave();
+      } else world = worldBlank();
+      if ((world.identityResetVersion || 0) < 1) {
+        world.identities = {};
+        for (const [requestId, request] of Object.entries(world.requests || {})) {
+          if (request?.type === 'identity') delete world.requests[requestId];
+        }
+        world.identityResetVersion = 1;
+        worldSave();
+        console.log('Legacy world identities and pending identity requests cleared for reset v1.');
+      }
     } catch (e) { console.error('World data load failed:', e); world = worldBlank(); }
   }
   function worldLog(actorId, action, detail) {
@@ -399,6 +408,22 @@ module.exports = function registerCIAFeatures(client) {
     if (!list.length) return 'لا توجد هوية مسجلة.';
     return list.map((x,n) => '**الهوية ' + (n+1) + '**\n**الاسم:** ' + x.name + '\n**رقم الهوية:** ' + x.number + '\n**العمر:** ' + (x.age || 'غير مسجل') + '\n**أفراد العائلة:** ' + (x.family || 'غير مسجل') + '\n**البصمة الرقمية:** ' + x.fingerprint + '\n**الحالة:** ' + (x.active ? 'سارية' : 'موقوفة')).join('\n\n');
   }
+  function worldIdentityPage(uid, page = 0) {
+    const list = worldIdentityList(uid), pageSize = 5;
+    const pages = Math.max(1, Math.ceil(list.length / pageSize));
+    const current = Math.max(0, Math.min(Number(page) || 0, pages - 1));
+    const chunk = list.slice(current * pageSize, (current + 1) * pageSize);
+    const body = chunk.map((x,n) => '**' + (current * pageSize + n + 1) + '. ' + x.name + '**\nرقم الهوية: ' + x.number + ' • العمر: ' + (x.age || 'غير مسجل') + '\nالعائلة: ' + (x.family || 'غير مسجل') + ' • البصمة: ' + x.fingerprint + '\nالحالة: ' + (x.active ? 'سارية' : 'موقوفة')).join('\n\n');
+    const components = [];
+    if (pages > 1) {
+      const prev = worldBtn('world_identity_page_' + uid + '_' + (current - 1), 'السابق');
+      const next = worldBtn('world_identity_page_' + uid + '_' + (current + 1), 'التالي');
+      prev.setDisabled(current === 0);
+      next.setDisabled(current >= pages - 1);
+      components.push(worldRow(prev, next));
+    }
+    return { ephemeral:true, embeds:[worldEmbed('هوياتي — صفحة ' + (current + 1) + ' من ' + pages, body || 'لا توجد هويات مسجلة لك حتى الآن.')], components };
+  }
   async function worldReviewChannel(guild) {
     const ch = world.reviewChannelId ? await guild.channels.fetch(world.reviewChannelId).catch(() => null) : null;
     return ch && [ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(ch.type) ? ch : null;
@@ -423,10 +448,6 @@ module.exports = function registerCIAFeatures(client) {
             ]});
         }
         if (id === 'world_identity_create') {
-          const list = worldIdentityList(i.user.id);
-          if (list.length >= 3) return i.reply({content:'وصلت إلى الحد الأقصى: 3 هويات لكل عضو.',ephemeral:true});
-          const pending = Object.values(world.requests || {}).some(r => r.userId === i.user.id && r.type === 'identity' && ['بانتظار الصورة أو المراجعة','بانتظار المراجعة'].includes(r.status));
-          if (pending) return i.reply({content:'لديك طلب هوية قيد الإجراء بالفعل. انتظر مراجعة الإدارة.',ephemeral:true});
           const m = new ModalBuilder().setCustomId('world_identity_modal').setTitle('طلب هوية الأحوال المدنية');
           m.addComponents(worldRow(worldInput('full_name','الاسم الكامل',TextInputStyle.Short,true,80)),worldRow(worldInput('age','العمر',TextInputStyle.Short,true,3)),worldRow(worldInput('family','أفراد العائلة',TextInputStyle.Short,true,80)),worldRow(worldInput('birth_city','مدينة الميلاد',TextInputStyle.Short,true,50)),worldRow(worldInput('portrait_url','رابط صورة قراند (Discord CDN)',TextInputStyle.Short,true,200,'https://cdn.discordapp.com/...')));
           return i.showModal(m);
@@ -434,7 +455,14 @@ module.exports = function registerCIAFeatures(client) {
         if (id === 'world_identity_view') {
           const list = worldIdentityList(i.user.id);
           if (!list.length) return i.reply({content:'لا توجد هوية مسجلة لك. أنشئ هويتك أولاً.',ephemeral:true});
-          return i.reply({ephemeral:true,embeds:list.map((x,n)=>worldEmbed('الأحوال المدنية — C.I.A | الهوية ' + (n+1),'**الاسم:** '+x.name+'\n**رقم الهوية:** '+x.number+'\n**العمر:** '+(x.age||'غير مسجل')+'\n**أفراد العائلة:** '+(x.family||'غير مسجل')+'\n**البصمة:** '+x.fingerprint+'\n**الحالة:** '+(x.active?'سارية':'موقوفة'),0xC9A227,x.portraitUrl)).slice(0,3)});
+          return i.reply(worldIdentityPage(i.user.id, 0));
+        }
+        if (id.startsWith('world_identity_page_')) {
+          const match=id.match(/^world_identity_page_(\\d{17,22})_(\\d+)$/);
+          if (!match) return i.reply({content:'تعذر فتح صفحة الهويات.',ephemeral:true});
+          const uid=match[1], page=Number(match[2]);
+          if (uid!==i.user.id && !admin(i)) return i.reply({content:'لا تملك صلاحية عرض سجل هذا العضو.',ephemeral:true});
+          return i.update(worldIdentityPage(uid,page));
         }
         if (id === 'world_license_view') {
           const licenses=Object.values(world.licenses).filter(x=>x.memberId===i.user.id);
@@ -604,7 +632,7 @@ module.exports = function registerCIAFeatures(client) {
         if (id==='world_identity_modal') {
           const name=i.fields.getTextInputValue('full_name').trim(), age=i.fields.getTextInputValue('age').trim(), family=i.fields.getTextInputValue('family').trim(), birthCity=i.fields.getTextInputValue('birth_city').trim(), portraitUrl=i.fields.getTextInputValue('portrait_url').trim();
           if (!/^\\d{1,3}$/.test(age) || Number(age)<1 || Number(age)>120) return i.reply({content:'العمر يجب أن يكون رقماً صحيحاً.',ephemeral:true});
-          if (worldIdentityList(i.user.id).length>=3) return i.reply({content:'الحد الأقصى 3 هويات لكل عضو.',ephemeral:true});
+
           if (!worldPortraitUrl(portraitUrl)) return i.reply({content:'رابط الصورة غير صالح. استخدم رابط صورة مباشر من Discord يبدأ بـ HTTPS ومن cdn.discordapp.com أو media.discordapp.net.',ephemeral:true});
           const reviewChannel=await worldReviewChannel(i.guild);
           if (!reviewChannel) return i.reply({content:'قناة مراجعة الطلبات غير محددة. اطلب من الإدارة ضبطها أولاً.',ephemeral:true});
@@ -649,7 +677,7 @@ module.exports = function registerCIAFeatures(client) {
           if (!adminOnly(i)) return;
           const uid=i.fields.getTextInputValue('member_id').trim(), list=worldIdentityList(uid);
           if (!list.length) return i.reply({content:'لا توجد هوية لهذا العضو.',ephemeral:true});
-          return i.reply({ephemeral:true,embeds:list.map((x,n)=>worldEmbed('سجل الهوية — '+(n+1),'**العضو:** <@'+uid+'>\n'+worldIdentityText(uid),0xC9A227,x.portraitUrl)).slice(0,3)});
+          return i.reply(worldIdentityPage(uid, 0));
         }
         if (id==='world_card_modal') {
           if (!adminOnly(i)) return;
@@ -679,8 +707,8 @@ module.exports = function registerCIAFeatures(client) {
           req.status=approve?'مقبول':'مرفوض'; req.reviewedBy=i.user.id; req.reviewedAt=new Date().toISOString();
           if (approve && req.type==='identity') {
             const list=worldIdentityList(req.userId);
-            if (list.length>=3) { req.status='مرفوض'; req.reason='وصل العضو للحد الأقصى من الهويات'; }
-            else { list.push({...req.identity,active:true,approvedBy:i.user.id,approvedAt:req.reviewedAt}); world.identities[req.userId]=list; }
+            list.push({...req.identity,active:true,approvedBy:i.user.id,approvedAt:req.reviewedAt});
+            world.identities[req.userId]=list;
           }
           if (approve && req.type==='license') {
             const key='LIC-'+Date.now().toString().slice(-8);
