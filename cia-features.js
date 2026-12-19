@@ -608,9 +608,10 @@ module.exports = function registerCIAFeatures(client) {
         const p=world.properties[i.values[0]];
         if (!p || p.status!=='متاح') return i.reply({content:'العقار لم يعد متاحاً.',ephemeral:true});
         p.status='طلب شراء'; p.requestedBy=i.user.id; p.requestedAt=new Date().toISOString(); worldLog(i.user.id,'طلب شراء عقار',p.id+' — '+p.name);
+        await i.deferReply({ephemeral:true});
         await i.channel.send({embeds:[worldEmbed('طلب شراء عقار', '**العقار:** '+p.name+'\n**النوع:** '+p.type+'\n**السعر:** '+p.price+' RP\n**المتقدم:** <@'+i.user.id+'>\nتحقق من الدفع قبل اعتماد الصك.')],
           components:[worldRow(worldBtn('world_property_approve_'+p.id,'اعتماد بعد التحقق',ButtonStyle.Success),worldBtn('world_property_reject_'+p.id,'رفض الطلب',ButtonStyle.Danger))]});
-        return i.reply({content:'تم إرسال طلب الشراء للإدارة. لن يصدر الصك إلا بعد اعتماد الدفع.',ephemeral:true});
+        return i.editReply({content:'تم إرسال طلب الشراء للإدارة. لن يصدر الصك إلا بعد اعتماد الدفع.'});
       }
 
       if (i.isChannelSelectMenu() && i.customId==='world_publish_channel') {
