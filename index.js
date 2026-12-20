@@ -448,8 +448,8 @@ const commands = [
     .addSubcommand(s => s.setName('reset').setDescription('إزالة لقب عضو')
       .addUserOption(o => o.setName('member').setDescription('العضو المستهدف').setRequired(true))),
   new SlashCommandBuilder().setName('sectors').setDescription('فتح لوحة إدارة القطاعات'),
-  new SlashCommandBuilder().setName('bank').setDescription('فتح نظام البنك الشخصي')
-    .addSubcommand(s => s.setName('settings').setDescription('تحديد قناة إعلانات عمليات البنك (للإدارة)')),
+  new SlashCommandBuilder().setName('bank').setDescription('فتح نظام البنك الشخصي'),
+  new SlashCommandBuilder().setName('bank-settings').setDescription('تحديد قناة إعلانات عمليات البنك (للإدارة)'),
   new SlashCommandBuilder().setName('add-money').setDescription('إضافة رصيد إلى حساب عضو')
     .addUserOption(o => o.setName('member').setDescription('العضو المستهدف').setRequired(true)),
   new SlashCommandBuilder().setName('budget').setDescription('فتح لوحة ميزانية الوكالة'),
@@ -481,7 +481,7 @@ client.on('error', error => console.error('Discord client error:', error));
 process.on('unhandledRejection', error => console.error('Unhandled promise rejection:', error));
 
 client.on('interactionCreate', async interaction => {
-  if (interaction.isChatInputCommand() && ['bank', 'accounts', 'transfer'].includes(interaction.commandName)) return;
+  if (interaction.isChatInputCommand() && ['bank', 'bank-settings', 'accounts', 'transfer'].includes(interaction.commandName)) return;
   if (interaction.isStringSelectMenu() && interaction.customId.startsWith('addmoney:')) {
     const [, requesterId, targetId] = interaction.customId.split(':');
     if (interaction.user.id !== requesterId || !isAdmin(interaction.member)) {
