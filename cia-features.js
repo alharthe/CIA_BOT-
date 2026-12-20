@@ -89,6 +89,7 @@ module.exports = function registerCIAFeatures(client) {
       embeds: [embed(activation ? 'تذكرة طلب تفعيل' : 'تذكرة جديدة', activation ? 'صاحب الطلب: <@' + i.user.id + '>\\nاكتب بيانات طلب التفعيل هنا، وسيقوم فريق C.I.A بمراجعته.' : 'صاحب التذكرة: <@' + i.user.id + '>\\nاكتب طلبك هنا، وسيقوم الفريق المختص بمتابعته.')],
       components: [row(btn('ticket_claim', label('ticketClaim','استلام التذكرة'), ButtonStyle.Primary), btn('ticket_transfer', label('ticketTransfer','تحويل التذكرة')), btn('ticket_close', label('ticketClose','إغلاق التذكرة'), ButtonStyle.Danger))]
     });
+    client.ciaSendLog?.({embeds:[embed(activation ? 'فتح تذكرة تفعيل' : 'فتح تذكرة دعم','**العضو:** <@'+i.user.id+'>\\n**القناة:** '+ch+'\\n**النوع:** '+(activation?'تفعيل':'دعم'))]}).catch(error => console.error('Ticket log send failed:',error));
     return i.editReply({ content: (activation ? 'تم فتح تذكرة طلب التفعيل: ' : 'تم فتح تذكرتك: ') + ch });
   }
 
@@ -211,6 +212,7 @@ module.exports = function registerCIAFeatures(client) {
           if (!admin(i)) return i.reply({ content: 'إدارة التذكرة متاحة لفريق الإدارة فقط.', ephemeral: true });
           if (id === 'ticket_claim') {
             ticket.claimedBy = i.user.id; save();
+            client.ciaSendLog?.({embeds:[embed('استلام تذكرة','**المسؤول:** '+i.user+'\\n**القناة:** '+i.channel+'\\n**صاحب التذكرة:** <@'+ticket.ownerId+'>')]}).catch(error => console.error('Ticket log send failed:',error));
             return i.reply({ content: 'تم استلام التذكرة بواسطة ' + i.user + '.', ephemeral: false });
           }
           if (id === 'ticket_transfer') {
@@ -223,6 +225,7 @@ module.exports = function registerCIAFeatures(client) {
           await i.channel.permissionOverwrites.edit(ticket.ownerId, { SendMessages: false }).catch(() => {});
           await i.channel.setName(('closed-' + i.channel.name).slice(0, 100)).catch(() => {});
           save();
+          client.ciaSendLog?.({embeds:[embed('إغلاق تذكرة','**المسؤول:** '+i.user+'\\n**القناة:** '+i.channel+'\\n**صاحب التذكرة:** <@'+ticket.ownerId+'>')]}).catch(error => console.error('Ticket log send failed:',error));
           return i.editReply({ content: 'تم إغلاق التذكرة. بقيت القناة محفوظة للمراجعة.', components: [] });
         }
       }
@@ -535,9 +538,12 @@ module.exports = function registerCIAFeatures(client) {
     } catch (e) { console.error('World data load failed:', e); world = worldBlank(); }
   }
   function worldLog(actorId, action, detail) {
-    world.audit.unshift({ actorId, action, detail:String(detail || '').slice(0,400), at:new Date().toISOString() });
+    const at = new Date().toISOString();
+    const cleanDetail = String(detail || '').slice(0,400);
+    world.audit.unshift({ actorId, action, detail:cleanDetail, at });
     world.audit = world.audit.slice(0,1000);
     worldSave();
+    client.ciaSendLog?.({embeds:[worldEmbed('سجل العمليات المركزية','**المنفذ:** <@'+actorId+'>\\n**الإجراء:** '+action+'\\n**التفاصيل:** '+(cleanDetail || '—')+'\\n**الوقت:** '+new Date(at).toLocaleString('ar-SA'))]}).catch(error => console.error('Central world log send failed:',error));
   }
   function worldId(prefix, key, digits) {
     world.counters[key] = (world.counters[key] || 0) + 1;
@@ -585,8 +591,7 @@ module.exports = function registerCIAFeatures(client) {
     return { ephemeral:true, embeds:[worldEmbed('MY IDENTITIES — PAGE ' + (current + 1) + ' OF ' + pages, body || 'No identity records found.')], components };
   }
   async function worldReviewChannel(guild) {
-    const ch = world.reviewChannelId ? await guild.channels.fetch(world.reviewChannelId).catch(() => null) : null;
-    return ch && [ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(ch.type) ? ch : null;
+    return typeof client.ciaGetLogChannel === 'function' ? client.ciaGetLogChannel(guild) : null;
   }
   function worldReviewButtons(requestId) {
     return worldRow(worldBtn('world_review_approve_' + requestId, 'APPROVE', ButtonStyle.Success), worldBtn('world_review_reject_' + requestId, 'REJECT', ButtonStyle.Danger));
@@ -604,7 +609,7 @@ module.exports = function registerCIAFeatures(client) {
               worldRow(worldBtn('world_card_issue','ISSUE STAFF CARD'),worldBtn('world_license_issue','ISSUE LICENSE')),
               worldRow(worldBtn('world_rescue_request','طلب إنعاش',ButtonStyle.Danger),worldBtn('world_rescue_queue','طلبات الإنعاش')),
               worldRow(worldBtn('world_property_add','إضافة عقار'),worldBtn('world_property_list','العقارات'),worldBtn('world_property_buy','طلب شراء')),
-              worldRow(worldBtn('world_activity_add','موقع نشاط RP'),worldBtn('world_audit','سجل العمليات'),worldBtn('world_review_channel','تحديد قناة مراجعة الطلبات'),worldBtn('world_publish','نشر لوحة الأعضاء'))
+              worldRow(worldBtn('world_activity_add','موقع نشاط RP'),worldBtn('world_audit','سجل العمليات'),worldBtn('world_publish','نشر لوحة الأعضاء'))
             ]});
         }
         if (id === 'world_identity_create') {
@@ -635,11 +640,6 @@ module.exports = function registerCIAFeatures(client) {
           const m = new ModalBuilder().setCustomId('world_license_request_modal').setTitle('C.I.A LICENSE APPLICATION');
           m.addComponents(worldRow(worldInput('identity_number','IDENTITY NUMBER (NC-000001)',TextInputStyle.Short,true,20)),worldRow(worldInput('license_type','LICENSE TYPE',TextInputStyle.Short,true,50)),worldRow(worldInput('license_note','NOTES OR VALIDITY PERIOD',TextInputStyle.Short,false,100)));
           return i.showModal(m);
-        }
-        if (id === 'world_review_channel') {
-          if (!adminOnly(i)) return;
-          const picker = new ChannelSelectMenuBuilder().setCustomId('world_review_channel_select').setPlaceholder('اختر قناة سجلات الهويات والرخص').setChannelTypes(ChannelType.GuildText,ChannelType.GuildAnnouncement).setMinValues(1).setMaxValues(1);
-          return i.reply({ephemeral:true,embeds:[worldEmbed('قناة مراجعة الطلبات','كل طلب هوية أو رخصة سيظهر هنا بنسخة إدارية مع أزرار القبول والرفض.')],components:[worldRow(picker)]});
         }
         if (id === 'world_identity_search') {
           if (!adminOnly(i)) return;
@@ -757,14 +757,6 @@ module.exports = function registerCIAFeatures(client) {
             .setChannelTypes(ChannelType.GuildText,ChannelType.GuildAnnouncement).setMinValues(1).setMaxValues(1);
           return i.reply({ephemeral:true,embeds:[worldEmbed('نشر لوحة الأعضاء','اختر قناة لنشر أزرار الهوية والإنعاش والعقارات.')],components:[worldRow(picker)]});
         }
-      }
-
-      if (i.isChannelSelectMenu() && i.customId==='world_review_channel_select') {
-        if (!adminOnly(i)) return;
-        const ch=i.guild.channels.cache.get(i.values[0]);
-        if (!ch || ![ChannelType.GuildText,ChannelType.GuildAnnouncement].includes(ch.type)) return i.reply({content:'القناة المحددة غير صالحة.',ephemeral:true});
-        world.reviewChannelId=ch.id; worldSave(); worldLog(i.user.id,'تحديد قناة مراجعة الطلبات','#'+ch.name);
-        return i.reply({content:'تم تحديد قناة مراجعة الهويات والرخص: '+ch,ephemeral:true});
       }
 
       if (i.isStringSelectMenu() && i.customId==='world_property_buy_pick') {
