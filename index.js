@@ -1170,7 +1170,7 @@ client.on('interactionCreate', async interaction => {
       }
       if (id === 'server_menu') {
         if (!adminOnly(interaction)) return;
-        return interaction.reply({ephemeral:true,embeds:[panelEmbed('إدارة سيرفر Discord','كل إدارة السيرفر من هنا: إنشاء الرتب وتعديلها وتجميع ألوانها، ضبط صلاحياتها، وإنشاء الأقسام والقنوات.')],components:[row(button('rank_group_add','🏷️ إضافة عنوان رئيسي',ButtonStyle.Primary),button('discord_role_create','➕ إضافة عدة رتب مع العناوين',ButtonStyle.Success)),
+        return interaction.reply({ephemeral:true,embeds:[panelEmbed('إدارة سيرفر Discord','كل إدارة السيرفر من هنا: إنشاء الرتب وتعديلها وتجميع ألوانها، ضبط صلاحياتها، وإنشاء الأقسام والقنوات.')],components:[row(button('rank_group_add','🏷️ إضافة عنوان رئيسي',ButtonStyle.Primary),button('discord_role_create','➕ إنشاء رتب جديدة',ButtonStyle.Success),button('rank_group_assign_existing','📚 اختيار رتب موجودة للعنوان',ButtonStyle.Secondary)),
           row(button('rank_groups_create_all','🚀 إنشاء مجموعات الرتب الجاهزة',ButtonStyle.Success)),row(button('role_edit','✏️ تعديل رتبة',ButtonStyle.Secondary),button('role_group','🎨 تجميع ألوان الرتب',ButtonStyle.Primary)),row(button('rank_group_delete','🗑️ حذف مجموعة رتب',ButtonStyle.Danger),button('rank_group_color','🌈 لون مجموعة',ButtonStyle.Secondary),button('role_color_existing','تلوين رتبة موجودة',ButtonStyle.Secondary)),row(button('roles_configure','🔐 صلاحيات وظهور الرتب',ButtonStyle.Primary),button('rank_publish_setup','📢 تحديد قناة نشر الرتب',ButtonStyle.Success),button('server_structure_btn','🗂️ إنشاء قسم وقنواته',ButtonStyle.Secondary),button('channel_create','➕ إنشاء قناة',ButtonStyle.Primary),button('rank_header_color','🎨 لون عناوين الرتب',ButtonStyle.Secondary))]});
       }
       if (id === 'design_menu') {
@@ -1304,6 +1304,13 @@ client.on('interactionCreate', async interaction => {
         const modal = new ModalBuilder().setCustomId('rank_group_add_modal').setTitle('إضافة عنوان رئيسي للرتب');
         modal.addComponents(row(new TextInputBuilder().setCustomId('group_title').setLabel('مثال: الضباط أو الأفراد').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(60)));
         return interaction.showModal(modal);
+      }
+      if (id === 'rank_group_assign_existing') {
+        if (!adminOnly(interaction)) return;
+        const groups = db.rankGroups || [];
+        if (!groups.length) return safeReply(interaction, {content:'أنشئ عنوانًا رئيسيًا أولًا.',ephemeral:true});
+        const menu = new StringSelectMenuBuilder().setCustomId('rank_group_existing_title_pick').setPlaceholder('اختر العنوان الذي ستُضاف تحته الرتب').setMinValues(1).setMaxValues(1).addOptions(groups.slice(0,25).map((g,i)=>({label:String(g.title).slice(0,100),value:String(i),description:'ربط رتب موجودة بهذا العنوان'})));
+        return safeReply(interaction,{ephemeral:true,embeds:[panelEmbed('إضافة رتب موجودة إلى عنوان','اختر العنوان أولًا، ثم حدد عدة رتب موجودة في السيرفر دفعة واحدة.')],components:[row(menu)]});
       }
       if (id === 'discord_role_create') {
         if (!adminOnly(interaction)) return;
@@ -1710,6 +1717,38 @@ client.on('interactionCreate', async interaction => {
       saveDb();
       logAction(interaction.user.id,'نشر رتب حسب العنوان',group.title+' — #'+channel.name);
       return interaction.reply({content:'تم نشر عنوان **'+group.title+'** ورتبه في '+channel+'. عند تغيير الرتب وإعادة النشر سيتم تحديث الرسالة نفسها.',ephemeral:true});
+    }
+
+    if (interaction.isStringSelectMenu() && interaction.customId === 'rank_group_existing_title_pick') {
+      if (!adminOnly(interaction)) return;
+      const group = db.rankGroups?.[Number(interaction.values[0])];
+      if (!group) return interaction.reply({content:'العنوان غير موجود. أعد المحاولة.',ephemeral:true});
+      pendingRankTitleSelection.set(interaction.user.id,[group.title]);
+      const picker = new RoleSelectMenuBuilder().setCustomId('rank_group_existing_roles_pick').setPlaceholder('اختر عدة رتب موجودة (حتى 25)').setMinValues(1).setMaxValues(25);
+      return interaction.update({embeds:[panelEmbed('اختيار رتب — '+group.title,'حدد رتبة واحدة أو عدة رتب موجودة. سيضيفها البوت تحت العنوان دون إنشاء نسخ جديدة أو حذف الرتب الأصلية.')],components:[row(picker)]});
+    }
+
+    if (interaction.isRoleSelectMenu() && interaction.customId === 'rank_group_existing_roles_pick') {
+      if (!adminOnly(interaction)) return;
+      const title = pendingRankTitleSelection.get(interaction.user.id)?.[0];
+      pendingRankTitleSelection.delete(interaction.user.id);
+      const group = (db.rankGroups||[]).find(g=>g.title===title);
+      if (!group) return interaction.reply({content:'انتهى اختيار العنوان. أعد العملية.',ephemeral:true});
+      const selected = interaction.values.map(id=>interaction.guild.roles.cache.get(id)).filter(role=>role && role.id!==interaction.guild.id && !role.managed);
+      if (!selected.length) return interaction.reply({content:'لم يتم اختيار رتب قابلة للإضافة.',ephemeral:true});
+      group.ranks = group.ranks || [];
+      const known = new Set(group.ranks.map(item=>String(typeof item==='string'?item:(item?.roleId||item?.name||'')).toLowerCase()));
+      const added=[]; const skipped=[];
+      for (const role of selected) {
+        if (known.has(role.id.toLowerCase()) || known.has(role.name.toLowerCase())) { skipped.push(role.name); continue; }
+        group.ranks.push({name:role.name,roleId:role.id});
+        if (!db.ranks.some(name=>String(name).toLowerCase()===role.name.toLowerCase())) db.ranks.push(role.name);
+        added.push(role.name);
+        known.add(role.id.toLowerCase()); known.add(role.name.toLowerCase());
+      }
+      saveDb();
+      logAction(interaction.user.id,'ربط رتب موجودة بعنوان',title+' — '+added.join('، '));
+      return interaction.update({embeds:[panelEmbed('تم تنظيم الرتب تحت '+title,'**تمت الإضافة:** '+added.length+'\n'+(added.map(name=>'• '+name).join('\n')||'لا توجد رتب جديدة.')+(skipped.length?'\n\n**تم تجاوز المكرر:** '+skipped.join('، '):'')+'\n\nلم يتم إنشاء رتب جديدة أو حذف أي رتبة.')],components:[]});
     }
 
     if (interaction.isStringSelectMenu() && interaction.customId === 'rank_group_assign_pick') {
