@@ -108,10 +108,26 @@ function saveDb() {
   }).catch(error => console.error('Database save failed:', error));
   return dbSaveQueue;
 }
+client.ciaGetLogChannel = async (guild) => {
+  const channelId = db.settings?.logChannelId;
+  if (!channelId || !guild) return null;
+  const channel = await guild.channels.fetch(channelId).catch(() => null);
+  return channel && [ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(channel.type) ? channel : null;
+};
+client.ciaSendLog = async (payload) => {
+  const channelId = db.settings?.logChannelId;
+  if (!channelId) return false;
+  const channel = await client.channels.fetch(channelId).catch(() => null);
+  if (!channel || !channel.isTextBased() || !channel.send) return false;
+  await channel.send(payload);
+  return true;
+};
 function logAction(userId, action, detail = '') {
-  db.logs.unshift({ userId, action, detail, at: new Date().toISOString() });
+  const at = new Date().toISOString();
+  db.logs.unshift({ userId, action, detail, at });
   db.logs = db.logs.slice(0, 100);
   saveDb();
+  client.ciaSendLog?.({ embeds: [panelEmbed('سجل العمليات', '**المنفذ:** <@' + userId + '>\\n**الإجراء:** ' + action + '\\n**التفاصيل:** ' + (detail || '—') + '\\n**الوقت:** ' + new Date(at).toLocaleString('ar-SA'))] }).catch(error => console.error('Central log send failed:', error));
 }
 
 
@@ -528,6 +544,26 @@ client.on('interactionCreate', async interaction => {
     }
   }
   try {
+    if (interaction.isButton() && interaction.customId === 'global_logs_channel_setup') {
+      if (!adminOnly(interaction)) return;
+      const picker = new ChannelSelectMenuBuilder()
+        .setCustomId('global_logs_channel_select')
+        .setPlaceholder('اختر قناة السجلات الموحدة لجميع الأوامر')
+        .setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+        .setMinValues(1).setMaxValues(1);
+      return interaction.reply({ephemeral:true,embeds:[panelEmbed('قناة السجلات الموحدة','اختر قناة واحدة فقط. ستصل إليها سجلات الأنظمة والطلبات والهويات والتذاكر والرحلات والإجراءات الإدارية.')],components:[row(picker)]});
+    }
+    if (interaction.isChannelSelectMenu() && interaction.customId === 'global_logs_channel_select') {
+      if (!adminOnly(interaction)) return;
+      const channel = interaction.guild.channels.cache.get(interaction.values[0]);
+      if (!channel || ![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(channel.type)) {
+        return interaction.reply({content:'اختر قناة نصية صالحة.',ephemeral:true});
+      }
+      db.settings.logChannelId = channel.id;
+      await saveDb();
+      logAction(interaction.user.id,'تحديد قناة السجلات الموحدة','#' + channel.name);
+      return interaction.reply({content:'تم حفظ قناة السجلات الموحدة: ' + channel + '\\nستستخدمها جميع الأنظمة تلقائيًا.',ephemeral:true});
+    }
     if (interaction.isChatInputCommand()) {
       const command = interaction.commandName;
       const panels = {
@@ -565,8 +601,8 @@ client.on('interactionCreate', async interaction => {
         },
         admin: {
           title: 'الأوامر الإدارية',
-          description: 'إدارة رتب Discord والقنوات والأقسام والتصميم. هذا الأمر مخصص للإدارة.',
-          rows: [row(button('server_menu','إدارة الرتب والقنوات والأقسام',ButtonStyle.Primary,'🛠️'),button('design_menu','تخصيص التصميم',ButtonStyle.Secondary,'🎨'))]
+          description: 'إدارة رتب Discord والقنوات والأقسام والتصميم. قناة السجلات الموحدة: ' + (db.settings.logChannelId ? '<#' + db.settings.logChannelId + '>' : 'لم يتم تحديدها بعد.'),
+          rows: [row(button('server_menu','إدارة الرتب والقنوات والأقسام',ButtonStyle.Primary,'🛠️'),button('design_menu','تخصيص التصميم',ButtonStyle.Secondary,'🎨')),row(button('global_logs_channel_setup','تحديد قناة سجلات جميع الأنظمة',ButtonStyle.Secondary,'📋'))]
         },
         accounts: {
           title: 'الحسابات البنكية',
