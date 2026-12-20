@@ -1161,10 +1161,17 @@ client.on('interactionCreate', async interaction => {
         const menu = new RoleSelectMenuBuilder().setCustomId('roles_configure_pick').setPlaceholder('اختر رتبة لتعديل صلاحياتها وظهورها').setMinValues(1).setMaxValues(1);
         return interaction.reply({ ephemeral: true, embeds: [panelEmbed('إعداد الرتبة', 'اختر رتبة واحدة، ثم حدد الصلاحيات والقنوات التي تظهر فيها.')], components: [row(menu)] });
       }
+      if (id === 'rank_publish_setup') {
+        if (!adminOnly(interaction)) return;
+        const groups = db.rankGroups || [];
+        if (!groups.length) return interaction.reply({content:'لا توجد عناوين رتب. أنشئ العناوين والرتب أولًا.',ephemeral:true});
+        const menu = new StringSelectMenuBuilder().setCustomId('rank_publish_group_pick').setPlaceholder('اختر عنوان الرتب الذي تريد نشره').addOptions(groups.slice(0,25).map((g,i)=>({label:String(g.title).slice(0,100),value:String(i),description:'اختيار قناة مستقلة لهذا العنوان'})));
+        return interaction.reply({ephemeral:true,embeds:[panelEmbed('نشر الرتب حسب العنوان','اختر عنوان الرتب، ثم حدد قناة Discord التي سيظهر فيها هذا العنوان ورتبه فقط.')],components:[row(menu)]});
+      }
       if (id === 'server_menu') {
         if (!adminOnly(interaction)) return;
         return interaction.reply({ephemeral:true,embeds:[panelEmbed('إدارة سيرفر Discord','كل إدارة السيرفر من هنا: إنشاء الرتب وتعديلها وتجميع ألوانها، ضبط صلاحياتها، وإنشاء الأقسام والقنوات.')],components:[row(button('rank_group_add','🏷️ إضافة عنوان رئيسي',ButtonStyle.Primary),button('discord_role_create','➕ إضافة عدة رتب مع العناوين',ButtonStyle.Success)),
-          row(button('rank_groups_create_all','🚀 إنشاء مجموعات الرتب الجاهزة',ButtonStyle.Success)),row(button('role_edit','✏️ تعديل رتبة',ButtonStyle.Secondary),button('role_group','🎨 تجميع ألوان الرتب',ButtonStyle.Primary)),row(button('rank_group_delete','🗑️ حذف مجموعة رتب',ButtonStyle.Danger),button('rank_group_color','🌈 لون مجموعة',ButtonStyle.Secondary),button('role_color_existing','تلوين رتبة موجودة',ButtonStyle.Secondary)),row(button('roles_configure','🔐 صلاحيات وظهور الرتب',ButtonStyle.Primary),button('server_structure_btn','🗂️ إنشاء قسم وقنواته',ButtonStyle.Secondary),button('channel_create','➕ إنشاء قناة',ButtonStyle.Primary),button('rank_header_color','🎨 لون عناوين الرتب',ButtonStyle.Secondary))]});
+          row(button('rank_groups_create_all','🚀 إنشاء مجموعات الرتب الجاهزة',ButtonStyle.Success)),row(button('role_edit','✏️ تعديل رتبة',ButtonStyle.Secondary),button('role_group','🎨 تجميع ألوان الرتب',ButtonStyle.Primary)),row(button('rank_group_delete','🗑️ حذف مجموعة رتب',ButtonStyle.Danger),button('rank_group_color','🌈 لون مجموعة',ButtonStyle.Secondary),button('role_color_existing','تلوين رتبة موجودة',ButtonStyle.Secondary)),row(button('roles_configure','🔐 صلاحيات وظهور الرتب',ButtonStyle.Primary),button('rank_publish_setup','📢 تحديد قناة نشر الرتب',ButtonStyle.Success),button('server_structure_btn','🗂️ إنشاء قسم وقنواته',ButtonStyle.Secondary),button('channel_create','➕ إنشاء قناة',ButtonStyle.Primary),button('rank_header_color','🎨 لون عناوين الرتب',ButtonStyle.Secondary))]});
       }
       if (id === 'design_menu') {
         if (!adminOnly(interaction)) return;
@@ -1658,6 +1665,50 @@ client.on('interactionCreate', async interaction => {
       pendingRoleConfig.delete(interaction.user.id);
       logAction(interaction.user.id, 'إعداد صلاحيات وظهور رتبة', role.name + ' — ظاهرة: ' + visible.size + ' — مخفية: ' + hidden.size);
       return interaction.update({ embeds: [panelEmbed('تم إعداد الرتبة', '**' + role.name + '**\nالصلاحيات: تم تحديثها.\nالقنوات الظاهرة: **' + visible.size + '**\nالقنوات المخفية: **' + hidden.size + '**')], components: [] });
+    }
+
+    if (interaction.isStringSelectMenu() && interaction.customId === 'rank_publish_group_pick') {
+      if (!adminOnly(interaction)) return;
+      const index = Number(interaction.values[0]);
+      const group = (db.rankGroups || [])[index];
+      if (!group) return interaction.reply({content:'عنوان الرتب غير موجود.',ephemeral:true});
+      const picker = new ChannelSelectMenuBuilder().setCustomId('rank_publish_channel_pick_' + index).setPlaceholder('اختر قناة نشر ' + String(group.title).slice(0,60)).setChannelTypes(ChannelType.GuildText,ChannelType.GuildAnnouncement).setMinValues(1).setMaxValues(1);
+      return interaction.reply({ephemeral:true,embeds:[panelEmbed('اختيار قناة — ' + group.title,'حدد القناة التي تريد أن يظهر فيها هذا العنوان والرتب التابعة له.')],components:[row(picker)]});
+    }
+
+    if (interaction.isChannelSelectMenu() && interaction.customId.startsWith('rank_publish_channel_pick_')) {
+      if (!adminOnly(interaction)) return;
+      const index = Number(interaction.customId.slice('rank_publish_channel_pick_'.length));
+      const group = (db.rankGroups || [])[index];
+      const channel = interaction.guild.channels.cache.get(interaction.values[0]);
+      if (!group || !channel || ![ChannelType.GuildText,ChannelType.GuildAnnouncement].includes(channel.type)) return interaction.reply({content:'العنوان أو القناة المحددة غير صالحة.',ephemeral:true});
+      const rankLines = (group.ranks || []).map(item => {
+        const name = typeof item === 'string' ? item : item.name;
+        const roleId = typeof item === 'string' ? null : item.roleId;
+        const role = roleId ? interaction.guild.roles.cache.get(roleId) : interaction.guild.roles.cache.find(r => r.name === name);
+        return role ? '• ' + role.toString() : '• ' + String(name || '');
+      }).filter(Boolean);
+      const embed = panelEmbed(group.title, rankLines.join('\\n') || 'لا توجد رتب مضافة تحت هذا العنوان.');
+      const payload = {embeds:[embed]};
+      db.settings.rankPublishMessages = db.settings.rankPublishMessages || {};
+      const key = String(index);
+      const previous = db.settings.rankPublishMessages[key];
+      let message = null;
+      if (previous && previous.channelId === channel.id) {
+        try { message = await channel.messages.fetch(previous.messageId); } catch {}
+      }
+      if (message) await message.edit(payload);
+      else {
+        message = await channel.send(payload);
+        if (previous && previous.channelId !== channel.id) {
+          const oldChannel = interaction.guild.channels.cache.get(previous.channelId);
+          if (oldChannel) { try { const oldMessage = await oldChannel.messages.fetch(previous.messageId); await oldMessage.delete(); } catch {} }
+        }
+      }
+      db.settings.rankPublishMessages[key] = {channelId:channel.id,messageId:message.id};
+      saveDb();
+      logAction(interaction.user.id,'نشر رتب حسب العنوان',group.title+' — #'+channel.name);
+      return interaction.reply({content:'تم نشر عنوان **'+group.title+'** ورتبه في '+channel+'. عند تغيير الرتب وإعادة النشر سيتم تحديث الرسالة نفسها.',ephemeral:true});
     }
 
     if (interaction.isStringSelectMenu() && interaction.customId === 'rank_group_assign_pick') {
