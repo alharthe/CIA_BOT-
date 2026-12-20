@@ -535,8 +535,7 @@ client.on('interactionCreate', async interaction => {
           title: 'لوحة الهويات',
           description: 'إنشاء الهوية وعرض هوياتك ومراجعة سجلات الهوية. هذا الأمر خاص بالهويات فقط.',
           rows: [
-            row(button('world_identity_create','إنشاء هوية',ButtonStyle.Success,'🪪'),button('world_identity_view','هوياتي',ButtonStyle.Primary,'👤')),
-            row(button('world_identity_search','البحث في السجلات',ButtonStyle.Secondary,'🔎'),button('world_review_channel','قناة مراجعة الطلبات',ButtonStyle.Secondary,'📨'))
+            row(button('world_identity_create','إنشاء هوية',ButtonStyle.Success,'🪪'),button('world_identity_view','هوياتي',ButtonStyle.Primary,'👤'))
           ]
         },
         tickets: {
