@@ -415,11 +415,23 @@ const commands = [
     .addSubcommand(x => x.setName('applications').setDescription('تغيير أزرار التوظيف والقبول والرفض')),
   new SlashCommandBuilder().setName('cia').setDescription('فتح مركز التحكم الإداري العام للاستخبارات المركزية'),
   new SlashCommandBuilder().setName('trips').setDescription('فتح لوحة الرحلات والتقارير الخاصة'),
-  new SlashCommandBuilder().setName('personnel').setDescription('لوحة شؤون الأفراد: الملفات والرتب والحضور والهويات'),
   new SlashCommandBuilder().setName('welcome').setDescription('إعداد رسالة الترحيب والمغادرة ومعاينتها'),
-  new SlashCommandBuilder().setName('requests').setDescription('لوحة الطلبات: التذاكر والتفعيل والتوظيف'),
+  new SlashCommandBuilder().setName('identities').setDescription('لوحة الهويات فقط'),
+  new SlashCommandBuilder().setName('tickets').setDescription('لوحة التذاكر فقط'),
+  new SlashCommandBuilder().setName('join-requests').setDescription('طلبات الانضمام ومراجعتها فقط'),
+  new SlashCommandBuilder().setName('attendance').setDescription('لوحة الحضور والانصراف فقط'),
+  new SlashCommandBuilder().setName('cards').setDescription('إدارة البطاقات الوظيفية فقط'),
+  new SlashCommandBuilder().setName('information').setDescription('الاستعلام عن المعلومات والملفات في لوحة واحدة'),
+  new SlashCommandBuilder().setName('admin').setDescription('الأوامر الإدارية وإدارة السيرفر'),
+  new SlashCommandBuilder().setName('nicknames').setDescription('إدارة ألقاب وأسماء أعضاء Discord')
+    .addSubcommand(s => s.setName('set').setDescription('تغيير لقب عضو')
+      .addUserOption(o => o.setName('member').setDescription('العضو المستهدف').setRequired(true))
+      .addStringOption(o => o.setName('nickname').setDescription('اللقب الجديد').setRequired(true).setMaxLength(32)))
+    .addSubcommand(s => s.setName('reset').setDescription('إزالة لقب عضو')
+      .addUserOption(o => o.setName('member').setDescription('العضو المستهدف').setRequired(true))),
+  new SlashCommandBuilder().setName('accounts').setDescription('الحسابات البنكية وإدارة الأرصدة'),
   new SlashCommandBuilder().setName('sectors').setDescription('فتح لوحة إدارة القطاعات'),
-  new SlashCommandBuilder().setName('bank').setDescription('فتح لوحة البنك والأرصدة'),
+  new SlashCommandBuilder().setName('bank').setDescription('فتح لوحة البنك والأرصدة الشخصية'),
   new SlashCommandBuilder().setName('add-money').setDescription('إضافة رصيد إلى حساب عضو')
     .addUserOption(o => o.setName('member').setDescription('العضو المستهدف').setRequired(true)),
   new SlashCommandBuilder().setName('transfer').setDescription('فتح لوحة التحويلات المالية'),
@@ -516,6 +528,81 @@ client.on('interactionCreate', async interaction => {
     }
   }
   try {
+    if (interaction.isChatInputCommand()) {
+      const command = interaction.commandName;
+      const panels = {
+        identities: {
+          title: 'لوحة الهويات',
+          description: 'إنشاء الهوية وعرض هوياتك ومراجعة سجلات الهوية. هذا الأمر خاص بالهويات فقط.',
+          rows: [
+            row(button('world_identity_create','إنشاء هوية',ButtonStyle.Success,'🪪'),button('world_identity_view','هوياتي',ButtonStyle.Primary,'👤')),
+            row(button('world_identity_search','البحث في السجلات',ButtonStyle.Secondary,'🔎'),button('world_review_channel','قناة مراجعة الطلبات',ButtonStyle.Secondary,'📨'))
+          ]
+        },
+        tickets: {
+          title: 'لوحة التذاكر',
+          description: 'إعداد ونشر لوحة التذاكر. طلبات التفعيل والانضمام لها أوامر مستقلة.',
+          rows: [row(button('tickets_panel','نشر لوحة التذاكر',ButtonStyle.Primary,'🎫'))]
+        },
+        'join-requests': {
+          title: 'طلبات الانضمام',
+          description: 'تقديم طلب انضمام ومراجعة الطلبات وقبولها أو رفضها. لا تتضمن التذاكر أو التفعيل.',
+          rows: [row(button('applications_apply_btn','تقديم طلب',ButtonStyle.Success,'📝'),button('applications_view','مراجعة الطلبات',ButtonStyle.Primary,'📨'))]
+        },
+        attendance: {
+          title: 'الحضور والانصراف',
+          description: 'تسجيل بداية الدوام ونهايته وعرض مدة الخدمة.',
+          rows: [row(button('attendance_in_btn','تسجيل حضور',ButtonStyle.Success,'🟢'),button('attendance_out_btn','تسجيل انصراف',ButtonStyle.Danger,'🔴'))]
+        },
+        cards: {
+          title: 'البطاقات الوظيفية',
+          description: 'إصدار بطاقة وظيفية لعضو. الهويات لها أمر مستقل.',
+          rows: [row(button('world_card_issue','إصدار بطاقة وظيفية',ButtonStyle.Success,'💳'))]
+        },
+        information: {
+          title: 'المعلومات والملفات',
+          description: 'المعلومات العامة والتفصيلية في لوحة واحدة، مع فصل إجراءات الهويات والبطاقات والتذاكر.',
+          rows: [row(button('staff_view','الاستعلام عن ملف موظف',ButtonStyle.Primary,'📁'),button('world_identity_search','البحث في سجل الهوية',ButtonStyle.Secondary,'🔎'))]
+        },
+        admin: {
+          title: 'الأوامر الإدارية',
+          description: 'إدارة رتب Discord والقنوات والأقسام والتصميم. هذا الأمر مخصص للإدارة.',
+          rows: [row(button('server_menu','إدارة الرتب والقنوات والأقسام',ButtonStyle.Primary,'🛠️'),button('design_menu','تخصيص التصميم',ButtonStyle.Secondary,'🎨'))]
+        },
+        accounts: {
+          title: 'الحسابات البنكية',
+          description: 'عرض الرصيد والتحويل وإدارة إضافة الأرصدة والخصم. إدارة الحسابات منفصلة عن البطاقات.',
+          rows: [
+            row(button('bank_balance_btn','عرض رصيدي',ButtonStyle.Primary,'💳'),button('bank_transfer_btn','تحويل رصيد',ButtonStyle.Primary,'↗️')),
+            row(button('bank_add_btn','إضافة رصيد',ButtonStyle.Success,'➕'),button('bank_deduct_btn','خصم رصيد',ButtonStyle.Danger,'➖'))
+          ]
+        }
+      };
+      if (panels[command]) {
+        if (['tickets','cards','admin'].includes(command) && !adminOnly(interaction)) return;
+        if (!interaction.guild) return interaction.reply({content:'هذا الأمر متاح داخل السيرفر فقط.',ephemeral:true});
+        return interaction.reply({ephemeral:true,embeds:[panelEmbed(panels[command].title,panels[command].description)],components:panels[command].rows});
+      }
+      if (command === 'nicknames') {
+        if (!adminOnly(interaction)) return;
+        const sub = interaction.options.getSubcommand();
+        const user = interaction.options.getUser('member', true);
+        const member = await interaction.guild.members.fetch(user.id).catch(() => null);
+        if (!member) return interaction.reply({content:'تعذر العثور على العضو داخل السيرفر.',ephemeral:true});
+        if (!interaction.guild.members.me?.permissions.has(PermissionFlagsBits.ManageNicknames)) {
+          return interaction.reply({content:'البوت يحتاج صلاحية Manage Nicknames لتغيير الألقاب.',ephemeral:true});
+        }
+        if (!member.manageable) return interaction.reply({content:'لا يستطيع البوت تعديل لقب هذا العضو بسبب ترتيب الرتب أو صلاحيات Discord.',ephemeral:true});
+        if (sub === 'set') {
+          const nickname = interaction.options.getString('nickname', true).trim();
+          if (!nickname) return interaction.reply({content:'اكتب لقبًا صالحًا.',ephemeral:true});
+          await member.setNickname(nickname, 'تعديل اللقب بواسطة لوحة NIGHT CITY');
+          return interaction.reply({content:'تم تغيير لقب '+member+' إلى **'+nickname+'**.',ephemeral:true});
+        }
+        await member.setNickname(null, 'إزالة اللقب بواسطة لوحة NIGHT CITY');
+        return interaction.reply({content:'تمت إزالة اللقب المخصص للعضو '+member+'.',ephemeral:true});
+      }
+    }
     if (interaction.isChatInputCommand() && interaction.commandName === 'button-labels') {
       if (!adminOnly(interaction)) return;
       const category = interaction.options.getSubcommand();
