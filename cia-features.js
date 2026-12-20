@@ -143,7 +143,48 @@ module.exports = function registerCIAFeatures(client) {
 
         if (id === 'welcome_setup') {
           if (!adminOnly(i)) return;
-          return i.reply({ ephemeral: true, embeds: [embed('إعداد الترحيب', 'اختر القناة التي تُرسل فيها رسالة الترحيب تلقائيًا عند دخول عضو جديد.')], components: [row(channelPicker('xf_welcome_channel', 'اختر قناة الترحيب'))] });
+          const current = data.welcome[i.guild.id] || {};
+          const goodbye = data.goodbye?.[i.guild.id] || {};
+          return i.reply({ ephemeral: true, embeds: [embed('إعداد الترحيب والمغادرة', 'خصص رسالة دخول الأعضاء ورسالة مغادرتهم، واختر القنوات والألوان والصور.\n\n**الترحيب:** ' + (current.enabled ? 'مفعّل' : 'غير مفعّل') + '\n**المغادرة:** ' + (goodbye.enabled ? 'مفعّلة' : 'غير مفعّلة'))], components: [
+            row(btn('xf_welcome_edit','تعديل رسالة الترحيب',ButtonStyle.Primary),btn('xf_goodbye_edit','تعديل رسالة المغادرة',ButtonStyle.Primary)),
+            row(btn('xf_welcome_channel_open','قناة الترحيب',ButtonStyle.Secondary),btn('xf_goodbye_channel_open','قناة المغادرة',ButtonStyle.Secondary)),
+            row(btn('xf_welcome_preview','معاينة الترحيب',ButtonStyle.Success),btn('xf_goodbye_preview','معاينة المغادرة',ButtonStyle.Success)),
+            row(btn('xf_welcome_toggle','تشغيل / إيقاف الترحيب',ButtonStyle.Secondary),btn('xf_goodbye_toggle','تشغيل / إيقاف المغادرة',ButtonStyle.Secondary))
+          ] });
+        }
+        if (id === 'xf_welcome_edit' || id === 'xf_goodbye_edit') {
+          if (!adminOnly(i)) return;
+          const isWelcome = id === 'xf_welcome_edit';
+          const setting = (isWelcome ? data.welcome : (data.goodbye || {}))[i.guild.id] || {};
+          const m = new ModalBuilder().setCustomId(isWelcome ? 'xf_welcome_modal' : 'xf_goodbye_modal').setTitle(isWelcome ? 'تخصيص رسالة الترحيب' : 'تخصيص رسالة المغادرة');
+          m.addComponents(
+            row(modalText('title','عنوان الرسالة',TextInputStyle.Short,true,256)),
+            row(modalText('description','نص الرسالة (استخدم {user} و {server})',TextInputStyle.Paragraph,true,1000)),
+            row(modalText('color','لون HEX مثل #101A35',TextInputStyle.Short,true,7)),
+            row(modalText('image','رابط صورة HTTPS (اختياري)',TextInputStyle.Short,false,300))
+          );
+          return i.showModal(m);
+        }
+        if (id === 'xf_welcome_channel_open' || id === 'xf_goodbye_channel_open') {
+          if (!adminOnly(i)) return;
+          const isWelcome = id === 'xf_welcome_channel_open';
+          return i.reply({ephemeral:true,embeds:[embed(isWelcome?'اختيار قناة الترحيب':'اختيار قناة المغادرة','اختر القناة النصية التي تُرسل فيها الرسالة.')],components:[row(channelPicker(isWelcome?'xf_welcome_channel':'xf_goodbye_channel',isWelcome?'اختر قناة الترحيب':'اختر قناة المغادرة'))]});
+        }
+        if (id === 'xf_welcome_toggle' || id === 'xf_goodbye_toggle') {
+          if (!adminOnly(i)) return;
+          const isWelcome = id === 'xf_welcome_toggle';
+          const store = isWelcome ? data.welcome : (data.goodbye = data.goodbye || {});
+          const setting = store[i.guild.id] || (store[i.guild.id] = {});
+          setting.enabled = !setting.enabled;
+          save();
+          return i.reply({content:(isWelcome?'الترحيب ':'رسالة المغادرة ') + (setting.enabled?'مفعّل الآن.':'متوقف الآن.'),ephemeral:true});
+        }
+        if (id === 'xf_welcome_preview' || id === 'xf_goodbye_preview') {
+          if (!adminOnly(i)) return;
+          const isWelcome = id === 'xf_welcome_preview';
+          const setting = (isWelcome ? data.welcome : (data.goodbye || {}))[i.guild.id] || {};
+          const preview = buildMemberNotice(setting, isWelcome ? i.member : i.member, isWelcome, i.guild);
+          return i.reply({ephemeral:true,content:'معاينة الرسالة:',embeds:[preview]});
         }
 
         if (id === 'ticket_open') return openTicket(i, 'support');
@@ -193,12 +234,16 @@ module.exports = function registerCIAFeatures(client) {
           await channel.send(payload);
           return i.editReply({ content: 'تم نشر اللوحة في ' + channel + '.' });
         }
-        if (id === 'xf_welcome_channel') {
+        if (id === 'xf_welcome_channel' || id === 'xf_goodbye_channel') {
           if (!adminOnly(i)) return;
           if (!channel || channel.type !== ChannelType.GuildText) return i.reply({ content: 'اختر قناة نصية صالحة.', ephemeral: true });
-          data.welcome[i.guild.id] = { channelId: channel.id, enabled: true };
+          const isWelcome = id === 'xf_welcome_channel';
+          const store = isWelcome ? data.welcome : (data.goodbye = data.goodbye || {});
+          const setting = store[i.guild.id] || (store[i.guild.id] = {});
+          setting.channelId = channel.id;
+          setting.enabled = true;
           save();
-          return i.reply({ content: 'تم تفعيل الترحيب في ' + channel + '.', ephemeral: true });
+          return i.reply({ content: (isWelcome?'تم ضبط قناة الترحيب في ':'تم ضبط قناة المغادرة في ') + channel + '.', ephemeral: true });
         }
       }
 
@@ -226,6 +271,21 @@ module.exports = function registerCIAFeatures(client) {
 
       if (i.isModalSubmit()) {
         const id = i.customId;
+        if (id === 'xf_welcome_modal' || id === 'xf_goodbye_modal') {
+          if (!adminOnly(i)) return;
+          const isWelcome = id === 'xf_welcome_modal';
+          const title = i.fields.getTextInputValue('title').trim();
+          const description = i.fields.getTextInputValue('description').trim();
+          const color = i.fields.getTextInputValue('color').trim();
+          const image = i.fields.getTextInputValue('image').trim();
+          if (!/^#[0-9a-fA-F]{6}$/.test(color)) return i.reply({content:'اللون غير صحيح. اكتب HEX مثل #101A35.',ephemeral:true});
+          if (image && !/^https:\/\//i.test(image)) return i.reply({content:'رابط الصورة يجب أن يبدأ بـ https://',ephemeral:true});
+          const store = isWelcome ? data.welcome : (data.goodbye = data.goodbye || {});
+          const setting = store[i.guild.id] || (store[i.guild.id] = {});
+          Object.assign(setting,{title,description,color,image,enabled:true});
+          save();
+          return i.reply({content:'تم حفظ تصميم الرسالة. اختر القناة من لوحة إعداد الترحيب والمغادرة إذا لم تضبطها بعد.',ephemeral:true});
+        }
         if (id === 'xf_activation_modal') {
           data.activations.unshift({ id: String(Date.now()), userId: i.user.id,
             character: i.fields.getTextInputValue('character').trim(),
@@ -278,15 +338,37 @@ module.exports = function registerCIAFeatures(client) {
     }
   });
 
+  function buildMemberNotice(setting, member, isWelcome, guild) {
+    const fallback = isWelcome
+      ? {title:'مرحبًا بك في C.I.A',description:'أهلًا {user}، نرحب بانضمامك إلى {server}.',color:'#C9A227'}
+      : {title:'مغادرة عضو',description:'غادر {user} السيرفر {server}.',color:'#555555'};
+    const cfg = {...fallback,...(setting || {})};
+    const replace = value => String(value || '').replace(/\{user\}/g, member?.user?.toString?.() || member?.toString?.() || 'عضو').replace(/\{server\}/g,guild?.name || 'C.I.A');
+    const color = /^#[0-9a-fA-F]{6}$/.test(cfg.color) ? parseInt(cfg.color.slice(1),16) : 0xC9A227;
+    const result = new EmbedBuilder().setColor(color).setTitle(cfg.title.slice(0,256)).setDescription(replace(cfg.description).slice(0,4096)).setFooter({text:'C.I.A • CENTRAL INTELLIGENCE AGENCY'});
+    if (cfg.image && /^https:\/\//i.test(cfg.image)) result.setImage(cfg.image);
+    return result;
+  }
   client.on('guildMemberAdd', async member => {
     try {
       const setting = data.welcome[member.guild.id];
-      if (!setting || !setting.enabled) return;
+      if (!setting || !setting.enabled || !setting.channelId) return;
       const channel = member.guild.channels.cache.get(setting.channelId);
       if (!channel || channel.type !== ChannelType.GuildText) return;
-      await channel.send({ embeds: [embed('مرحبًا بك في C.I.A', 'أهلًا ' + member + '، نرحب بانضمامك إلى السيرفر. يرجى الاطلاع على التعليمات والتواصل مع الإدارة عند الحاجة.')] });
+      await channel.send({content:member.toString(),allowedMentions:{users:[member.id]},embeds:[buildMemberNotice(setting,member,true,member.guild)]});
     } catch (error) {
       console.error('CIA welcome message error:', error);
+    }
+  });
+  client.on('guildMemberRemove', async member => {
+    try {
+      const setting = data.goodbye?.[member.guild.id];
+      if (!setting || !setting.enabled || !setting.channelId) return;
+      const channel = member.guild.channels.cache.get(setting.channelId);
+      if (!channel || channel.type !== ChannelType.GuildText) return;
+      await channel.send({embeds:[buildMemberNotice(setting,member,false,member.guild)]});
+    } catch (error) {
+      console.error('CIA goodbye message error:', error);
     }
   });
 
