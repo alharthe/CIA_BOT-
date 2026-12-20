@@ -416,6 +416,7 @@ const commands = [
   new SlashCommandBuilder().setName('cia').setDescription('فتح مركز التحكم الإداري العام للاستخبارات المركزية'),
   new SlashCommandBuilder().setName('trips').setDescription('فتح لوحة الرحلات والتقارير الخاصة'),
   new SlashCommandBuilder().setName('personnel').setDescription('لوحة شؤون الأفراد: الملفات والرتب والحضور والهويات'),
+  new SlashCommandBuilder().setName('welcome').setDescription('إعداد رسالة الترحيب والمغادرة ومعاينتها'),
   new SlashCommandBuilder().setName('requests').setDescription('لوحة الطلبات: التذاكر والتفعيل والتوظيف'),
   new SlashCommandBuilder().setName('sectors').setDescription('فتح لوحة إدارة القطاعات'),
   new SlashCommandBuilder().setName('bank').setDescription('فتح لوحة البنك والأرصدة'),
