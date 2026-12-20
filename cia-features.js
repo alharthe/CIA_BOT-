@@ -349,13 +349,43 @@ module.exports = function registerCIAFeatures(client) {
     if (cfg.image && /^https:\/\//i.test(cfg.image)) result.setImage(cfg.image);
     return result;
   }
+  async function renderWelcomeCard(member, guild, setting = {}) {
+    const sharp = require('sharp');
+    const width = 1200, height = 650;
+    const esc = value => String(value || '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+    const name = esc(member.displayName || member.user.username);
+    const server = esc(guild.name || 'C.I.A');
+    const color = /^#[0-9a-fA-F]{6}$/.test(setting.color) ? setting.color : '#C9A227';
+    const background = Buffer.from(`<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
+      <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#080D19"/><stop offset="1" stop-color="#18243A"/></linearGradient></defs>
+      <rect width="100%" height="100%" rx="42" fill="url(#bg)"/>
+      <rect x="18" y="18" width="1164" height="614" rx="32" fill="none" stroke="${color}" stroke-width="4"/>
+      <text x="600" y="65" text-anchor="middle" fill="${color}" font-family="Arial,sans-serif" font-size="30" font-weight="bold" letter-spacing="5">WELCOME TO C.I.A</text>
+      <circle cx="600" cy="270" r="142" fill="none" stroke="${color}" stroke-width="10"/>
+      <text x="600" y="485" text-anchor="middle" fill="#FFFFFF" font-family="Arial,sans-serif" font-size="52" font-weight="bold">${name}</text>
+      <text x="600" y="545" text-anchor="middle" fill="#B9C2D0" font-family="Arial,sans-serif" font-size="27">WELCOME TO ${server}</text>
+      <text x="600" y="600" text-anchor="middle" fill="${color}" font-family="Arial,sans-serif" font-size="20" letter-spacing="4">CENTRAL INTELLIGENCE AGENCY</text>
+    </svg>`);
+    const avatarUrl = member.user.displayAvatarURL({ extension: 'png', size: 512 });
+    const response = await fetch(avatarUrl);
+    if (!response.ok) throw new Error('Could not download member avatar');
+    const avatar = await sharp(Buffer.from(await response.arrayBuffer())).resize(260,260,{fit:'cover'})
+      .composite([{input:Buffer.from('<svg width="260" height="260"><circle cx="130" cy="130" r="130" fill="white"/></svg>'),blend:'dest-in'}]).png().toBuffer();
+    return sharp(background).composite([{input:avatar,left:470,top:140}]).png().toBuffer();
+  }
+
   client.on('guildMemberAdd', async member => {
     try {
       const setting = data.welcome[member.guild.id];
       if (!setting || !setting.enabled || !setting.channelId) return;
       const channel = member.guild.channels.cache.get(setting.channelId);
       if (!channel || channel.type !== ChannelType.GuildText) return;
-      await channel.send({content:member.toString(),allowedMentions:{users:[member.id]},embeds:[buildMemberNotice(setting,member,true,member.guild)]});
+      const card = await renderWelcomeCard(member, member.guild, setting);
+      await channel.send({
+        content: member.toString(),
+        allowedMentions: { users: [member.id] },
+        files: [{ attachment: card, name: 'cia-welcome.png' }]
+      });
     } catch (error) {
       console.error('CIA welcome message error:', error);
     }
