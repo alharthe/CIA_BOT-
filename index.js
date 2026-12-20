@@ -1244,10 +1244,10 @@ client.on('interactionCreate', async interaction => {
         db.rankGroups = db.rankGroups || [];
         if (!db.rankGroups.length) return safeReply(interaction, { content: 'لا توجد عناوين رئيسية بعد. أضف العناوين أولًا من خيار «إضافة عنوان رئيسي للرتب».', ephemeral: true });
         const menu = new StringSelectMenuBuilder().setCustomId('role_create_titles_pick')
-          .setPlaceholder('اختر عنوانًا أو أكثر لإنشاء الرتب تحتها')
-          .setMinValues(1).setMaxValues(Math.min(25, db.rankGroups.length))
-          .addOptions(db.rankGroups.slice(0,25).map((g,i)=>({ label: String(g.title).slice(0,100), value:String(i), description:'اختيار هذا العنوان الرئيسي' })));
-        return safeReply(interaction, { ephemeral:true, embeds:[panelEmbed('إنشاء رتب تحت العناوين', 'اختر عنوانًا رئيسيًا واحدًا أو أكثر. بعد ذلك اكتب الرتب التابعة لكل عنوان، وسيطلب منك البوت لون كل رتبة.')], components:[row(menu)] });
+          .setPlaceholder('اختر عنوانًا رئيسيًا واحدًا')
+          .setMinValues(1).setMaxValues(1)
+          .addOptions(db.rankGroups.slice(0,25).map((g,i)=>({ label: String(g.title).slice(0,100), value:String(i), description:'ستُضاف جميع الرتب التي تكتبها تحت هذا العنوان' })));
+        return safeReply(interaction, { ephemeral:true, embeds:[panelEmbed('إنشاء رتب تحت عنوان واحد', 'اختر العنوان مرة واحدة، ثم اكتب أسماء الرتب فقط، كل رتبة في سطر مستقل. لا تحتاج إلى كتابة العنوان بجانب كل رتبة.')], components:[row(menu)] });
       }
       if (id === 'discord_role_finish') {
         if (!adminOnly(interaction)) return;
@@ -1463,11 +1463,11 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.isStringSelectMenu() && interaction.customId === 'role_create_titles_pick') {
       if (!adminOnly(interaction)) return;
-      const selected = interaction.values.map(v => db.rankGroups?.[Number(v)]).filter(Boolean);
-      if (!selected.length) return interaction.reply({ content:'لم يتم العثور على العناوين المختارة. أعد المحاولة.', ephemeral:true });
-      pendingRoleTitleSelection.set(interaction.user.id, selected.map(g => g.title));
-      const modal = new ModalBuilder().setCustomId('role_create_selected_titles_modal').setTitle('تحديد الرتب التابعة للعناوين');
-      modal.addComponents(row(new TextInputBuilder().setCustomId('role_title_rank_lines').setLabel('كل سطر: اسم العنوان | اسم الرتبة').setStyle(TextInputStyle.Paragraph).setPlaceholder('الإدارة العليا | مالك السيرفر\nالإدارة العليا | نائب المالك\nإدارة الاستخبارات | مدير الاستخبارات').setRequired(true).setMaxLength(1800)));
+      const selected = db.rankGroups?.[Number(interaction.values[0])];
+      if (!selected) return interaction.reply({ content:'لم يتم العثور على العنوان المختار. أعد المحاولة.', ephemeral:true });
+      pendingRoleTitleSelection.set(interaction.user.id, [selected.title]);
+      const modal = new ModalBuilder().setCustomId('role_create_selected_titles_modal').setTitle('إضافة رتب تحت: ' + selected.title.slice(0, 35));
+      modal.addComponents(row(new TextInputBuilder().setCustomId('role_title_rank_lines').setLabel('أسماء الرتب — كل رتبة في سطر').setStyle(TextInputStyle.Paragraph).setPlaceholder('وزير الداخلية\nنائب وزير الداخلية\nمستشار وزير الداخلية').setRequired(true).setMaxLength(1800)));
       return interaction.showModal(modal);
     }
 
@@ -1815,22 +1815,15 @@ client.on('interactionCreate', async interaction => {
         if (!chosenTitles.length) return interaction.reply({ content:'انتهى اختيار العناوين. ابدأ من جديد.', ephemeral:true });
         const lines = interaction.fields.getTextInputValue('role_title_rank_lines').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
         if (!lines.length || lines.length > 40) return interaction.reply({ content:'اكتب من رتبة واحدة إلى 40 رتبة، كل رتبة في سطر.', ephemeral:true });
-        const groups = chosenTitles.map(title => {
-          const saved = db.rankGroups.find(g => g.title === title);
-          return saved ? { ...saved, ranks: saved.ranks || [] } : null;
+        const selectedTitle = chosenTitles[0];
+        const savedGroup = db.rankGroups.find(g => g.title === selectedTitle);
+        if (!savedGroup) return interaction.reply({ content:'تعذر العثور على العنوان المختار. أعد المحاولة.', ephemeral:true });
+        const groups = [{ ...savedGroup, ranks: savedGroup.ranks || [] }];
+        const children = lines.map(name => {
+          if (!name || name.length > 100) return null;
+          return {name,groupIndex:0,groupTitle:savedGroup.title,defaultColor:rankDefaultColor(savedGroup.title)};
         });
-        if (groups.some(g=>!g)) return interaction.reply({ content:'تعذر العثور على أحد العناوين المختارة. أعد المحاولة.', ephemeral:true });
-        const children = [];
-        for (const line of lines) {
-          const parts = line.split('|');
-          if (parts.length < 2) return interaction.reply({ content:'استخدم الصيغة: اسم العنوان | اسم الرتبة، وكل رتبة في سطر مستقل.',ephemeral:true});
-          const title = parts.shift().trim();
-          const name = parts.join('|').trim();
-          const groupIndex = chosenTitles.findIndex(x=>x.toLowerCase()===title.toLowerCase());
-          if (groupIndex < 0) return interaction.reply({ content:'العنوان «'+title+'» غير موجود ضمن العناوين التي اخترتها.',ephemeral:true});
-          if (!name || name.length > 100) return interaction.reply({ content:'اسم رتبة فارغ أو أطول من 100 حرف.',ephemeral:true});
-          children.push({name,groupIndex,groupTitle:groups[groupIndex].title,defaultColor:rankDefaultColor(groups[groupIndex].title)});
-        }
+        if (children.some(item => !item)) return interaction.reply({ content:'يوجد اسم رتبة فارغ أو أطول من 100 حرف. اختصر الاسم وحاول مجددًا.',ephemeral:true});
         const existing = new Set(interaction.guild.roles.cache.map(r=>r.name.trim().toLowerCase()));
         const seen = new Set();
         const skippedDuplicates = [];
