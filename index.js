@@ -20,7 +20,7 @@ if (!TOKEN || !CLIENT_ID) {
   process.exit(1);
 }
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.MessageContent] });
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.MessageContent] });
 require('./cia-features')(client);
 require('./cia-rules')(client);
 require('./cia-trips')(client);
