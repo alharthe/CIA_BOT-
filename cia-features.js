@@ -94,6 +94,17 @@ module.exports = function registerCIAFeatures(client) {
 
   client.on('interactionCreate', async i => {
     try {
+      if (i.isChatInputCommand() && i.commandName === 'welcome') {
+        if (!adminOnly(i)) return;
+        const current = data.welcome[i.guild.id] || {};
+        const goodbye = data.goodbye?.[i.guild.id] || {};
+        return i.reply({ ephemeral: true, embeds: [embed('إعداد الترحيب والمغادرة', 'خصص رسالة دخول الأعضاء ورسالة مغادرتهم، واختر القنوات والألوان والصور.\\n\\n**الترحيب:** ' + (current.enabled ? 'مفعّل' : 'غير مفعّل') + '\\n**المغادرة:** ' + (goodbye.enabled ? 'مفعّلة' : 'غير مفعّلة'))], components: [
+          row(btn('xf_welcome_edit','تعديل رسالة الترحيب',ButtonStyle.Primary),btn('xf_goodbye_edit','تعديل رسالة المغادرة',ButtonStyle.Primary)),
+          row(btn('xf_welcome_channel_open','قناة الترحيب',ButtonStyle.Secondary),btn('xf_goodbye_channel_open','قناة المغادرة',ButtonStyle.Secondary)),
+          row(btn('xf_welcome_preview','TEST',ButtonStyle.Success),btn('xf_goodbye_preview','معاينة المغادرة',ButtonStyle.Success)),
+          row(btn('xf_welcome_toggle','تشغيل / إيقاف الترحيب',ButtonStyle.Secondary),btn('xf_goodbye_toggle','تشغيل / إيقاف المغادرة',ButtonStyle.Secondary))
+        ] });
+      }
       if (i.isButton()) {
         const id = i.customId;
 
