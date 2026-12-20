@@ -71,14 +71,13 @@ function roleColorPalette() {
 
 
 const PRESET_RANK_GROUPS = [
-  { title: 'الإدارة العليا', color: '#D6A642', ranks: ['المدير العام','نائب المدير العام','مساعد المدير العام','رئيس الإدارة','نائب رئيس الإدارة','مستشار الإدارة العليا'] },
-  { title: 'الإدارة والمسؤوليات', color: '#C9A227', ranks: ['مدير الإدارة','نائب مدير الإدارة','مساعد مدير الإدارة','مدير شؤون الموظفين','مسؤول التوظيف','مسؤول الترقيات','مسؤول النقل والتكليف','مسؤول الانضباط','مسؤول الحضور والغياب','مسؤول الملفات والتقارير','مسؤول العمليات الإدارية'] },
-  { title: 'قيادة الاستخبارات', color: '#232323', ranks: ['مدير وكالة الاستخبارات','نائب مدير وكالة الاستخبارات','مساعد مدير الوكالة','رئيس العمليات','نائب رئيس العمليات','رئيس قسم الاستخبارات','نائب رئيس القسم','مستشار الوكالة'] },
-  { title: 'إدارة الاستخبارات', color: '#232323', ranks: ['مدير شؤون العمليات الاستخباراتية','مسؤول التخطيط الاستخباراتي','مسؤول التنسيق الميداني','مسؤول الموارد والتجهيز','مسؤول المتابعة التنفيذية'] },
-  { title: 'رؤساء الأقسام', color: '#232323', ranks: ['رئيس القسم','نائب رئيس القسم','مساعد رئيس القسم','المشرف العام للأقسام','منسق الأقسام'] },
-  { title: 'الضباط', color: '#4169E1', ranks: ['ضابط استخبارات أول','ضابط استخبارات','ضابط عمليات','ضابط ارتباط','ضابط تحليل'] },
-  { title: 'العملاء', color: '#232323', ranks: ['عميل أول','عميل محترف','عميل ميداني','عميل استخبارات','عميل مستجد'] },
-  { title: 'التقارير', color: '#708090', ranks: ['مسؤول التقارير','نائب مسؤول التقارير','محرر التقارير','مدقق التقارير','أرشيف التقارير'] }
+  { title: 'قيادة المركز', color: '#101A35', ranks: ['『 رئيس قيادة المركز 』','『 نائب رئيس قيادة المركز 』','『 مساعد رئيس قيادة المركز 』','『 مدير المركز 』','『 نائب مدير المركز 』','『 مساعد مدير المركز 』','『 مستشار قيادة المركز 』','『 رئيس شؤون المركز 』','『 نائب رئيس شؤون المركز 』','『 عضو قيادة المركز 』'] },
+  { title: 'الشؤون', color: '#101A35', ranks: ['『 رئيس الشؤون 』','『 نائب رئيس الشؤون 』','『 مساعد رئيس الشؤون 』','『 مدير الشؤون 』','『 نائب مدير الشؤون 』','『 مساعد مدير الشؤون 』','『 مستشار الشؤون 』','『 مشرف الشؤون 』','『 نائب مشرف الشؤون 』','『 عضو الشؤون 』'] },
+  { title: 'الضباط', color: '#315A91', ranks: ['『 فريق أول 』','『 فريق 』','『 لواء 』','『 عميد 』','『 عقيد 』','『 مقدم 』','『 رائد 』','『 نقيب 』','『 ملازم أول 』','『 ملازم 』'] },
+  { title: 'الأفراد', color: '#5B9BD5', ranks: ['『 رئيس رقباء 』','『 رقيب أول 』','『 رقيب 』','『 وكيل رقيب 』','『 عريف 』','『 جندي أول 』','『 جندي 』'] },
+  { title: 'العصابات', color: '#241039', ranks: ['『 زعيم العصابة 』','『 نائب الزعيم 』','『 اليد اليمنى 』','『 قائد ميداني 』','『 مستشار العصابة 』','『 مسؤول التجنيد 』','『 مسؤول العلاقات 』','『 عضو مخضرم 』','『 عضو 』','『 منتسب جديد 』'] },
+  { title: 'المستقلون', color: '#45415A', ranks: ['『 كبير المستقلين 』','『 نائب كبير المستقلين 』','『 قائد مستقل 』','『 مستقل محترف 』','『 مستقل معتمد 』','『 مستقل 』','『 مستقل جديد 』'] },
+  { title: 'الحالات الإدارية', color: '#3A3A3A', ranks: ['『 مفصول 』','『 موقوف 』','『 تحت التحقيق 』','『 تحت المراقبة 』','『 مجمّد 』','『 مستقيل 』','『 متغيب 』','『 إجازة رسمية 』','『 غير مفعّل 』','『 بدون وظيفة 』'] }
 ];
 
 function loadDb() {
@@ -1105,7 +1104,8 @@ client.on('interactionCreate', async interaction => {
       }
       if (id === 'server_menu') {
         if (!adminOnly(interaction)) return;
-        return interaction.reply({ephemeral:true,embeds:[panelEmbed('إدارة سيرفر Discord','كل إدارة السيرفر من هنا: إنشاء الرتب وتعديلها وتجميع ألوانها، ضبط صلاحياتها، وإنشاء الأقسام والقنوات.')],components:[row(button('rank_group_add','🏷️ إضافة عنوان رئيسي',ButtonStyle.Primary),button('discord_role_create','➕ إضافة عدة رتب مع العناوين',ButtonStyle.Success)),row(button('role_edit','✏️ تعديل رتبة',ButtonStyle.Secondary),button('role_group','🎨 تجميع ألوان الرتب',ButtonStyle.Primary)),row(button('rank_group_delete','🗑️ حذف مجموعة رتب',ButtonStyle.Danger),button('rank_group_color','🌈 لون مجموعة',ButtonStyle.Secondary),button('role_color_existing','تلوين رتبة موجودة',ButtonStyle.Secondary)),row(button('roles_configure','🔐 صلاحيات وظهور الرتب',ButtonStyle.Primary),button('server_structure_btn','🗂️ إنشاء قسم وقنواته',ButtonStyle.Secondary)),row(button('channel_create','➕ إنشاء قناة',ButtonStyle.Primary),button('rank_header_color','🎨 لون عناوين الرتب',ButtonStyle.Secondary))]});
+        return interaction.reply({ephemeral:true,embeds:[panelEmbed('إدارة سيرفر Discord','كل إدارة السيرفر من هنا: إنشاء الرتب وتعديلها وتجميع ألوانها، ضبط صلاحياتها، وإنشاء الأقسام والقنوات.')],components:[row(button('rank_group_add','🏷️ إضافة عنوان رئيسي',ButtonStyle.Primary),button('discord_role_create','➕ إضافة عدة رتب مع العناوين',ButtonStyle.Success)),
+          row(button('rank_groups_create_all','🚀 إنشاء مجموعات الرتب الجاهزة',ButtonStyle.Success)),row(button('role_edit','✏️ تعديل رتبة',ButtonStyle.Secondary),button('role_group','🎨 تجميع ألوان الرتب',ButtonStyle.Primary)),row(button('rank_group_delete','🗑️ حذف مجموعة رتب',ButtonStyle.Danger),button('rank_group_color','🌈 لون مجموعة',ButtonStyle.Secondary),button('role_color_existing','تلوين رتبة موجودة',ButtonStyle.Secondary)),row(button('roles_configure','🔐 صلاحيات وظهور الرتب',ButtonStyle.Primary),button('server_structure_btn','🗂️ إنشاء قسم وقنواته',ButtonStyle.Secondary)),row(button('channel_create','➕ إنشاء قناة',ButtonStyle.Primary),button('rank_header_color','🎨 لون عناوين الرتب',ButtonStyle.Secondary))]});
       }
       if (id === 'design_menu') {
         if (!adminOnly(interaction)) return;
