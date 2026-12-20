@@ -148,7 +148,7 @@ module.exports = function registerCIAFeatures(client) {
           return i.reply({ ephemeral: true, embeds: [embed('إعداد الترحيب والمغادرة', 'خصص رسالة دخول الأعضاء ورسالة مغادرتهم، واختر القنوات والألوان والصور.\n\n**الترحيب:** ' + (current.enabled ? 'مفعّل' : 'غير مفعّل') + '\n**المغادرة:** ' + (goodbye.enabled ? 'مفعّلة' : 'غير مفعّلة'))], components: [
             row(btn('xf_welcome_edit','تعديل رسالة الترحيب',ButtonStyle.Primary),btn('xf_goodbye_edit','تعديل رسالة المغادرة',ButtonStyle.Primary)),
             row(btn('xf_welcome_channel_open','قناة الترحيب',ButtonStyle.Secondary),btn('xf_goodbye_channel_open','قناة المغادرة',ButtonStyle.Secondary)),
-            row(btn('xf_welcome_preview','معاينة الترحيب',ButtonStyle.Success),btn('xf_goodbye_preview','معاينة المغادرة',ButtonStyle.Success)),
+            row(btn('xf_welcome_preview','TEST',ButtonStyle.Success),btn('xf_goodbye_preview','معاينة المغادرة',ButtonStyle.Success)),
             row(btn('xf_welcome_toggle','تشغيل / إيقاف الترحيب',ButtonStyle.Secondary),btn('xf_goodbye_toggle','تشغيل / إيقاف المغادرة',ButtonStyle.Secondary))
           ] });
         }
@@ -183,8 +183,13 @@ module.exports = function registerCIAFeatures(client) {
           if (!adminOnly(i)) return;
           const isWelcome = id === 'xf_welcome_preview';
           const setting = (isWelcome ? data.welcome : (data.goodbye || {}))[i.guild.id] || {};
-          const preview = buildMemberNotice(setting, isWelcome ? i.member : i.member, isWelcome, i.guild);
-          return i.reply({ephemeral:true,content:'معاينة الرسالة:',embeds:[preview]});
+          if (isWelcome) {
+            await i.deferReply({ ephemeral: true });
+            const card = await renderWelcomeCard(i.member, i.guild, setting);
+            return i.editReply({ content: 'TEST — معاينة شكل الترحيب:', files: [{ attachment: card, name: 'welcome-test.png' }] });
+          }
+          const preview = buildMemberNotice(setting, i.member, false, i.guild);
+          return i.reply({ephemeral:true,content:'معاينة رسالة المغادرة:',embeds:[preview]});
         }
 
         if (id === 'ticket_open') return openTicket(i, 'support');
