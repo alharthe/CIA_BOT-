@@ -96,8 +96,7 @@ module.exports = function registerCIATrips(client) {
             .setPlaceholder(label).setChannelTypes(ChannelType.GuildText).setMinValues(1).setMaxValues(1);
           return i.reply({ ephemeral: true, embeds: [embed('إعداد قنوات الرحلات', 'حدد القنوات الثلاث. يمكنك اختيار كل قناة بشكل مستقل.')], components: [
             row(picker('news', 'اختر قناة أخبار الرحلات')),
-            row(picker('current', 'اختر قناة الرحلات الحالية')),
-            row(picker('log', 'اختر قناة سجل الرحلات'))
+            row(picker('current', 'اختر قناة الرحلات الحالية'))
           ] });
         }
       }
@@ -187,10 +186,9 @@ module.exports = function registerCIATrips(client) {
           '**وزارة الداخلية — الأحداث والأفراد المتواجدون**\n' + report.ministry,
           '**العصابات الأولى والثانية والثالثة — الأحداث والأفراد**\n' + report.gangs
         ].join('\n\n'));
-        const log = channelName(i.guild, db.channels.log);
-        if (log) await log.send({ embeds: [reportEmbed] });
+        const logged = typeof client.ciaSendLog === 'function' ? await client.ciaSendLog({ embeds: [reportEmbed] }).catch(() => false) : false;
         return i.editReply({ content: 'تم إنهاء الرحلة وحفظ التقرير في سجل البوت.' +
-          (log ? '\nنُشرت نسخة التقرير في ' + log + '.' : '\nلم تحدد قناة سجل الرحلات بعد؛ التقرير محفوظ ويمكن نشره بعد تحديد القناة.'),
+          (logged ? '\\nنُشرت نسخة التقرير في قناة السجلات الموحدة.' : '\\nلم تحدد قناة السجلات الموحدة بعد؛ التقرير محفوظ ويمكن نشره بعد تحديدها.'),
           ephemeral: true });
       }
     } catch (error) {
