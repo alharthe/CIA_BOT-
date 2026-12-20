@@ -137,6 +137,16 @@ const CONTROL_SECTIONS = [
   { key:'deeds', label:'العقارات والصكوك', description:'إدارة العقارات وطلبات الشراء وعرض الصكوك.' },
   { key:'announcements', label:'الإعلانات والتعميمات', description:'نشر تعميم في قناة تختارها وإرسال الاستدعاءات وإعداد الترحيب.' },
   { key:'warehouse', label:'المستودعات', description:'إضافة الأصناف إلى المستودع وعرض المخزون وصرف الكميات.' },
+  { key:'staff', label:'التوظيف والترقيات', description:'استقبال طلبات الانضمام ومراجعتها وتسجيل الموظفين وترقياتهم وإنهاء الخدمة.' },
+  { key:'sectors', label:'القطاعات', description:'إضافة القطاعات واستعراض القطاعات المسجلة.' },
+  { key:'trips', label:'الرحلات والتقارير', description:'إنشاء الرحلات وإنهاؤها ومراجعة التقارير وسجل الرحلات.' },
+  { key:'tickets', label:'التذاكر', description:'نشر لوحة التذاكر وفتح تذاكر الدعم وإدارتها.' },
+  { key:'activation', label:'طلبات التفعيل', description:'نشر لوحة التفعيل ومراجعة الطلبات وقبولها أو رفضها.' },
+  { key:'bank', label:'البنك والتحويلات', description:'عرض الأرصدة والتحويلات والخصم وإدارة الحسابات.' },
+  { key:'budget', label:'الميزانية', description:'عرض الميزانية وتسجيل الإيداعات والمصروفات.' },
+  { key:'licenses', label:'الرخص', description:'طلب الرخص وإصدارها وعرض الرخص المعتمدة.' },
+  { key:'laws', label:'القوانين العامة', description:'عرض القوانين العامة وقوانين القطاعات وتعديلها ونشرها.' },
+  { key:'sector_rules', label:'قوانين القطاعات', description:'إضافة وتعديل وعرض ونشر قوانين كل قطاع.' },
   { key:'server_admin', label:'إدارة سيرفر Discord', description:'إدارة رتب Discord والقنوات والأقسام والمجموعات والصلاحيات من لوحة واحدة.' }
 ];
 const PUBLISH_SECTIONS = CONTROL_SECTIONS.map(item => ({
