@@ -1631,7 +1631,8 @@ client.on('interactionCreate', async interaction => {
       if (!role || !role.editable) return interaction.reply({ content: 'انتهت صلاحية إعداد الرتبة. أعد المحاولة.', ephemeral: true });
       let permissions = 0n;
       for (const value of interaction.values) permissions |= BigInt(value);
-      await role.setPermissions(permissions, 'Role permissions configured by server administrator');
+      const combinedPermissions = role.permissions.bitfield | permissions;
+      await role.setPermissions(combinedPermissions, 'Selected role permissions added by server administrator');
       pendingRoleConfig.set(interaction.user.id, { roleId: role.id, stage: 'visible' });
       const menu = new ChannelSelectMenuBuilder().setCustomId('roles_visible_channels').setPlaceholder('اختر القنوات التي تظهر لهذه الرتبة').setMinValues(1).setMaxValues(25).setChannelTypes(ChannelType.GuildText, ChannelType.GuildVoice, ChannelType.GuildCategory);
       return interaction.update({ embeds: [panelEmbed('قنوات الظهور — ' + role.name, 'اختر القنوات التي تريد السماح لهذه الرتبة برؤيتها. بعدها ستحدد القنوات المخفية عنها.')], components: [row(menu)] });
@@ -1643,7 +1644,7 @@ client.on('interactionCreate', async interaction => {
       if (!role) return interaction.reply({ content: 'انتهت صلاحية إعداد الرتبة.', ephemeral: true });
       pending.visibleChannelIds = interaction.values;
       pendingRoleConfig.set(interaction.user.id, pending);
-      const menu = new ChannelSelectMenuBuilder().setCustomId('roles_hidden_channels').setPlaceholder('اختر القنوات التي تُخفى عن هذه الرتبة').setMinValues(0).setMaxValues(25).setChannelTypes(ChannelType.GuildText, ChannelType.GuildVoice);
+      const menu = new ChannelSelectMenuBuilder().setCustomId('roles_hidden_channels').setPlaceholder('اختر القنوات والأقسام التي تُخفى عن هذه الرتبة').setMinValues(0).setMaxValues(25).setChannelTypes(ChannelType.GuildText, ChannelType.GuildVoice, ChannelType.GuildCategory);
       return interaction.update({ embeds: [panelEmbed('قنوات الإخفاء — ' + role.name, 'اختر القنوات التي تريد منع هذه الرتبة من رؤيتها. يمكنك ترك الاختيار فارغًا.')], components: [row(menu)] });
     }
     if (interaction.isChannelSelectMenu() && interaction.customId === 'roles_hidden_channels') {
