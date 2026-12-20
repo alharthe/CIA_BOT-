@@ -217,6 +217,43 @@ function directSectionActionRows(key) {
   }
   return rows;
 }
+function groupedDashboardPayload(group) {
+  const definitions = {
+    personnel: {
+      title: 'شؤون الأفراد',
+      description: 'جميع خدمات الأفراد في لوحة واحدة: الملفات الوظيفية، الرتب، التوظيف، الترقيات، الحضور والانصراف، والهويات.',
+      actions: [
+        ...PUBLISH_ACTIONS.staff.actions,
+        ['staff_view','الاستعلام عن ملف موظف'],
+        ['clock_in','تسجيل حضور'],
+        ['clock_out','تسجيل انصراف'],
+        ...PUBLISH_ACTIONS.identity.actions
+      ]
+    },
+    requests: {
+      title: 'الطلبات والتذاكر',
+      description: 'جميع الطلبات في لوحة واحدة: تذاكر الدعم، طلبات التفعيل، وطلبات التوظيف ومراجعتها.',
+      actions: [
+        ...PUBLISH_ACTIONS.tickets.actions,
+        ...PUBLISH_ACTIONS.activation.actions,
+        ...PUBLISH_ACTIONS.staff.actions.filter(([id]) => ['apply_open','applications_view'].includes(id))
+      ]
+    }
+  };
+  const config = definitions[group];
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId('cia_group_action_select_' + group)
+    .setPlaceholder('اختر الخدمة التي تريد فتحها')
+    .addOptions(config.actions.map(([id,label]) => ({
+      label: label.slice(0,100),
+      value: id,
+      emoji: (ACTION_VISUALS[id] || ['▪️'])[0]
+    })));
+  return {
+    embeds: [panelEmbed(config.title, config.description + '\\nاختر الخدمة من القائمة لفتحها.')],
+    components: [row(menu)]
+  };
+}
 function identityDashboardPayload() {
   const section=PUBLISH_ACTIONS.identity;
   const actions=section?.actions||[];
@@ -378,10 +415,8 @@ const commands = [
     .addSubcommand(x => x.setName('applications').setDescription('تغيير أزرار التوظيف والقبول والرفض')),
   new SlashCommandBuilder().setName('cia').setDescription('فتح مركز التحكم الإداري العام للاستخبارات المركزية'),
   new SlashCommandBuilder().setName('trips').setDescription('فتح لوحة الرحلات والتقارير الخاصة'),
-  new SlashCommandBuilder().setName('identities').setDescription('فتح لوحة الهويات والبطاقات'),
-  new SlashCommandBuilder().setName('tickets').setDescription('فتح لوحة التذاكر وإدارتها'),
-  new SlashCommandBuilder().setName('activation').setDescription('فتح لوحة التفعيل ومراجعة الطلبات'),
-  new SlashCommandBuilder().setName('jobs').setDescription('فتح لوحة التوظيف والترقيات'),
+  new SlashCommandBuilder().setName('personnel').setDescription('لوحة شؤون الأفراد: الملفات والرتب والحضور والهويات'),
+  new SlashCommandBuilder().setName('requests').setDescription('لوحة الطلبات: التذاكر والتفعيل والتوظيف'),
   new SlashCommandBuilder().setName('sectors').setDescription('فتح لوحة إدارة القطاعات'),
   new SlashCommandBuilder().setName('bank').setDescription('فتح لوحة البنك والأرصدة'),
   new SlashCommandBuilder().setName('add-money').setDescription('إضافة رصيد إلى حساب عضو')
@@ -456,6 +491,17 @@ client.on('interactionCreate', async interaction => {
   // Identity dashboard uses a select menu, while the identity feature module
   // owns the actual world_* button actions. Convert the selection into that
   // module's button so it can acknowledge and execute the interaction.
+  if (interaction.isStringSelectMenu() && /^cia_group_action_select_(personnel|requests)$/.test(interaction.customId)) {
+    const selectedId = interaction.values[0];
+    const allActions = Object.values(PUBLISH_ACTIONS).flatMap(section => section.actions);
+    const action = allActions.find(([id]) => id === selectedId);
+    if (!action) return interaction.reply({content:'الخدمة غير متاحة حالياً.',ephemeral:true});
+    const visual = ACTION_VISUALS[selectedId] || ['▪️', ButtonStyle.Secondary];
+    return interaction.update({
+      embeds:[panelEmbed(action[1], 'تم اختيار الخدمة. اضغط الزر بالأسفل لفتحها.')],
+      components:[row(button(selectedId, action[1], visual[1], visual[0]))]
+    });
+  }
   if (interaction.isStringSelectMenu() && interaction.customId === 'cia_action_select') {
     const selectedId = interaction.values[0];
     if (selectedId === 'identity_panel' || selectedId.startsWith('world_')) {
@@ -522,12 +568,14 @@ client.on('interactionCreate', async interaction => {
       return interaction.reply({ephemeral:true,embeds:[panelEmbed(panel.title,panel.description)],components:panel.rows});
     }
 
-    if (interaction.isChatInputCommand() && ['trips','identities','tickets','activation','jobs','sectors','bank','transfer','budget','licenses','laws'].includes(interaction.commandName)) {
+    if (interaction.isChatInputCommand() && ['trips','personnel','requests','sectors','bank','transfer','budget','licenses','laws'].includes(interaction.commandName)) {
       const command = interaction.commandName;
-      const key = ({trips:'trips', identities:'identity', tickets:'tickets', activation:'activation', jobs:'staff', sectors:'sectors', bank:'bank', transfer:'bank', budget:'budget', licenses:'licenses', laws:'laws'})[command];
+      if (command === 'personnel' || command === 'requests') {
+        return interaction.reply({ephemeral:true, ...groupedDashboardPayload(command)});
+      }
+      const key = ({trips:'trips', sectors:'sectors', bank:'bank', transfer:'bank', budget:'budget', licenses:'licenses', laws:'laws'})[command];
       const titles = {trips:'الرحلات والتقارير', identity:'الهويات والبطاقات', tickets:'التذاكر', activation:'التفعيل', staff:'التوظيف والترقيات', sectors:'القطاعات', bank:command==='transfer'?'التحويلات المالية':'البنك والأرصدة', budget:'الميزانية', licenses:'الرخص', laws:'القوانين العامة وقوانين القطاعات'};
       const descriptions = {trips:'إدارة الرحلات الحالية وإنهاؤها وكتابة التقارير ومراجعة السجل وإعداد قنوات الرحلات.', identity:'إدارة الهويات والبطاقات وطلبات الإصدار والمراجعة.', tickets:'نشر لوحة التذاكر وفتح تذاكر الدعم وإدارتها.', activation:'نشر لوحة التفعيل ومراجعة طلبات الأعضاء.', staff:'استقبال طلبات الانضمام وتسجيل الموظفين وتعديل ملفاتهم وترقياتهم وإنهاء الخدمة.', sectors:'إضافة القطاعات واستعراضها.', bank:'عرض الأرصدة والتحويل والإضافة والخصم.', budget:'عرض الميزانية والإيداعات والمصروفات.', licenses:'طلب الرخص وإصدارها وعرض الرخص المعتمدة.', laws:'عرض القوانين العامة وقوانين القطاعات وإضافتها وتعديلها ونشرها.'};
-      if (key === 'identity') return interaction.reply({ephemeral:true,...identityDashboardPayload()});
       let actionRows = directSectionActionRows(key);
       if (command === 'bank') {
         const actions = PUBLISH_ACTIONS.bank.actions.filter(([id]) => id !== 'bank_transfer_btn');
