@@ -424,6 +424,8 @@ function adminOnly(interaction) {
   return false;
 }
 
+require('./cia-bank')(client, { getDb: () => db, saveDb, logAction, isAdmin });
+
 const commands = [
   new SlashCommandBuilder().setName('button-labels').setDescription('تخصيص أسماء أزرار اللوحات والطلبات')
     .addSubcommand(x => x.setName('tickets').setDescription('تغيير أزرار التذاكر وطلب التفعيل'))
@@ -480,6 +482,7 @@ client.on('error', error => console.error('Discord client error:', error));
 process.on('unhandledRejection', error => console.error('Unhandled promise rejection:', error));
 
 client.on('interactionCreate', async interaction => {
+  if (interaction.isChatInputCommand() && ['bank', 'accounts', 'transfer'].includes(interaction.commandName)) return;
   if (interaction.isStringSelectMenu() && interaction.customId.startsWith('addmoney:')) {
     const [, requesterId, targetId] = interaction.customId.split(':');
     if (interaction.user.id !== requesterId || !isAdmin(interaction.member)) {
@@ -491,6 +494,7 @@ client.on('interactionCreate', async interaction => {
     }
     const target = await interaction.guild.members.fetch(targetId).catch(() => null);
     if (!target || target.user.bot) return interaction.reply({content:'تعذر العثور على العضو المستهدف.',ephemeral:true});
+    if (!db.bankProfiles?.[targetId]) return interaction.reply({content:'يجب أن يفتح العضو حسابًا بنكيًا أولًا قبل إضافة الرصيد.',ephemeral:true});
     db.bankAccounts = db.bankAccounts || {};
     db.bankAccounts[targetId] = (db.bankAccounts[targetId] || 0) + amount;
     saveDb();
@@ -514,7 +518,8 @@ client.on('interactionCreate', async interaction => {
       delegatedId.startsWith('activation_') ||
       delegatedId.startsWith('identity_') ||
       delegatedId.startsWith('summons_') ||
-      delegatedId.startsWith('welcome_');
+      delegatedId.startsWith('welcome_') ||
+      delegatedId.startsWith('bank_');
     if (delegated) return;
   }
   // Identity dashboard uses a select menu, while the identity feature module
