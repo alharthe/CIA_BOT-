@@ -54,7 +54,7 @@ module.exports = function registerBank(client, deps) {
     return {
       embeds: [embed('NIGHT CITY BANK', description)],
       components: p ? [
-        row(button('bank_balance_btn', 'عرض الرصيد', ButtonStyle.Primary, '💳'),
+        row(button('bank_balance_btn', 'كشف الحساب', ButtonStyle.Primary, '💳'),
           button('bank_transfer_btn', 'تحويل أموال', ButtonStyle.Success, '↗️'),
           button('bank_spend_btn', 'صرف من الحساب', ButtonStyle.Secondary, '💸'))
       ] : [row(button('bank_open_account', 'فتح حساب بنكي', ButtonStyle.Success, '🏦'))],
@@ -67,9 +67,9 @@ module.exports = function registerBank(client, deps) {
       const db = getDb();
       ensureStores(db);
 
-      if (i.isChatInputCommand() && ['bank', 'accounts', 'transfer'].includes(i.commandName)) {
+      if (i.isChatInputCommand() && i.commandName === 'bank') {
         if (!i.guild) return i.reply({ content: 'هذا الأمر متاح داخل السيرفر فقط.', ephemeral: true });
-        if (i.commandName === 'accounts') {
+        if (i.options.getSubcommand(false) === 'settings') {
           if (!isAdmin(i.member)) return i.reply({ content: 'هذا الأمر مخصص للإدارة.', ephemeral: true });
           const channelId = db.settings.bankPublicChannelId;
           return i.reply({
@@ -109,7 +109,7 @@ module.exports = function registerBank(client, deps) {
         await dm(i.user, 'تم فتح حسابك البنكي', '**رقم الحساب:** ' + db.bankProfiles[i.user.id].accountNumber + '\n**الرصيد الافتتاحي:** ' + money(0), 0x2ECC71);
         return i.update({
           embeds: [embed('تم فتح حسابك البنكي', '**رقم الحساب:** ' + db.bankProfiles[i.user.id].accountNumber + '\n**الرصيد:** ' + money(0) + '\n\nأصبح بإمكانك الآن التحويل والصرف.', 0x2ECC71)],
-          components: [row(button('bank_balance_btn', 'عرض الرصيد', ButtonStyle.Primary, '💳'), button('bank_transfer_btn', 'تحويل أموال', ButtonStyle.Success, '↗️'), button('bank_spend_btn', 'صرف من الحساب', ButtonStyle.Secondary, '💸'))]
+          components: [row(button('bank_balance_btn', 'كشف الحساب', ButtonStyle.Primary, '💳'), button('bank_transfer_btn', 'تحويل أموال', ButtonStyle.Success, '↗️'), button('bank_spend_btn', 'صرف من الحساب', ButtonStyle.Secondary, '💸'))]
         });
       }
 
