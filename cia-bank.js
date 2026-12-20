@@ -67,9 +67,9 @@ module.exports = function registerBank(client, deps) {
       const db = getDb();
       ensureStores(db);
 
-      if (i.isChatInputCommand() && i.commandName === 'bank') {
+      if (i.isChatInputCommand() && ['bank', 'bank-settings'].includes(i.commandName)) {
         if (!i.guild) return i.reply({ content: 'هذا الأمر متاح داخل السيرفر فقط.', ephemeral: true });
-        if (i.options.getSubcommand(false) === 'settings') {
+        if (i.commandName === 'bank-settings') {
           if (!isAdmin(i.member)) return i.reply({ content: 'هذا الأمر مخصص للإدارة.', ephemeral: true });
           const channelId = db.settings.bankPublicChannelId;
           return i.reply({
