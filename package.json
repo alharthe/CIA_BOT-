@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start": "npm run check && node index.js",
-    "check": "node --check cia-theme.js && node --check index.js && node --check cia-features.js && node --check cia-rules.js && node --check cia-trips.js"
+    "check": "node --check cia-theme.js && node --check index.js && node --check cia-features.js && node --check cia-rules.js && node --check cia-trips.js && node --check cia-bank.js"
   },
   "engines": {
     "node": ">=20"
