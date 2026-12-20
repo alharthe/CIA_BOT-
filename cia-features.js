@@ -360,7 +360,7 @@ module.exports = function registerCIAFeatures(client) {
       <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#080D19"/><stop offset="1" stop-color="#18243A"/></linearGradient></defs>
       <rect width="100%" height="100%" rx="42" fill="url(#bg)"/>
       <rect x="18" y="18" width="1164" height="614" rx="32" fill="none" stroke="${color}" stroke-width="4"/>
-      <text x="600" y="65" text-anchor="middle" fill="${color}" font-family="Arial,sans-serif" font-size="30" font-weight="bold" letter-spacing="5">WELCOME TO C.I.A</text>
+      <text x="600" y="65" text-anchor="middle" fill="${color}" font-family="Arial,sans-serif" font-size="30" font-weight="bold" letter-spacing="5">WELCOME TO NIGHT CITY</text>
       <circle cx="600" cy="270" r="142" fill="none" stroke="${color}" stroke-width="10"/>
       <text x="600" y="485" text-anchor="middle" fill="#FFFFFF" font-family="Arial,sans-serif" font-size="52" font-weight="bold">${name}</text>
       <text x="600" y="545" text-anchor="middle" fill="#B9C2D0" font-family="Arial,sans-serif" font-size="27">WELCOME TO ${server}</text>
