@@ -447,12 +447,11 @@ const commands = [
       .addStringOption(o => o.setName('nickname').setDescription('اللقب الجديد').setRequired(true).setMaxLength(32)))
     .addSubcommand(s => s.setName('reset').setDescription('إزالة لقب عضو')
       .addUserOption(o => o.setName('member').setDescription('العضو المستهدف').setRequired(true))),
-  new SlashCommandBuilder().setName('accounts').setDescription('الحسابات البنكية وإدارة الأرصدة'),
   new SlashCommandBuilder().setName('sectors').setDescription('فتح لوحة إدارة القطاعات'),
-  new SlashCommandBuilder().setName('bank').setDescription('فتح لوحة البنك والأرصدة الشخصية'),
+  new SlashCommandBuilder().setName('bank').setDescription('فتح نظام البنك الشخصي')
+    .addSubcommand(s => s.setName('settings').setDescription('تحديد قناة إعلانات عمليات البنك (للإدارة)')),
   new SlashCommandBuilder().setName('add-money').setDescription('إضافة رصيد إلى حساب عضو')
     .addUserOption(o => o.setName('member').setDescription('العضو المستهدف').setRequired(true)),
-  new SlashCommandBuilder().setName('transfer').setDescription('فتح لوحة التحويلات المالية'),
   new SlashCommandBuilder().setName('budget').setDescription('فتح لوحة ميزانية الوكالة'),
   new SlashCommandBuilder().setName('licenses').setDescription('فتح لوحة الرخص وطلباتها'),
   new SlashCommandBuilder().setName('laws').setDescription('فتح لوحة القوانين العامة وقوانين القطاعات'),
