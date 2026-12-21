@@ -1083,12 +1083,7 @@ client.on('interactionCreate', async interaction => {
         await publishedMessage.edit(sectionLandingPayload(key));
       } else {
         publishedMessage = await channel.send(sectionLandingPayload(key));
-        if (previous && previous.channelId !== channel.id) {
-          const oldChannel = interaction.guild.channels.cache.get(previous.channelId);
-          if (oldChannel) {
-            try { const oldMessage = await oldChannel.messages.fetch(previous.messageId); await oldMessage.delete(); } catch {}
-          }
-        }
+        // Keep the previous published message; never delete it when changing channels.
       }
       db.settings.publishChannels[key] = channel.id;
       db.settings.publishMessages[key] = { channelId: channel.id, messageId: publishedMessage.id };
