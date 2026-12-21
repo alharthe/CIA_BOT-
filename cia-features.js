@@ -579,7 +579,6 @@ module.exports = function registerCIAFeatures(client) {
     const pages = Math.max(1, Math.ceil(list.length / pageSize));
     const current = Math.max(0, Math.min(Number(page) || 0, pages - 1));
     const chunk = list.slice(current * pageSize, (current + 1) * pageSize);
-    const body = chunk.map((x,n) => '**' + (current * pageSize + n + 1) + '. ' + x.name + '**\nID NUMBER: ' + x.number + ' • AGE: ' + (x.age || 'N/A') + '\nFAMILY: ' + (x.family || 'N/A') + ' • FINGERPRINT: ' + x.fingerprint + '\nSTATUS: ' + (x.active ? 'ACTIVE' : 'SUSPENDED')).join('\n\n');
     const components = [];
     if (pages > 1) {
       const prev = worldBtn('world_identity_page_' + uid + '_' + (current - 1), 'PREVIOUS');
@@ -588,7 +587,19 @@ module.exports = function registerCIAFeatures(client) {
       next.setDisabled(current >= pages - 1);
       components.push(worldRow(prev, next));
     }
-    return { ephemeral:true, embeds:[worldEmbed('MY IDENTITIES — PAGE ' + (current + 1) + ' OF ' + pages, body || 'No identity records found.')], components };
+    const identity = chunk[0] || list[0] || null;
+    const licenses = Object.values(world.licenses)
+      .filter(x => x.memberId === uid && (!identity?.number || !x.identityNumber || x.identityNumber === identity.number))
+      .sort((a,b) => new Date(b.issuedAt || 0) - new Date(a.issuedAt || 0));
+    const license = licenses[0] || null;
+    const identitySection = identity
+      ? '**الاسم الكامل:** ' + identity.name + '\n**رقم الهوية:** ' + identity.number + '\n**العمر:** ' + (identity.age || '—') + '\n**تاريخ/مدينة الميلاد:** ' + (identity.birthDate || identity.birthCity || '—') + '\n**أفراد الأسرة:** ' + (identity.family || '—') + '\n**البصمة الرقمية:** ' + (identity.fingerprint || '—') + '\n**حالة الهوية:** ' + (identity.active ? 'معتمدة وسارية' : 'غير سارية')
+      : 'لا توجد هوية مسجلة.';
+    const licenseSection = license
+      ? '**رقم الرخصة:** ' + license.key + '\n**نوع الرخصة:** ' + license.type + '\n**رقم الهوية المرتبط:** ' + (license.identityNumber || identity?.number || '—') + '\n**تاريخ الإصدار:** ' + (license.issuedAt ? new Date(license.issuedAt).toLocaleDateString('ar-SA') : '—') + '\n**الصلاحية:** ' + (license.note || 'حسب نظام المدينة') + '\n**حالة الرخصة:** ' + (license.status || 'سارية')
+      : 'لم تصدر رخصة قيادة لهذا السجل بعد.';
+    const e = worldEmbed('البطاقة الشخصية ورخصة القيادة', '**الهوية الشخصية**\n' + identitySection + '\n\n**رخصة القيادة**\n' + licenseSection + '\n\n**الملف:** ' + (current + 1) + ' من ' + pages, 0xC9A227, identity?.portraitUrl || license?.portraitUrl);
+    return { ephemeral:true, embeds:[e], components };
   }
   async function worldReviewChannel(guild) {
     return typeof client.ciaGetLogChannel === 'function' ? client.ciaGetLogChannel(guild) : null;
@@ -630,9 +641,9 @@ module.exports = function registerCIAFeatures(client) {
           return i.update(worldIdentityPage(uid,page));
         }
         if (id === 'world_license_view') {
-          const licenses=Object.values(world.licenses).filter(x=>x.memberId===i.user.id);
-          if (!licenses.length) return i.reply({content:'No approved licenses were found for your account.',ephemeral:true});
-          return i.reply({ephemeral:true,embeds:licenses.slice(0,10).map(x=>worldEmbed('C.I.A LICENSE','**LICENSE NUMBER:** '+x.key+'\n**TYPE:** '+x.type+'\n**IDENTITY NUMBER:** '+(x.identityNumber||'N/A')+'\n**STATUS:** '+x.status+'\n**ISSUED:** '+new Date(x.issuedAt).toLocaleDateString('en-US'),0xC9A227,x.portraitUrl))});
+          const identities = worldIdentityList(i.user.id);
+          if (!identities.length) return i.reply({content:'لا توجد هوية مسجلة لهذا الحساب.',ephemeral:true});
+          return i.reply(worldIdentityPage(i.user.id, 0));
         }
         if (id === 'world_license_request') {
           const list = worldIdentityList(i.user.id).filter(x => x.active && x.portraitUrl);
@@ -894,7 +905,7 @@ if (i.isModalSubmit()) {
           let member; try { member=await i.guild.members.fetch(uid); } catch { return i.editReply({content:'Member not found.'}); }
           const identity=worldIdentityList(uid).find(x=>x.active && x.portraitUrl);
           if (!identity?.portraitUrl) return i.editReply({content:'This member has no approved identity with a portrait. Create and approve an identity first.'});
-          const key='LIC-'+Date.now().toString().slice(-8), license={key,memberId:uid,type:i.fields.getTextInputValue('license_type').trim(),
+          const key='LIC-'+Date.now().toString().slice(-8), license={key,memberId:uid,identityNumber:identity.number,type:i.fields.getTextInputValue('license_type').trim(),
             note:i.fields.getTextInputValue('license_note').trim(),portraitUrl:identity.portraitUrl,issuedBy:i.user.id,issuedAt:new Date().toISOString(),status:'سارية'};
           world.licenses[key]=license; worldLog(i.user.id,'إصدار رخصة C.I.A',key+' — '+uid);
           return i.editReply({embeds:[worldEmbed('رخصة C.I.A','**العضو:** '+member+'\n**النوع:** '+license.type+'\n**الرقم:** '+key+'\n**الحالة:** سارية',0xC9A227,identity.portraitUrl)]});
