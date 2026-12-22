@@ -110,7 +110,7 @@ module.exports = function registerBank(client, deps) {
         logAction(i.user.id, 'فتح حساب بنكي', db.bankProfiles[i.user.id].accountNumber);
         await dm(i.user, 'تم فتح حسابك البنكي', '**رقم الحساب:** ' + db.bankProfiles[i.user.id].accountNumber + '\n**الرصيد الافتتاحي:** ' + money(0), 0x2ECC71);
         return i.update({
-          embeds: [embed('تم فتح حسابك البنكي', '**رقم الحساب:** ' + db.bankProfiles[i.user.id].accountNumber + '\n**الرصيد:** ' + money(0) + '\n\nأصبح بإمكانك الآن التحويل والصرف.', 0x2ECC71)],
+          embeds: [embed('تم فتح حسابك البنكي', 'تم تفعيل حسابك بنجاح. أزرار كشف الحساب والتحويل والصرف أصبحت متاحة لصاحب هذه اللوحة فقط.', 0x2ECC71)],
           components: [row(button('bank_balance_btn_' + i.user.id, 'كشف الحساب', ButtonStyle.Primary, '💳'), button('bank_transfer_btn_' + i.user.id, 'تحويل أموال', ButtonStyle.Success, '↗️'), button('bank_spend_btn_' + i.user.id, 'صرف من الحساب', ButtonStyle.Secondary, '💸'))]
         });
       }
