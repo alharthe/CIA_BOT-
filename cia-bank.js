@@ -133,9 +133,7 @@ module.exports = function registerBank(client, deps) {
       if (i.isButton() && i.customId.startsWith('bank_balance_btn_')) {
         const panelOwner = i.customId.slice('bank_balance_btn_'.length);
         if (panelOwner !== i.user.id) return i.reply({ content: 'هذه لوحة البنك تخص عضوًا آخر. افتح /bank للوصول إلى لوحتك.', ephemeral: true });
-        const p = profile(db, i.user.id);
-        if (!p) return i.reply({ content: 'يجب فتح حساب بنكي أولًا باستخدام أمر /bank.', ephemeral: true });
-        return i.reply({ ephemeral: true, embeds: [embed('كشف الحساب البنكي', '**رقم الحساب:** ' + p.accountNumber + '\n**الرصيد الحالي:** ' + money(balance(db, i.user.id)))] });
+        return i.reply({ ephemeral: true, embeds: [embed('كشف الحساب البنكي', '**رصيدك الحالي:** ' + money(balance(db, i.user.id)))] });
       }
 
       if (i.isButton() && (i.customId.startsWith('bank_transfer_btn_') || i.customId.startsWith('bank_spend_btn_'))) {
