@@ -620,7 +620,7 @@ client.on('interactionCreate', async interaction => {
       if (panels[command]) {
         if (['tickets','cards','admin'].includes(command) && !adminOnly(interaction)) return;
         if (!interaction.guild) return interaction.reply({content:'هذا الأمر متاح داخل السيرفر فقط.',ephemeral:true});
-        return interaction.reply({ephemeral:true,embeds:[panelEmbed(panels[command].title,panels[command].description)],components:panels[command].rows});
+        return interaction.reply({ephemeral: command !== 'identities',embeds:[panelEmbed(panels[command].title,panels[command].description)],components:panels[command].rows});
       }
       if (command === 'nicknames') {
         if (!adminOnly(interaction)) return;
