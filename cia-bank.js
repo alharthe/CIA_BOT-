@@ -49,16 +49,16 @@ module.exports = function registerBank(client, deps) {
   function panel(db, userId) {
     const p = profile(db, userId), bal = balance(db, userId);
     const description = p
-      ? '**رقم الحساب:** ' + p.accountNumber + '\n**صاحب الحساب:** <@' + userId + '>\n**الرصيد المتاح:** ' + money(bal) + '\n\nاختر العملية المطلوبة من الأزرار.'
-      : 'لا تملك حسابًا بنكيًا حتى الآن.\nافتح حسابك أولًا لتتمكن من التحويل أو الصرف.';
+      ? '**صاحب اللوحة:** <@' + userId + '>\nحسابك البنكي جاهز. استخدم الأزرار لعرض بياناتك الخاصة أو تنفيذ عملية.'
+      : '**صاحب اللوحة:** <@' + userId + '>\nلا تملك حسابًا بنكيًا حتى الآن. افتح حسابك لتفعيل خدمات البنك.';
     return {
       embeds: [embed('NIGHT CITY BANK', description)],
       components: p ? [
-        row(button('bank_balance_btn', 'كشف الحساب', ButtonStyle.Primary, '💳'),
-          button('bank_transfer_btn', 'تحويل أموال', ButtonStyle.Success, '↗️'),
-          button('bank_spend_btn', 'صرف من الحساب', ButtonStyle.Secondary, '💸'))
-      ] : [row(button('bank_open_account', 'فتح حساب بنكي', ButtonStyle.Success, '🏦'))],
-      ephemeral: true
+        row(button('bank_balance_btn_' + userId, 'كشف الحساب', ButtonStyle.Primary, '💳'),
+          button('bank_transfer_btn_' + userId, 'تحويل أموال', ButtonStyle.Success, '↗️'),
+          button('bank_spend_btn_' + userId, 'صرف من الحساب', ButtonStyle.Secondary, '💸'))
+      ] : [row(button('bank_open_account_' + userId, 'فتح حساب بنكي', ButtonStyle.Success, '🏦'))],
+      ephemeral: false
     };
   }
 
@@ -100,7 +100,9 @@ module.exports = function registerBank(client, deps) {
         return i.update({ embeds: [embed('تم حفظ قناة البنك', 'ستُنشر جميع عمليات التحويل والصرف في ' + channel + '. لا تحتاج إلى تحديدها مرة أخرى.')], components: [] });
       }
 
-      if (i.isButton() && i.customId === 'bank_open_account') {
+      if (i.isButton() && i.customId.startsWith('bank_open_account_')) {
+        const panelOwner = i.customId.slice('bank_open_account_'.length);
+        if (panelOwner !== i.user.id) return i.reply({ content: 'هذه لوحة البنك تخص عضوًا آخر. افتح /bank لإنشاء لوحتك الخاصة.', ephemeral: true });
         if (profile(db, i.user.id)) return i.update(panel(db, i.user.id));
         db.bankProfiles[i.user.id] = { accountNumber: newAccountNumber(db), openedAt: new Date().toISOString(), holderId: i.user.id, status: 'active' };
         db.bankAccounts[i.user.id] = balance(db, i.user.id);
@@ -109,19 +111,23 @@ module.exports = function registerBank(client, deps) {
         await dm(i.user, 'تم فتح حسابك البنكي', '**رقم الحساب:** ' + db.bankProfiles[i.user.id].accountNumber + '\n**الرصيد الافتتاحي:** ' + money(0), 0x2ECC71);
         return i.update({
           embeds: [embed('تم فتح حسابك البنكي', '**رقم الحساب:** ' + db.bankProfiles[i.user.id].accountNumber + '\n**الرصيد:** ' + money(0) + '\n\nأصبح بإمكانك الآن التحويل والصرف.', 0x2ECC71)],
-          components: [row(button('bank_balance_btn', 'كشف الحساب', ButtonStyle.Primary, '💳'), button('bank_transfer_btn', 'تحويل أموال', ButtonStyle.Success, '↗️'), button('bank_spend_btn', 'صرف من الحساب', ButtonStyle.Secondary, '💸'))]
+          components: [row(button('bank_balance_btn_' + i.user.id, 'كشف الحساب', ButtonStyle.Primary, '💳'), button('bank_transfer_btn_' + i.user.id, 'تحويل أموال', ButtonStyle.Success, '↗️'), button('bank_spend_btn_' + i.user.id, 'صرف من الحساب', ButtonStyle.Secondary, '💸'))]
         });
       }
 
-      if (i.isButton() && i.customId === 'bank_balance_btn') {
+      if (i.isButton() && i.customId.startsWith('bank_balance_btn_')) {
+        const panelOwner = i.customId.slice('bank_balance_btn_'.length);
+        if (panelOwner !== i.user.id) return i.reply({ content: 'هذه لوحة البنك تخص عضوًا آخر. افتح /bank للوصول إلى لوحتك.', ephemeral: true });
         const p = profile(db, i.user.id);
         if (!p) return i.reply({ content: 'يجب فتح حساب بنكي أولًا باستخدام أمر /bank.', ephemeral: true });
         return i.reply({ ephemeral: true, embeds: [embed('كشف الحساب البنكي', '**رقم الحساب:** ' + p.accountNumber + '\n**الرصيد الحالي:** ' + money(balance(db, i.user.id)))] });
       }
 
-      if (i.isButton() && ['bank_transfer_btn', 'bank_spend_btn'].includes(i.customId)) {
+      if (i.isButton() && (i.customId.startsWith('bank_transfer_btn_') || i.customId.startsWith('bank_spend_btn_'))) {
+        const isTransfer = i.customId.startsWith('bank_transfer_btn_');
+        const panelOwner = i.customId.slice(isTransfer ? 'bank_transfer_btn_'.length : 'bank_spend_btn_'.length);
+        if (panelOwner !== i.user.id) return i.reply({ content: 'هذه لوحة البنك تخص عضوًا آخر. افتح /bank للوصول إلى لوحتك.', ephemeral: true });
         if (!profile(db, i.user.id)) return i.reply({ content: 'يجب فتح حساب بنكي أولًا قبل استخدام هذه الخدمة.', ephemeral: true });
-        const isTransfer = i.customId === 'bank_transfer_btn';
         const modal = new ModalBuilder().setCustomId(isTransfer ? 'bank_transfer_modal' : 'bank_spend_modal')
           .setTitle(isTransfer ? 'تحويل بنكي' : 'صرف من الحساب');
         if (isTransfer) modal.addComponents(row(new TextInputBuilder().setCustomId('recipient_id').setLabel('معرّف المستلم أو منشن العضو').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(30)));
