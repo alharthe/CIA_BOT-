@@ -47,18 +47,24 @@ module.exports = function registerBank(client, deps) {
     db.bankTransactions = db.bankTransactions.slice(0, 250);
   }
   function panel(db, userId) {
-    const p = profile(db, userId), bal = balance(db, userId);
+    const p = profile(db, userId);
     const description = p
-      ? '**صاحب اللوحة:** <@' + userId + '>\nحسابك البنكي جاهز. استخدم الأزرار لعرض بياناتك الخاصة أو تنفيذ عملية.'
-      : '**صاحب اللوحة:** <@' + userId + '>\nلا تملك حسابًا بنكيًا حتى الآن. افتح حسابك لتفعيل خدمات البنك.';
+      ? '**رقم الحساب:** ' + p.accountNumber + '\n**الرصيد الحالي:** ' + money(balance(db, userId)) + '\n\nحسابك البنكي جاهز. هذه اللوحة خاصة بك.'
+      : 'لا تملك حسابًا بنكيًا حتى الآن. افتح حسابك لتفعيل خدمات البنك.';
     return {
+      ephemeral: true,
       embeds: [embed('NIGHT CITY BANK', description)],
       components: p ? [
         row(button('bank_balance_btn_' + userId, 'كشف الحساب', ButtonStyle.Primary, '💳'),
           button('bank_transfer_btn_' + userId, 'تحويل أموال', ButtonStyle.Success, '↗️'),
           button('bank_spend_btn_' + userId, 'صرف من الحساب', ButtonStyle.Secondary, '💸'))
-      ] : [row(button('bank_open_account_' + userId, 'فتح حساب بنكي', ButtonStyle.Success, '🏦'))],
-      ephemeral: false
+      ] : [row(button('bank_open_account_' + userId, 'فتح حساب بنكي', ButtonStyle.Success, '🏦'))]
+    };
+  }
+  function publicBankPanel() {
+    return {
+      embeds: [embed('NIGHT CITY BANK', 'مرحبًا بك في البنك المركزي لمدينة NIGHT CITY.\n\nاضغط **فتح حساب بنكي** لإنشاء حسابك الشخصي. بعد فتح الحساب ستظهر لك خدمات البنك في لوحة خاصة لا يراها غيرك.')],
+      components: [row(button('bank_open_account_public', 'فتح حساب بنكي', ButtonStyle.Success, '🏦'))]
     };
   }
 
@@ -96,8 +102,29 @@ module.exports = function registerBank(client, deps) {
           return i.reply({ content: 'اختر قناة نصية صالحة.', ephemeral: true });
         db.settings.bankPublicChannelId = channel.id;
         await saveDb();
-        logAction(i.user.id, 'تحديد قناة إعلانات البنك', '#' + channel.name);
-        return i.update({ embeds: [embed('تم حفظ قناة البنك', 'ستُنشر جميع عمليات التحويل والصرف في ' + channel + '. لا تحتاج إلى تحديدها مرة أخرى.')], components: [] });
+        let panelMessage = null;
+        const oldId = db.settings.bankPanelMessageId;
+        if (oldId) panelMessage = await channel.messages.fetch(oldId).catch(() => null);
+        if (panelMessage) await panelMessage.edit(publicBankPanel());
+        else {
+          panelMessage = await channel.send(publicBankPanel());
+          db.settings.bankPanelMessageId = panelMessage.id;
+          await saveDb();
+        }
+        logAction(i.user.id, 'نشر لوحة البنك العامة', '#' + channel.name);
+        return i.update({ embeds: [embed('تم نشر لوحة البنك', 'تم نشر لوحة البنك في ' + channel + '. كل عضو يفتح حسابه من الزر، وتظهر له خدماته في لوحة خاصة به. إعلانات التحويل والصرف ستُنشر في القناة نفسها.')], components: [] });
+      }
+
+      if (i.isButton() && i.customId === 'bank_open_account_public') {
+        if (!i.guild) return i.reply({ content: 'افتح الحساب من داخل السيرفر.', ephemeral: true });
+        if (!profile(db, i.user.id)) {
+          db.bankProfiles[i.user.id] = { accountNumber: newAccountNumber(db), openedAt: new Date().toISOString(), holderId: i.user.id, status: 'active' };
+          db.bankAccounts[i.user.id] = balance(db, i.user.id);
+          await saveDb();
+          logAction(i.user.id, 'فتح حساب بنكي', db.bankProfiles[i.user.id].accountNumber);
+          await dm(i.user, 'تم فتح حسابك البنكي', '**رقم الحساب:** ' + db.bankProfiles[i.user.id].accountNumber + '\n**الرصيد الافتتاحي:** ' + money(0), 0x2ECC71);
+        }
+        return i.reply(panel(db, i.user.id));
       }
 
       if (i.isButton() && i.customId.startsWith('bank_open_account_')) {
