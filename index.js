@@ -620,7 +620,7 @@ client.on('interactionCreate', async interaction => {
       if (panels[command]) {
         if (['tickets','cards','admin'].includes(command) && !adminOnly(interaction)) return;
         if (!interaction.guild) return interaction.reply({content:'هذا الأمر متاح داخل السيرفر فقط.',ephemeral:true});
-        return interaction.reply({ephemeral: command !== 'identities',embeds:[panelEmbed(panels[command].title,panels[command].description)],components:panels[command].rows});
+        return interaction.reply({ephemeral: false,embeds:[panelEmbed(panels[command].title,panels[command].description)],components:panels[command].rows});
       }
       if (command === 'nicknames') {
         if (!adminOnly(interaction)) return;
@@ -692,13 +692,13 @@ client.on('interactionCreate', async interaction => {
         }
       };
       const panel = panels[command];
-      return interaction.reply({ephemeral:true,embeds:[panelEmbed(panel.title,panel.description)],components:panel.rows});
+      return interaction.reply({ephemeral:false,embeds:[panelEmbed(panel.title,panel.description)],components:panel.rows});
     }
 
     if (interaction.isChatInputCommand() && ['trips','personnel','requests','sectors','bank','transfer','budget','licenses','laws'].includes(interaction.commandName)) {
       const command = interaction.commandName;
       if (command === 'personnel' || command === 'requests') {
-        return interaction.reply({ephemeral:true, ...groupedDashboardPayload(command)});
+        return interaction.reply({ephemeral:false, ...groupedDashboardPayload(command)});
       }
       const key = ({trips:'trips', sectors:'sectors', bank:'bank', transfer:'bank', budget:'budget', licenses:'licenses', laws:'laws'})[command];
       const titles = {trips:'الرحلات والتقارير', identity:'الهويات والبطاقات', tickets:'التذاكر', activation:'التفعيل', staff:'التوظيف والترقيات', sectors:'القطاعات', bank:command==='transfer'?'التحويلات المالية':'البنك والأرصدة', budget:'الميزانية', licenses:'الرخص', laws:'القوانين العامة وقوانين القطاعات'};
@@ -709,8 +709,8 @@ client.on('interactionCreate', async interaction => {
         actionRows = actions.map(([id,label]) => { const visual=ACTION_VISUALS[id]||['▪️',ButtonStyle.Secondary]; return button(id,label,visual[1],visual[0]); }).reduce((rows, item, index) => { if(index%5===0) rows.push([]); rows[rows.length-1].push(item); return rows; }, []).map(items => row(...items));
       }
       if (command === 'transfer') actionRows = [row(button('bank_transfer_btn','تحويل رصيد',ButtonStyle.Primary,'↗️'))];
-      if (!actionRows.length) return interaction.reply({ephemeral:true,embeds:[panelEmbed(titles[key],descriptions[key])]});
-      return interaction.reply({ephemeral:true,embeds:[panelEmbed('لوحة '+titles[key],descriptions[key])],components:actionRows});
+      if (!actionRows.length) return interaction.reply({ephemeral:false,embeds:[panelEmbed(titles[key],descriptions[key])]});
+      return interaction.reply({ephemeral:false,embeds:[panelEmbed('لوحة '+titles[key],descriptions[key])],components:actionRows});
     }
 
     if (interaction.isChatInputCommand() && interaction.commandName === 'cia') {
