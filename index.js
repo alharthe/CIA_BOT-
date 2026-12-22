@@ -1183,7 +1183,7 @@ client.on('interactionCreate', async interaction => {
         if (previous && previous.channelId !== channel.id) {
           const oldChannel = interaction.guild.channels.cache.get(previous.channelId);
           if (oldChannel) {
-            try { const oldMessage = await oldChannel.messages.fetch(previous.messageId); await oldMessage.delete(); } catch {}
+            /* Previous published message is retained; no automatic deletion. */
           }
         }
       }
@@ -1831,7 +1831,7 @@ client.on('interactionCreate', async interaction => {
         message = await channel.send(payload);
         if (previous && previous.channelId !== channel.id) {
           const oldChannel = interaction.guild.channels.cache.get(previous.channelId);
-          if (oldChannel) { try { const oldMessage = await oldChannel.messages.fetch(previous.messageId); await oldMessage.delete(); } catch {} }
+          if (oldChannel) { /* Previous published message is retained; no automatic deletion. */ }
         }
       }
       db.settings.rankPublishMessages[key] = {channelId:channel.id,messageId:message.id};
