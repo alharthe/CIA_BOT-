@@ -93,6 +93,18 @@ module.exports = function registerNightCityTickets(client) {
   async function createTicket(i, state) {
     const guild = i.guild;
     const type = types[state.type];
+    let reportedId = null;
+    if (state.type === 'complaint') {
+      const raw = String(state.answers[0] || '');
+      const match = raw.match(/(?:<@!?(\d{17,22})>|\b(\d{17,22})\b)/);
+      reportedId = match && (match[1] || match[2]);
+      if (!reportedId) throw new Error('اكتب منشن الشخص المشتكى عليه أو معرّف Discord الصحيح.');
+      if (reportedId === state.userId) throw new Error('لا يمكنك تقديم شكوى على نفسك.');
+      const reportedMember = await guild.members.fetch(reportedId).catch(() => null);
+      const ownerMember = await guild.members.fetch(state.userId).catch(() => null);
+      if (!reportedMember || !ownerMember) throw new Error('تعذر العثور على صاحب الشكوى أو الشخص المشتكى عليه داخل السيرفر.');
+      if (reportedMember.roles.highest.position <= ownerMember.roles.highest.position) throw new Error('نظام الشكاوى مخصص لتقديم شكوى على شخص رتبته أعلى من رتبتك فقط.');
+    }
     const roleIds = (db.access[guild.id]?.[type.roles] || []).filter(id => guild.roles.cache.has(id));
     const overwrites = [
       { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
@@ -113,14 +125,9 @@ module.exports = function registerNightCityTickets(client) {
       decision: 'قيد المراجعة', answers: state.answers, createdAt: state.startedAt,
       openedAt: new Date().toISOString(), closedAt: null, closedBy: null, rating: null
     };
-    if (state.type === 'complaint') {
-      const raw = String(state.answers[0] || '');
-      const match = raw.match(/(?:<@!?(\d{17,22})>|\b(\d{17,22})\b)/);
-      const reportedId = match && (match[1] || match[2]);
-      if (reportedId && reportedId !== state.userId) {
-        await channel.permissionOverwrites.edit(reportedId, { ViewChannel: false, SendMessages: false, ReadMessageHistory: false }).catch(() => {});
-        ticket.reportedUserId = reportedId;
-      }
+    if (reportedId) {
+      await channel.permissionOverwrites.edit(reportedId, { ViewChannel: false, SendMessages: false, ReadMessageHistory: false }).catch(() => {});
+      ticket.reportedUserId = reportedId;
     }
     db.tickets[channel.id] = ticket;
     await save();
@@ -141,7 +148,7 @@ module.exports = function registerNightCityTickets(client) {
     log({ embeds: [embed('تم فتح تذكرة جديدة', '**العضو:** <@' + state.userId + '>\n**النوع:** ' + type.label + '\n**القناة:** <#' + channel.id + '>\n**الرقم:** ' + ticket.id, type.color)] });
     return channel;
   }
-  async function transcript(channel) {
+  async function transcript(channel, ticketId) {
     const messages = [];
     let before;
     while (true) {
@@ -151,7 +158,21 @@ module.exports = function registerNightCityTickets(client) {
       for (const m of ordered) messages.push({
         id: m.id, authorId: m.author.id, authorTag: m.author.tag,
         content: m.content, createdAt: m.createdAt.toISOString(),
-        attachments: [...m.attachments.values()].map(a => ({ name: a.name, url: a.url, contentType: a.contentType })),
+        attachments: await Promise.all([...m.attachments.values()].map(async a => {
+          const item = { id: a.id, name: a.name, url: a.url, contentType: a.contentType, size: a.size, saved: false };
+          try {
+            const folder = path.join(path.dirname(FILE), 'nightcity-ticket-attachments', String(ticketId));
+            await fs.promises.mkdir(folder, { recursive: true });
+            const safeName = String(a.name || 'attachment').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 100);
+            const target = path.join(folder, a.id + '-' + safeName);
+            const response = await fetch(a.url);
+            if (!response.ok) throw new Error('Attachment download failed: ' + response.status);
+            const bytes = Buffer.from(await response.arrayBuffer());
+            await fs.promises.writeFile(target, bytes);
+            item.archiveFile = target; item.saved = true;
+          } catch (error) { item.archiveError = String(error.message || error).slice(0, 180); }
+          return item;
+        })),
         embeds: m.embeds.map(e => e.toJSON())
       });
       before = batch.last().id;
@@ -161,7 +182,7 @@ module.exports = function registerNightCityTickets(client) {
   }
   async function archiveTicket(i, ticket) {
     const channel = i.channel;
-    const messages = await transcript(channel);
+    const messages = await transcript(channel, ticket.id);
     ticket.status = 'مغلقة';
     ticket.closedBy = i.user.id;
     ticket.closedAt = new Date().toISOString();
@@ -178,7 +199,7 @@ module.exports = function registerNightCityTickets(client) {
     }
     await channel.permissionOverwrites.edit(i.guild.roles.everyone.id, { ViewChannel: false }).catch(() => {});
     await channel.send({ embeds: [embed('تم إغلاق التذكرة وأرشفتها', '**أغلقها:** <@' + i.user.id + '>\n**المدة:** ' + formatDuration(ticket.durationSeconds) + '\n**تم حفظ سجل المحادثة والمرفقات وروابطها في أرشيف النظام.')] , components: [] });
-    const report = embed('تقرير إغلاق تذكرة', '**صاحب التذكرة:** <@' + ticket.ownerId + '>\n**النوع:** ' + types[ticket.type].label + '\n**المسؤول المستلم:** ' + (ticket.claimedBy ? '<@' + ticket.claimedBy + '>' : 'لم يتم الاستلام') + '\n**القرار:** ' + ticket.decision + '\n**المدة:** ' + formatDuration(ticket.durationSeconds) + '\n**عدد الرسائل المحفوظة:** ' + messages.length + '\n**التقييم:** ' + (ticket.rating ? ticket.rating.score + '/10' : 'بانتظار التقييم'), types[ticket.type].color);
+    const report = embed('تقرير إغلاق تذكرة', '**صاحب التذكرة:** <@' + ticket.ownerId + '>\n**النوع:** ' + types[ticket.type].label + '\n**المسؤول المستلم:** ' + (ticket.claimedBy ? '<@' + ticket.claimedBy + '>' : 'لم يتم الاستلام') + '\n**القرار:** ' + ticket.decision + '\n**المدة:** ' + formatDuration(ticket.durationSeconds) + '\n**عدد الرسائل المحفوظة:** ' + messages.length + '\n**المرفقات المحفوظة:** ' + messages.reduce((n,m) => n + m.attachments.filter(a => a.saved).length, 0) + '\n**التقييم:** ' + (ticket.rating ? ticket.rating.score + '/10' : 'بانتظار التقييم'), types[ticket.type].color);
     log({ embeds: [report] });
     const owner = await client.users.fetch(ticket.ownerId).catch(() => null);
     if (owner) owner.send({ embeds: [embed('قيّم تجربتك في NIGHT CITY', 'تم إغلاق تذكرتك. قيّم تعامل الموظف من 10، ثم اكتب ملاحظتك.', 0xC9A227)], components: [row(new StringSelectMenuBuilder().setCustomId('nc_rate').setPlaceholder('اختر تقييمك من 1 إلى 10').addOptions(Array.from({ length: 10 }, (_, n) => ({ label: (n + 1) + ' / 10', value: String(n + 1) }))))] }).catch(() => {});
