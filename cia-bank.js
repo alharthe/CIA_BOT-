@@ -76,6 +76,31 @@ module.exports = function registerBank(client, deps) {
     };
   }
 
+  // Refresh the already-published public bank panel after every deployment.
+  client.once('clientReady', async () => {
+    try {
+      const db = getDb();
+      ensureStores(db);
+      const channelId = db.settings.bankPublicChannelId;
+      if (!channelId) return;
+      const channel = await client.channels.fetch(channelId).catch(() => null);
+      if (!channel || ![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(channel.type)) return;
+      let message = db.settings.bankPanelMessageId
+        ? await channel.messages.fetch(db.settings.bankPanelMessageId).catch(() => null)
+        : null;
+      if (message) {
+        await message.edit(publicBankPanel());
+      } else {
+        message = await channel.send(publicBankPanel());
+        db.settings.bankPanelMessageId = message.id;
+        await saveDb();
+      }
+      console.log('NIGHT CITY public bank panel refreshed.');
+    } catch (error) {
+      console.error('NIGHT CITY public bank panel refresh failed:', error);
+    }
+  });
+
   client.on('interactionCreate', async i => {
     try {
       const db = getDb();
