@@ -1265,7 +1265,7 @@ client.on('interactionCreate', async interaction => {
       if (id === 'applications_menu') return interaction.reply({ephemeral:true,embeds:[panelEmbed('طلبات الانضمام','يمكن للأعضاء تقديم طلب، ويمكن للإدارة مراجعة الطلبات.')],components:[row(button('applications_apply_btn','تقديم طلب',ButtonStyle.Success),button('applications_view','مراجعة الطلبات',ButtonStyle.Primary))]});
       if (id === 'finance_menu') {
         const bank=db.bankAccounts?.[interaction.user.id]||0;
-        return interaction.reply({ephemeral:true,embeds:[panelEmbed('البنك والميزانية','**رصيدك:** '+bank.toLocaleString('en-US')+' نقطة رول بلاي\n**ميزانية الإدارة:** '+(db.budgetBalance||0).toLocaleString('en-US')+' نقطة رول بلاي')],components:[
+        return interaction.reply({ephemeral:true,embeds:[panelEmbed('البنك والميزانية','**رصيدك:** '+bank.toLocaleString('en-US')+' نقطة رول بلاي\n**نظام الرواتب:** ميزانيات مستقلة لكل قطاع وعصابة')],components:[
           row(button('bank_balance_btn','رصيدي'),button('bank_transfer_btn','تحويل',ButtonStyle.Primary),button('bank_deduct_btn','خصم رصيد',ButtonStyle.Danger)),
           row(button('payroll_open_btn','الرواتب وميزانيات القطاعات',ButtonStyle.Primary))
         ]});
