@@ -122,11 +122,12 @@ module.exports = function registerNightCityTickets(client) {
       name: (state.type === 'complaint' ? 'شكوى-' : state.type === 'activation' ? 'تفعيل-' : 'دعم-') + number,
       type: ChannelType.PrivateThread,
       invitable: false,
-      autoArchiveDuration: 10080,
+      autoArchiveDuration: 1440,
       reason: 'NIGHT CITY RP private ticket thread'
     });
     await thread.members.add(state.userId);
     const staffIds = new Set();
+    await guild.members.fetch().catch(error => console.warn('Could not refresh guild members before adding ticket staff:', error.message));
     for (const roleId of roleIds) {
       const role = guild.roles.cache.get(roleId);
       if (role) for (const [memberId] of role.members) staffIds.add(memberId);
@@ -215,8 +216,6 @@ module.exports = function registerNightCityTickets(client) {
     ticket.transcript = messages;
     db.archived.push({ ticketId: ticket.id, channelId: ticket.channelId, ownerId: ticket.ownerId, type: ticket.type, archivedAt: ticket.closedAt, messageCount: messages.length, transcript: messages });
     await save();
-    let archive = i.guild.channels.cache.find(c => c.type === ChannelType.GuildCategory && c.name.toLowerCase() === 'ticket archive');
-    if (!archive) archive = await i.guild.channels.create({ name: 'TICKET ARCHIVE', type: ChannelType.GuildCategory, reason: 'NIGHT CITY ticket archive' });
     await channel.send({ embeds: [embed('تم إغلاق التذكرة وأرشفتها', '**أغلقها:** <@' + i.user.id + '>\n**المدة:** ' + formatDuration(ticket.durationSeconds) + '\n**تم حفظ سجل المحادثة والمرفقات وروابطها في أرشيف النظام.')] , components: [] });
     await channel.setArchived(true).catch(() => {});
     await channel.setLocked(true).catch(() => {});
