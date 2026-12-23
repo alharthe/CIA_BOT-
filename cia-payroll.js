@@ -1,12 +1,13 @@
 const {
   EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle,
-  ModalBuilder, TextInputBuilder, TextInputStyle, StringSelectMenuBuilder
+  ModalBuilder, TextInputBuilder, TextInputStyle, StringSelectMenuBuilder, RoleSelectMenuBuilder
 } = require('discord.js');
 
 module.exports = function registerPayroll(client, deps) {
   const { getDb, saveDb, logAction, isAdmin } = deps;
   const DAY = 24 * 60 * 60 * 1000;
   const MAX_AMOUNT = 100000000;
+  const pendingRoleRates = new Map();
   const money = n => Number(n || 0).toLocaleString('en-US') + ' ريال سعودي (SAR)';
   const embed = (title, description, color = 0xC9A227) =>
     new EmbedBuilder().setColor(color).setTitle(title).setDescription(description).setTimestamp();
@@ -205,13 +206,17 @@ module.exports = function registerPayroll(client, deps) {
         const sector = groupName(db, i.values[0]);
         if (!sector) return i.reply({ content: 'تعذر تحديد القطاع. أعد فتح لوحة الرواتب.', ephemeral: true });
         if (action === 'payroll_set_rate') {
-          const modal = new ModalBuilder().setCustomId('payroll_rate_modal').setTitle('تحديد راتب رتبة');
-          modal.addComponents(
-            row(new TextInputBuilder().setCustomId('sector').setLabel('القطاع').setStyle(TextInputStyle.Short).setRequired(true).setValue(sector).setMaxLength(80)),
-            row(new TextInputBuilder().setCustomId('rank').setLabel('اسم الرتبة كما في ملف الموظف').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(80)),
-            row(new TextInputBuilder().setCustomId('amount').setLabel('الراتب بالريال السعودي').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(12))
-          );
-          return i.showModal(modal);
+          const rolePicker = new RoleSelectMenuBuilder()
+            .setCustomId('payroll_pick_role')
+            .setPlaceholder('اختر رتبة Discord التي تريد تحديد راتبها')
+            .setMinValues(1)
+            .setMaxValues(1);
+          pendingRoleRates.set(i.user.id, { sector, guildId: i.guildId });
+          return i.reply({
+            ephemeral: true,
+            embeds: [embed('اختيار رتبة Discord', 'اختر الرتبة مباشرة من قائمة رتب السيرفر، وبعدها أدخل مبلغ الراتب.')],
+            components: [row(rolePicker)]
+          });
         }
         const modal = new ModalBuilder().setCustomId(action === 'payroll_add_budget' ? 'payroll_budget_add_modal' : 'payroll_budget_spend_modal')
           .setTitle(action === 'payroll_add_budget' ? 'إضافة ميزانية قطاع' : 'تسجيل مصروف قطاع');
@@ -222,17 +227,38 @@ module.exports = function registerPayroll(client, deps) {
         );
         return i.showModal(modal);
       }
+      if (i.isRoleSelectMenu() && i.customId === 'payroll_pick_role') {
+        if (!admin(i)) return;
+        const pending = pendingRoleRates.get(i.user.id);
+        const role = await i.guild.roles.fetch(i.values[0]).catch(() => null);
+        if (!pending || pending.guildId !== i.guildId || !role) {
+          pendingRoleRates.delete(i.user.id);
+          return i.reply({ content: 'انتهى اختيار الرتبة أو تعذر العثور عليها. أعد المحاولة من لوحة الرواتب.', ephemeral: true });
+        }
+        pendingRoleRates.set(i.user.id, { ...pending, roleId: role.id, roleName: role.name });
+        const modal = new ModalBuilder().setCustomId('payroll_rate_modal').setTitle('تحديد راتب الرتبة');
+        modal.addComponents(
+          row(new TextInputBuilder().setCustomId('amount').setLabel('راتب رتبة ' + role.name.slice(0, 35)).setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(12))
+        );
+        return i.showModal(modal);
+      }
       if (i.isModalSubmit() && i.customId === 'payroll_rate_modal') {
         if (!admin(i)) return;
-        const sector = i.fields.getTextInputValue('sector').trim();
-        const rank = i.fields.getTextInputValue('rank').trim();
-        const raw = i.fields.getTextInputValue('amount').replace(/[\s,]/g, '');
+        const pending = pendingRoleRates.get(i.user.id);
+        if (!pending || pending.guildId !== i.guildId || !pending.roleId || !pending.roleName) {
+          pendingRoleRates.delete(i.user.id);
+          return i.reply({ content: 'انتهت جلسة اختيار الرتبة. أعد تحديد الرتبة من لوحة الرواتب.', ephemeral: true });
+        }
+        pendingRoleRates.delete(i.user.id);
+        const sector = pending.sector;
+        const rank = pending.roleName;
+        const raw = i.fields.getTextInputValue('amount').replace(/[\\s,]/g, '');
         const amount = Number(raw);
-        if (!sector || !rank || !/^\d+$/.test(raw) || !Number.isSafeInteger(amount) || amount < 1 || amount > MAX_AMOUNT)
-          return i.reply({ content: 'تحقق من القطاع والرتبة والمبلغ (من 1 إلى 100,000,000 ريال).', ephemeral: true });
+        if (!sector || !rank || !/^\\d+$/.test(raw) || !Number.isSafeInteger(amount) || amount < 1 || amount > MAX_AMOUNT)
+          return i.reply({ content: 'تحقق من المبلغ (من 1 إلى 100,000,000 ريال).', ephemeral: true });
         db.salaryRates[key(sector, rank)] = amount;
         await saveDb(); logAction(i.user.id, 'تحديد راتب رتبة', sector + ' / ' + rank + ' — ' + amount);
-        return i.reply({ ephemeral: true, embeds: [embed('تم حفظ الراتب', '**القطاع:** ' + sector + '\n**الرتبة:** ' + rank + '\n**الراتب كل 24 ساعة:** ' + money(amount))] });
+        return i.reply({ ephemeral: true, embeds: [embed('تم حفظ الراتب', '**القطاع:** ' + sector + '\\n**الرتبة:** ' + rank + '\\n**الراتب كل 24 ساعة:** ' + money(amount))] });
       }
       if (i.isModalSubmit() && ['payroll_budget_add_modal', 'payroll_budget_spend_modal'].includes(i.customId)) {
         if (!admin(i)) return;
