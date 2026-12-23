@@ -176,7 +176,7 @@ const PUBLISH_ACTIONS = {
   sectors: { title:'القطاعات', actions:[['sector_add','إضافة قطاع'],['sector_list','عرض القطاعات']] },
   attendance: { title:'الحضور والانصراف', actions:[['clock_in','تسجيل حضور'],['clock_out','تسجيل انصراف']] },
   bank: { title:'البنك والتحويلات', actions:[['bank_balance_btn','عرض رصيدي'],['bank_transfer_btn','تحويل رصيد'],['bank_deduct_btn','خصم رصيد']] },
-  budget: { title:'الميزانية', actions:[['budget_view_btn','عرض الميزانية'],['budget_add_btn','إيداع للميزانية'],['budget_spend_btn','تسجيل مصروف']] },
+  budget: { title:'الرواتب وميزانيات القطاعات', actions:[['payroll_open_btn','فتح لوحة الرواتب والميزانيات']] },
   fleet: { title:'المركبات والمعارض', actions:[['fleet_list_btn','عرض المركبات'],['fleet_add_btn','إضافة مركبة']] },
   trips: { title:'الرحلات والتقارير', actions:[['trip_create','إنشاء رحلة جديدة'],['trip_finish','إنهاء رحلة وكتابة التقرير'],['trip_history','سجل الرحلات'],['trip_channels_setup','إعداد قنوات الرحلات'],['gang_manage','إدارة العصابات']] },
   identity: { title:'الهويات والبطاقات', actions:[['identity_panel','نشر لوحة الهويات'],['world_identity_create','إنشاء هوية'],['world_identity_view','عرض هوياتي'],['world_card_issue','إصدار بطاقة'],['world_review_channel','قناة مراجعة الطلبات']] },
@@ -202,7 +202,7 @@ const ACTION_VISUALS = {
   clock_in:['🟢',ButtonStyle.Success], clock_out:['🔴',ButtonStyle.Danger],
   trip_create:['✈️',ButtonStyle.Success], trip_finish:['🏁',ButtonStyle.Danger], trip_history:['📚',ButtonStyle.Primary], trip_channels_setup:['⚙️',ButtonStyle.Secondary], gang_manage:['👥',ButtonStyle.Secondary],
   apply_open:['📝',ButtonStyle.Success], applications_view:['📨',ButtonStyle.Primary],
-  bank_balance_btn:['💳',ButtonStyle.Primary], bank_transfer_btn:['↗️',ButtonStyle.Primary], bank_add_btn:['➕',ButtonStyle.Success], bank_deduct_btn:['➖',ButtonStyle.Danger], budget_view_btn:['📊',ButtonStyle.Primary], budget_add_btn:['💰',ButtonStyle.Success], budget_spend_btn:['🧾',ButtonStyle.Secondary],
+  bank_balance_btn:['💳',ButtonStyle.Primary], bank_transfer_btn:['↗️',ButtonStyle.Primary], bank_add_btn:['➕',ButtonStyle.Success], bank_deduct_btn:['➖',ButtonStyle.Danger], budget_view_btn:['📊',ButtonStyle.Primary], budget_add_btn:['💰',ButtonStyle.Success], budget_spend_btn:['🧾',ButtonStyle.Secondary], payroll_open_btn:['💼',ButtonStyle.Primary],
   fleet_list_btn:['🚘',ButtonStyle.Primary], fleet_add_btn:['➕',ButtonStyle.Success],
   server_menu:['🛠️',ButtonStyle.Primary], discord_role_create:['🎭',ButtonStyle.Success], roles_configure:['🔐',ButtonStyle.Primary], role_edit:['✏️',ButtonStyle.Secondary], role_group:['🎨',ButtonStyle.Secondary], server_structure_btn:['🗂️',ButtonStyle.Success], channel_create:['#️⃣',ButtonStyle.Success],
   panel_image:['🖼️',ButtonStyle.Secondary], panel_style:['✨',ButtonStyle.Secondary],
@@ -1267,7 +1267,7 @@ client.on('interactionCreate', async interaction => {
         const bank=db.bankAccounts?.[interaction.user.id]||0;
         return interaction.reply({ephemeral:true,embeds:[panelEmbed('البنك والميزانية','**رصيدك:** '+bank.toLocaleString('en-US')+' نقطة رول بلاي\n**ميزانية الإدارة:** '+(db.budgetBalance||0).toLocaleString('en-US')+' نقطة رول بلاي')],components:[
           row(button('bank_balance_btn','رصيدي'),button('bank_transfer_btn','تحويل',ButtonStyle.Primary),button('bank_deduct_btn','خصم رصيد',ButtonStyle.Danger)),
-          row(button('budget_view_btn','عرض الميزانية'),button('budget_add_btn','إيداع للميزانية',ButtonStyle.Success),button('budget_spend_btn','تسجيل مصروف',ButtonStyle.Secondary))
+          row(button('payroll_open_btn','الرواتب وميزانيات القطاعات',ButtonStyle.Primary))
         ]});
       }
       if (id === 'role_color_existing') {
