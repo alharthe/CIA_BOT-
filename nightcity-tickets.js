@@ -2,14 +2,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {
   EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder,
-  RoleSelectMenuBuilder, ModalBuilder, TextInputBuilder, TextInputStyle,
+  RoleSelectMenuBuilder, ChannelSelectMenuBuilder, ModalBuilder, TextInputBuilder, TextInputStyle,
   ChannelType, PermissionFlagsBits
 } = require('discord.js');
 
 module.exports = function registerNightCityTickets(client) {
   const FILE = process.env.NIGHTCITY_TICKETS_FILE || path.join(process.env.RAILWAY_PROJECT_ID ? '/data' : path.join(__dirname, 'data'), 'nightcity-tickets.json');
   const ADMIN_ROLE_ID = process.env.ADMIN_ROLE_ID || '';
-  const blank = () => ({ tickets: {}, counter: 0, access: {}, ratings: [], archived: [], designs: {} });
+  const blank = () => ({ tickets: {}, counter: 0, access: {}, ratings: [], archived: [], designs: {}, threadParents: {} });
   let db = blank();
   const pending = new Map();
   let queue = Promise.resolve();
@@ -106,29 +106,49 @@ module.exports = function registerNightCityTickets(client) {
       if (reportedMember.roles.highest.position <= ownerMember.roles.highest.position) throw new Error('نظام الشكاوى مخصص لتقديم شكوى على شخص رتبته أعلى من رتبتك فقط.');
     }
     const roleIds = (db.access[guild.id]?.[type.roles] || []).filter(id => guild.roles.cache.has(id));
-    const overwrites = [
-      { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
-      { id: state.userId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles] }
-    ];
-    if (ADMIN_ROLE_ID && guild.roles.cache.has(ADMIN_ROLE_ID)) overwrites.push({ id: ADMIN_ROLE_ID, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles] });
-    for (const roleId of roleIds) overwrites.push({ id: roleId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles] });
+    const parentId = db.threadParents[guild.id];
+    if (!parentId) throw new Error('لم يتم تحديد القناة الحاضنة للتذاكر. على الإدارة العليا فتح /ticket-access واختيار قناة التذاكر أولاً.');
+    const parent = await guild.channels.fetch(parentId).catch(() => null);
+    if (!parent || parent.type !== ChannelType.GuildText) throw new Error('القناة الحاضنة غير موجودة أو ليست قناة نصية. أعد تحديدها من /ticket-access.');
+    const botMember = guild.members.me || await guild.members.fetch(client.user.id);
+    const botPerms = parent.permissionsFor(botMember);
+    const required = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.CreatePrivateThreads, PermissionFlagsBits.ManageThreads];
+    if (!botPerms || required.some(bit => !botPerms.has(bit))) throw new Error('البوت يحتاج داخل القناة الحاضنة إلى: View Channel وSend Messages وRead Message History وCreate Private Threads وManage Threads.');
+    const ownerMember = await guild.members.fetch(state.userId).catch(() => null);
+    if (!ownerMember || !parent.permissionsFor(ownerMember)?.has(PermissionFlagsBits.ViewChannel)) throw new Error('يجب أن تكون القناة الحاضنة ظاهرة لصاحب الطلب حتى يستطيع دخول الثريد الخاص.');
     db.counter = (Number(db.counter) || 0) + 1;
     const number = String(db.counter).padStart(4, '0');
-    const channel = await guild.channels.create({
+    const thread = await parent.threads.create({
       name: (state.type === 'complaint' ? 'شكوى-' : state.type === 'activation' ? 'تفعيل-' : 'دعم-') + number,
-      type: ChannelType.GuildText, permissionOverwrites: overwrites,
-      reason: 'NIGHT CITY RP private ticket'
+      type: ChannelType.PrivateThread,
+      invitable: false,
+      autoArchiveDuration: 10080,
+      reason: 'NIGHT CITY RP private ticket thread'
     });
+    await thread.members.add(state.userId);
+    const staffIds = new Set();
+    for (const roleId of roleIds) {
+      const role = guild.roles.cache.get(roleId);
+      if (role) for (const [memberId] of role.members) staffIds.add(memberId);
+    }
+    if (ADMIN_ROLE_ID && guild.roles.cache.has(ADMIN_ROLE_ID)) {
+      const adminRole = guild.roles.cache.get(ADMIN_ROLE_ID);
+      for (const [memberId] of adminRole.members) staffIds.add(memberId);
+    }
+    for (const memberId of staffIds) {
+      if (memberId === state.userId || memberId === reportedId) continue;
+      const member = guild.members.cache.get(memberId);
+      if (!member || !parent.permissionsFor(member)?.has(PermissionFlagsBits.ViewChannel)) continue;
+      await thread.members.add(memberId).catch(error => console.warn('Could not add ticket staff member to private thread:', memberId, error.message));
+    }
+    const channel = thread;
     const ticket = {
       id: 'NC-' + number, guildId: guild.id, channelId: channel.id, ownerId: state.userId,
       type: state.type, status: 'مفتوحة', claimedBy: null, transferredTo: null,
       decision: 'قيد المراجعة', answers: state.answers, createdAt: state.startedAt,
       openedAt: new Date().toISOString(), closedAt: null, closedBy: null, rating: null
     };
-    if (reportedId) {
-      await channel.permissionOverwrites.edit(reportedId, { ViewChannel: false, SendMessages: false, ReadMessageHistory: false }).catch(() => {});
-      ticket.reportedUserId = reportedId;
-    }
+    if (reportedId) ticket.reportedUserId = reportedId;
     db.tickets[channel.id] = ticket;
     await save();
     const description = state.answers.map((a, n) => '**' + (n + 1) + '. ' + questionsFor(state.type)[n] + '**\n' + a).join('\n\n');
@@ -197,13 +217,9 @@ module.exports = function registerNightCityTickets(client) {
     await save();
     let archive = i.guild.channels.cache.find(c => c.type === ChannelType.GuildCategory && c.name.toLowerCase() === 'ticket archive');
     if (!archive) archive = await i.guild.channels.create({ name: 'TICKET ARCHIVE', type: ChannelType.GuildCategory, reason: 'NIGHT CITY ticket archive' });
-    await channel.setParent(archive.id, { lockPermissions: false }).catch(() => {});
-    await channel.permissionOverwrites.edit(ticket.ownerId, { ViewChannel: true, SendMessages: false, ReadMessageHistory: true }).catch(() => {});
-    for (const roleId of db.access[i.guildId]?.[types[ticket.type].roles] || []) {
-      await channel.permissionOverwrites.edit(roleId, { ViewChannel: true, SendMessages: false, ReadMessageHistory: true }).catch(() => {});
-    }
-    await channel.permissionOverwrites.edit(i.guild.roles.everyone.id, { ViewChannel: false }).catch(() => {});
     await channel.send({ embeds: [embed('تم إغلاق التذكرة وأرشفتها', '**أغلقها:** <@' + i.user.id + '>\n**المدة:** ' + formatDuration(ticket.durationSeconds) + '\n**تم حفظ سجل المحادثة والمرفقات وروابطها في أرشيف النظام.')] , components: [] });
+    await channel.setArchived(true).catch(() => {});
+    await channel.setLocked(true).catch(() => {});
     const report = embed('تقرير إغلاق تذكرة', '**صاحب التذكرة:** <@' + ticket.ownerId + '>\n**النوع:** ' + types[ticket.type].label + '\n**المسؤول المستلم:** ' + (ticket.claimedBy ? '<@' + ticket.claimedBy + '>' : 'لم يتم الاستلام') + '\n**القرار:** ' + ticket.decision + '\n**المدة:** ' + formatDuration(ticket.durationSeconds) + '\n**عدد الرسائل المحفوظة:** ' + messages.length + '\n**المرفقات المحفوظة:** ' + messages.reduce((n,m) => n + m.attachments.filter(a => a.saved).length, 0) + '\n**التقييم:** ' + (ticket.rating ? ticket.rating.score + '/10' : 'بانتظار التقييم'), types[ticket.type].color);
     log({ embeds: [report] });
     const owner = await client.users.fetch(ticket.ownerId).catch(() => null);
@@ -238,10 +254,12 @@ module.exports = function registerNightCityTickets(client) {
         const make = (key, label) => new ActionRowBuilder().addComponents(
           new RoleSelectMenuBuilder().setCustomId('nc_access:' + key).setPlaceholder(label + ' — اختر الرتب').setMinValues(0).setMaxValues(25)
         );
-        return i.reply({ ephemeral: true, embeds: [embed('صلاحيات أنظمة التذاكر',
-          '**التفعيل:** ' + (guildAccess.activation || []).map(x => '<@&' + x + '>').join('، ') + '\n**الدعم الفني:** ' + (guildAccess.support || []).map(x => '<@&' + x + '>').join('، ') + '\n**الشكاوى:** ' + (guildAccess.complaints || []).map(x => '<@&' + x + '>').join('، ') +
-          '\n\nكل نوع مستقل. الشخص المشتكى عليه لا يُمنح صلاحية مشاهدة الشكوى تلقائيًا.', 0xC9A227)],
-          components: [make('activation', 'رتب التفعيل'), make('support', 'رتب الدعم الفني'), make('complaints', 'رتب الشكاوى')] });
+        const channelPicker = new ChannelSelectMenuBuilder().setCustomId('nc_parent_channel').setPlaceholder('اختر القناة الحاضنة لكل التذاكر').setChannelTypes(ChannelType.GuildText).setMinValues(1).setMaxValues(1);
+        return i.reply({ ephemeral: true, embeds: [embed('إعدادات أنظمة التذاكر',
+          '**القناة الحاضنة:** ' + (db.threadParents[i.guildId] ? '<#' + db.threadParents[i.guildId] + '>' : 'لم يتم تحديدها') +
+          '\n**التفعيل:** ' + (guildAccess.activation || []).map(x => '<@&' + x + '>').join('، ') + '\n**الدعم الفني:** ' + (guildAccess.support || []).map(x => '<@&' + x + '>').join('، ') + '\n**الشكاوى:** ' + (guildAccess.complaints || []).map(x => '<@&' + x + '>').join('، ') +
+          '\n\nكل طلب ينشأ كـ Private Thread مستقل داخل القناة الحاضنة. اجعل القناة ظاهرة للأعضاء حتى يتمكن صاحب الطلب من دخول ثريده. رتب الموظفين المختارة تُضاف أعضاؤها المتاحون إلى الثريد. الشخص المشتكى عليه لا تتم إضافته.', 0xC9A227)],
+          components: [row(channelPicker), make('activation', 'رتب التفعيل'), make('support', 'رتب الدعم الفني'), make('complaints', 'رتب الشكاوى')] });
       }
       if (i.isChatInputCommand() && i.commandName === 'ticket-stats') {
         if (!isAdmin(i)) return i.reply({ content: 'إحصائيات التذاكر وتقييم الموظفين متاحة للإدارة العليا فقط.', ephemeral: true });
@@ -328,6 +346,18 @@ module.exports = function registerNightCityTickets(client) {
         const channel = await createTicket(i, state);
         return i.editReply({ content: 'اكتمل الاستبيان وتم إنشاء تذكرتك: ' + channel + '\nيمكنك الآن إرفاق الإثباتات داخل القناة إن وجدت.' });
       }
+      if (i.isChannelSelectMenu() && i.customId === 'nc_parent_channel') {
+        if (!isAdmin(i)) return i.reply({ content: 'هذا الإعداد للإدارة العليا فقط.', ephemeral: true });
+        const parent = await i.guild.channels.fetch(i.values[0]).catch(() => null);
+        if (!parent || parent.type !== ChannelType.GuildText) return i.reply({ content: 'اختر قناة نصية عادية.', ephemeral: true });
+        const botMember = i.guild.members.me || await i.guild.members.fetch(client.user.id);
+        const perms = parent.permissionsFor(botMember);
+        const required = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.CreatePrivateThreads, PermissionFlagsBits.ManageThreads];
+        if (!perms || required.some(bit => !perms.has(bit))) return i.reply({ content: 'البوت لا يملك الصلاحيات المطلوبة في هذه القناة: View Channel وSend Messages وRead Message History وCreate Private Threads وManage Threads.', ephemeral: true });
+        db.threadParents[i.guildId] = parent.id;
+        await save();
+        return i.reply({ content: 'تم اعتماد القناة الحاضنة: ' + parent + '. ستنشأ جميع التذاكر الجديدة كـ Private Threads داخلها.', ephemeral: true });
+      }
       if (i.isRoleSelectMenu() && i.customId.startsWith('nc_access:')) {
         if (!isAdmin(i)) return i.reply({ content: 'هذا الإعداد للإدارة العليا فقط.', ephemeral: true });
         const key = i.customId.split(':')[1];
@@ -373,8 +403,9 @@ module.exports = function registerNightCityTickets(client) {
         const memberId = i.fields.getTextInputValue('member_id').trim();
         const member = await i.guild.members.fetch(memberId).catch(() => null);
         if (!member || (!isAdmin(i) && !(db.access[i.guildId]?.[types[ticket.type].roles] || []).some(roleId => member.roles.cache.has(roleId)))) return i.reply({ content: 'الموظف غير موجود أو لا يملك صلاحية هذا النوع من التذاكر.', ephemeral: true });
-        if (ticket.claimedBy && ticket.claimedBy !== member.id) await i.channel.permissionOverwrites.delete(ticket.claimedBy).catch(() => {});
-        await i.channel.permissionOverwrites.edit(member.id, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true });
+        if (!i.channel.parent?.permissionsFor(member)?.has(PermissionFlagsBits.ViewChannel)) return i.reply({ content: 'الموظف لا يستطيع مشاهدة القناة الحاضنة، لذلك لا يمكن إضافته إلى الثريد الخاص.', ephemeral: true });
+        if (ticket.claimedBy && ticket.claimedBy !== member.id) await i.channel.members.remove(ticket.claimedBy).catch(() => {});
+        await i.channel.members.add(member.id);
         ticket.claimedBy = member.id; ticket.transferredTo = member.id; ticket.transferredAt = new Date().toISOString();
         await save();
         await i.channel.send({ embeds: [embed('تم تحويل مسؤولية التذكرة', '**الموظف الجديد:** <@' + member.id + '>\n**تم التحويل بواسطة:** <@' + i.user.id + '>')] });
