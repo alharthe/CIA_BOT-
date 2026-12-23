@@ -216,14 +216,16 @@ module.exports = function registerNightCityTickets(client) {
 
   client.on('interactionCreate', async i => {
     try {
-      if (i.isChatInputCommand() && ['activation','support','complaint'].includes(i.commandName)) {
-        const type = ({ activation: 'activation', support: 'support', complaint: 'complaint' })[i.commandName];
-        return startFlow(i, type);
-      }
-      if (i.isChatInputCommand() && i.commandName === 'tickets') {
-        return i.reply({ embeds: [embed('NIGHT CITY • مركز التذاكر',
-          'مرحبًا بك في مركز خدمة NIGHT CITY RP.\nاختر نوع طلبك من القائمة، ثم أجب عن الأسئلة واحدًا تلو الآخر.\n\n🔑 **التفعيل** — اختبار القوانين الأساسية.\n🛠️ **الدعم الفني** — للمشكلات والاستفسارات.\n⚖️ **الشكاوى** — قناة سرية لا يراها إلا صاحبها والرتب المخوّلة.', 0xC9A227)],
-          components: [row(button('nc_ticket_start', 'بدء طلب جديد', ButtonStyle.Success))] });
+      if (i.isChatInputCommand() && i.commandName === 'activation') return startFlow(i, 'activation');
+      if (i.isChatInputCommand() && i.commandName === 'support-complaints') {
+        const menu = new StringSelectMenuBuilder().setCustomId('nc_support_complaints_type')
+          .setPlaceholder('اختر الخدمة المطلوبة')
+          .addOptions(
+            { label: 'الدعم الفني', value: 'support', description: 'للمشكلات والاستفسارات التقنية', emoji: '🛠️' },
+            { label: 'تقديم شكوى', value: 'complaint', description: 'شكوى سرية على رتبة أعلى', emoji: '⚖️' }
+          );
+        return i.reply({ ephemeral: true, embeds: [embed('NIGHT CITY • الدعم والشكاوى',
+          'اختر نوع الطلب. لكل خيار أسئلته وصلاحياته وسجلاته وتصميمه الخاص.', 0xC9A227)], components: [row(menu)] });
       }
       if (i.isChatInputCommand() && i.commandName === 'ticket-access') {
         if (!isAdmin(i)) return i.reply({ content: 'هذا الأمر للإدارة العليا فقط.', ephemeral: true });
@@ -251,7 +253,7 @@ module.exports = function registerNightCityTickets(client) {
       if (i.isChatInputCommand() && i.commandName === 'ticket-design') {
         if (!isAdmin(i)) return i.reply({ content: 'تخصيص تصاميم التذاكر للإدارة العليا فقط.', ephemeral: true });
         const menu = new StringSelectMenuBuilder().setCustomId('nc_design_type').setPlaceholder('اختر نوع التذكرة لتخصيص تصميمه')
-          .addOptions(Object.entries(types).map(([value,t]) => ({ label:t.label, value, description:'تخصيص العنوان والوصف والصورة' })));
+          .addOptions(Object.entries(types).map(([value,t]) => ({ label:t.label, value, description:'تخصيص العنوان والوصف واللون والصورة' })));
         return i.reply({ ephemeral:true, embeds:[embed('تصميم التذاكر','خصص إمبد وصورة مستقلة لكل نوع تذكرة.')], components:[row(menu)] });
       }
       if (i.isButton() && ['nc_ticket_start','nc_ticket_activation','nc_begin_activation','nc_begin_support','nc_begin_complaint'].includes(i.customId)) {
@@ -262,11 +264,16 @@ module.exports = function registerNightCityTickets(client) {
           .addOptions(Object.entries(types).map(([value, t]) => ({ label: t.label, value, description: value === 'complaint' ? 'شكوى سرية للرتب المخوّلة' : 'فتح طلب ' + t.label, emoji: t.emoji })));
         return i.reply({ ephemeral: true, embeds: [embed('اختر نوع التذكرة', 'سيظهر لك الاستبيان الخاص بالنوع الذي تختاره، سؤالًا واحدًا في كل مرة.')], components: [row(menu)] });
       }
+      if (i.isStringSelectMenu() && i.customId === 'nc_support_complaints_type') {
+        const type = i.values[0];
+        if (!['support','complaint'].includes(type)) return i.reply({ content:'نوع الطلب غير صالح.', ephemeral:true });
+        return startFlow(i, type);
+      }
       if (i.isStringSelectMenu() && i.customId === 'nc_ticket_type') {
         const type = i.values[0];
         if (!types[type]) return i.reply({ content: 'نوع التذكرة غير صالح.', ephemeral: true });
         const t = types[type], design = db.designs[type] || {};
-        const card = embed(design.title || ('NIGHT CITY • ' + t.label), design.description || ('هذا القسم مخصص لـ ' + t.label + '. ستظهر الأسئلة بالتتابع قبل إنشاء التذكرة.'), t.color);
+        const card = embed(design.title || ('NIGHT CITY • ' + t.label), design.description || ('هذا القسم مخصص لـ ' + t.label + '. ستظهر الأسئلة بالتتابع قبل إنشاء التذكرة.'), design.color || t.color);
         if (design.imageUrl) card.setImage(design.imageUrl);
         return i.update({ embeds:[card], components:[row(button('nc_begin_' + type, 'متابعة وبدء الأسئلة', ButtonStyle.Success))] });
       }
@@ -280,15 +287,18 @@ module.exports = function registerNightCityTickets(client) {
         if (old.title) titleInput.setValue(old.title);
         if (old.description) descriptionInput.setValue(old.description);
         if (old.imageUrl) imageInput.setValue(old.imageUrl);
-        modal.addComponents(row(titleInput), row(descriptionInput), row(imageInput));
+        const colorInput = new TextInputBuilder().setCustomId('color').setLabel('لون الإمبد HEX مثل #C9A227').setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(7);
+        if (old.color) colorInput.setValue(old.color);
+        modal.addComponents(row(titleInput), row(descriptionInput), row(imageInput), row(colorInput));
         return i.showModal(modal);
       }
       if (i.isModalSubmit() && i.customId.startsWith('nc_design_modal:')) {
         if (!isAdmin(i)) return i.reply({content:'هذا الإعداد للإدارة العليا فقط.',ephemeral:true});
-        const type=i.customId.split(':')[1], title=i.fields.getTextInputValue('title').trim(), description=i.fields.getTextInputValue('description').trim(), imageUrl=i.fields.getTextInputValue('image').trim();
+        const type=i.customId.split(':')[1], title=i.fields.getTextInputValue('title').trim(), description=i.fields.getTextInputValue('description').trim(), imageUrl=i.fields.getTextInputValue('image').trim(), color=i.fields.getTextInputValue('color').trim();
         if (!types[type]) return i.reply({content:'نوع التذكرة غير صالح.',ephemeral:true});
         if (imageUrl && !/^https:\/\//i.test(imageUrl)) return i.reply({content:'رابط الصورة يجب أن يبدأ بـ HTTPS.',ephemeral:true});
-        db.designs[type]={title,description,imageUrl}; await save();
+        if (color && !/^#[0-9a-fA-F]{6}$/.test(color)) return i.reply({content:'اللون يجب أن يكون بصيغة HEX مثل #C9A227.',ephemeral:true});
+        db.designs[type]={title,description,imageUrl,color}; await save();
         return i.reply({content:'تم حفظ تصميم ' + types[type].label + ' بصورة مستقلة.',ephemeral:true});
       }
       if (i.isButton() && i.customId === 'nc_next_question') {
