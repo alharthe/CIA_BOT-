@@ -481,8 +481,11 @@ const commands = [
 const rest = new REST({ version: '10' }).setToken(TOKEN);
 
 async function registerCommands() {
-  await rest.put(Routes.applicationCommands(CLIENT_ID), { body: commands.map(c => c.toJSON()) });
-  console.log('Registered commands: ' + commands.map(c => '/' + c.name).join(', '));
+  const route = process.env.GUILD_ID
+    ? Routes.applicationGuildCommands(CLIENT_ID, process.env.GUILD_ID)
+    : Routes.applicationCommands(CLIENT_ID);
+  await rest.put(route, { body: commands.map(c => c.toJSON()) });
+  console.log((process.env.GUILD_ID ? 'Registered guild commands for ' + process.env.GUILD_ID + ': ' : 'Registered global commands: ') + commands.map(c => '/' + c.name).join(', '));
 }
 
 client.once('clientReady', () => console.log('C.I.A BOT online as ' + client.user.tag));
