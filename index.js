@@ -22,6 +22,7 @@ if (!TOKEN || !CLIENT_ID) {
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.MessageContent] });
 require('./cia-features')(client);
+require('./nightcity-tickets')(client);
 require('./cia-rules')(client);
 require('./cia-trips')(client);
 const blankDb = () => ({ gangs: ['العصابات الأولى', 'العصابات الثانية', 'العصابات الثالثة'], tripReports: [], sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], rankGroups: [], staff: {}, attendance: {}, applications: [], logs: [], budgetBalance: 0, budgetTransactions: [], bankAccounts: {}, fleet: [], warehouse: [], settings: { panelImage: '', panelColor: '#C9A227', rankHeaderColor: '#D6A642', glow: true, publishChannels: {}, publishMessages: {}, buttonLabels: {} }, roleGroups: [] });
@@ -435,7 +436,9 @@ const commands = [
   new SlashCommandBuilder().setName('trips').setDescription('فتح لوحة الرحلات والتقارير الخاصة'),
   new SlashCommandBuilder().setName('welcome').setDescription('إعداد رسالة الترحيب والمغادرة ومعاينتها'),
   new SlashCommandBuilder().setName('identities').setDescription('لوحة الهويات فقط'),
-  new SlashCommandBuilder().setName('tickets').setDescription('لوحة التذاكر فقط'),
+  new SlashCommandBuilder().setName('tickets').setDescription('فتح مركز تذاكر NIGHT CITY RP'),
+  new SlashCommandBuilder().setName('ticket-access').setDescription('تحديد رتب مشاهدة وإدارة أنواع التذاكر'),
+  new SlashCommandBuilder().setName('ticket-stats').setDescription('إحصائيات التذاكر وتقييم الموظفين'),
   new SlashCommandBuilder().setName('join-requests').setDescription('طلبات الانضمام ومراجعتها فقط'),
   new SlashCommandBuilder().setName('attendance').setDescription('لوحة الحضور والانصراف فقط'),
   new SlashCommandBuilder().setName('cards').setDescription('إدارة البطاقات الوظيفية فقط'),
