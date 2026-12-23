@@ -17,6 +17,18 @@ module.exports = function registerBank(client, deps) {
   };
   const profile = (db, userId) => db.bankProfiles?.[userId] || null;
   const balance = (db, userId) => Number(db.bankAccounts?.[userId] || 0);
+  function ensureAccount(db, user) {
+    ensureStores(db);
+    if (!db.bankProfiles[user.id]) {
+      db.bankProfiles[user.id] = {
+        accountNumber: newAccountNumber(db),
+        ownerName: user.globalName || user.username || 'NIGHT CITY MEMBER',
+        createdAt: new Date().toISOString()
+      };
+    }
+    if (db.bankAccounts[user.id] === undefined) db.bankAccounts[user.id] = 0;
+    return db.bankProfiles[user.id];
+  }
   const newAccountNumber = db => {
     let value;
     do { value = 'NC-' + crypto.randomInt(10000000, 99999999); }
@@ -49,7 +61,7 @@ module.exports = function registerBank(client, deps) {
   function panel(db, userId) {
     return {
       ephemeral: true,
-      embeds: [embed('NIGHT CITY BANK', '**رصيدك الحالي:** ' + money(balance(db, userId)) + '\\n\\nاختر الخدمة التي تريدها. هذه اللوحة خاصة بك.')],
+      embeds: [embed('NIGHT CITY BANK', '**رقم الحساب:** ' + (profile(db, userId)?.accountNumber || '—') + '\\n**رصيدك الحالي:** ' + money(balance(db, userId)) + '\\n\\nاختر الخدمة التي تريدها. هذه اللوحة خاصة بك.')],
       components: [
         row(button('bank_balance_btn_' + userId, 'كشف الحساب', ButtonStyle.Primary, '💳'),
           button('bank_transfer_btn_' + userId, 'تحويل أموال', ButtonStyle.Success, '↗️'),
@@ -59,8 +71,8 @@ module.exports = function registerBank(client, deps) {
   }
   function publicBankPanel() {
     return {
-      embeds: [embed('NIGHT CITY BANK', 'مرحبًا بك في البنك المركزي لمدينة NIGHT CITY.\\n\\nاضغط **دخول البنك** لاستخدام خدماتك مباشرة، دون فتح حساب بنكي.')],
-      components: [row(button('bank_access_public', 'دخول البنك', ButtonStyle.Success, '🏦'))]
+      embeds: [embed('NIGHT CITY BANK', 'مرحبًا بك في البنك المركزي لمدينة NIGHT CITY.\\n\\nاضغط **إنشاء حساب / دخول البنك** لفتح حسابك تلقائيًا والوصول إلى خدماتك البنكية.')],
+      components: [row(button('bank_access_public', 'إنشاء حساب / دخول البنك', ButtonStyle.Success, '🏦'))]
     };
   }
 
@@ -80,6 +92,8 @@ module.exports = function registerBank(client, deps) {
             components: [row(button('bank_setup_public_channel', 'تحديد قناة العمليات', ButtonStyle.Primary, '📢'))]
           });
         }
+        ensureAccount(db, i.user);
+        await saveDb();
         return i.reply(panel(db, i.user.id));
       }
 
@@ -113,27 +127,23 @@ module.exports = function registerBank(client, deps) {
 
       if (i.isButton() && i.customId === 'bank_access_public') {
         if (!i.guild) return i.reply({ content: 'استخدم البنك من داخل السيرفر.', ephemeral: true });
-        if (db.bankAccounts[i.user.id] === undefined) {
-          db.bankAccounts[i.user.id] = 0;
-          await saveDb();
-        }
+        ensureAccount(db, i.user);
+        await saveDb();
         return i.reply(panel(db, i.user.id));
       }
 
       if (i.isButton() && i.customId.startsWith('bank_open_account_')) {
         const panelOwner = i.customId.slice('bank_open_account_'.length);
         if (panelOwner !== i.user.id) return i.reply({ content: 'هذه اللوحة تخص عضوًا آخر.', ephemeral: true });
-        if (db.bankAccounts[i.user.id] === undefined) {
-          db.bankAccounts[i.user.id] = 0;
-          await saveDb();
-        }
+        ensureAccount(db, i.user);
+        await saveDb();
         return i.update(panel(db, i.user.id));
       }
 
       if (i.isButton() && i.customId.startsWith('bank_balance_btn_')) {
         const panelOwner = i.customId.slice('bank_balance_btn_'.length);
         if (panelOwner !== i.user.id) return i.reply({ content: 'هذه لوحة البنك تخص عضوًا آخر. افتح /bank للوصول إلى لوحتك.', ephemeral: true });
-        return i.reply({ ephemeral: true, embeds: [embed('كشف الحساب البنكي', '**رصيدك الحالي:** ' + money(balance(db, i.user.id)))] });
+        return i.reply({ ephemeral: true, embeds: [embed('كشف الحساب البنكي', '**رقم الحساب:** ' + (profile(db, i.user.id)?.accountNumber || '—') + '\\n**رصيدك الحالي:** ' + money(balance(db, i.user.id)))] });
       }
 
       if (i.isButton() && (i.customId.startsWith('bank_transfer_btn_') || i.customId.startsWith('bank_spend_btn_'))) {
