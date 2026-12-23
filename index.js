@@ -436,7 +436,7 @@ const commands = [
   new SlashCommandBuilder().setName('trips').setDescription('فتح لوحة الرحلات والتقارير الخاصة'),
   new SlashCommandBuilder().setName('welcome').setDescription('إعداد رسالة الترحيب والمغادرة ومعاينتها'),
   new SlashCommandBuilder().setName('identities').setDescription('لوحة الهويات فقط'),
-  new SlashCommandBuilder().setName('activation').setDescription('بدء طلب التفعيل بشكل مستقل'),
+  new SlashCommandBuilder().setName('activation').setDescription('بدء طلب التفعيل بشكل مستقل'),\n  new SlashCommandBuilder().setName('activation-panel').setDescription('تصميم ونشر لوحة التفعيل داخل السيرفر'),
   new SlashCommandBuilder().setName('support-complaints').setDescription('فتح الدعم الفني أو تقديم شكوى'),
   new SlashCommandBuilder().setName('ticket-access').setDescription('تحديد رتب مشاهدة وإدارة أنواع التذاكر'),
   new SlashCommandBuilder().setName('ticket-stats').setDescription('إحصائيات التذاكر وتقييم الموظفين'),
