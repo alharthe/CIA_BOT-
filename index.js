@@ -441,6 +441,7 @@ const commands = [
   new SlashCommandBuilder().setName('cards').setDescription('إدارة البطاقات الوظيفية فقط'),
   new SlashCommandBuilder().setName('information').setDescription('الاستعلام عن المعلومات والملفات في لوحة واحدة'),
   new SlashCommandBuilder().setName('admin').setDescription('الأوامر الإدارية وإدارة السيرفر'),
+  new SlashCommandBuilder().setName('permissions').setDescription('تحديد رتب صلاحيات التذاكر والهويات والتفعيل والأسماء'),
   new SlashCommandBuilder().setName('nicknames').setDescription('إدارة ألقاب وأسماء أعضاء Discord')
     .addSubcommand(s => s.setName('set').setDescription('تغيير لقب عضو')
       .addUserOption(o => o.setName('member').setDescription('العضو المستهدف').setRequired(true))
@@ -623,7 +624,7 @@ client.on('interactionCreate', async interaction => {
         return interaction.reply({ephemeral: false,embeds:[panelEmbed(panels[command].title,panels[command].description)],components:panels[command].rows});
       }
       if (command === 'nicknames') {
-        if (!adminOnly(interaction)) return;
+        if (!client.ciaHasAccess?.(interaction, 'nicknames')) return interaction.reply({content:'لا تملك رتبة مخوّلة لتغيير أسماء الأعضاء.',ephemeral:true});
         const sub = interaction.options.getSubcommand();
         const user = interaction.options.getUser('member', true);
         const member = await interaction.guild.members.fetch(user.id).catch(() => null);
