@@ -263,7 +263,7 @@ module.exports = function registerNightCityTickets(client) {
   function normalizeArabic(value) {
     return String(value || '').toLowerCase().normalize('NFKC')
       .replace(/[\u064B-\u065F\u0670ـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي')
-      .replace(/[.,!?،؛:()[\]{}"'~_\-]/g,' ').replace(/\s+/g,' ').trim();
+      .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[.,!?،؛:()[\]{}"'~_\-]/g,' ').replace(/\s+/g,' ').trim();
   }
   function activationAnswerStatus(index, answer) {
     const a=normalizeArabic(answer);
@@ -272,9 +272,9 @@ module.exports = function registerNightCityTickets(client) {
     if (index===0) return a.length>=2 ? 'correct' : 'unclear';
     if (index===1) return /^\d{1,2}$/.test(a) && Number(a)>0 && Number(a)<=99 ? 'correct' : 'incorrect';
     if (index===2) {
-      const vehicle=has(['سياره','مركبه','موتر','دباب']);
+      const vehicle=has(['سياره','سيارت','مركبه','مركبت','موتر','دباب']);
       const harm=has(['دهس','صدم','دعس','قتل','اذي','ايذاء']);
-      const noReason=has(['بدون سبب','من غير سبب','بلا سبب','ماله سبب','بدون مبرر','عشوائي','دون سبب','ما له سبب']);
+      const noReason=has(['بدون سبب','بدون اي سبب','من غير سبب','من دون سبب','بلا سبب','بلا مبرر','ماله سبب','بدون مبرر','عشوائي','دون سبب','دون اي سبب','ما له سبب']);
       return vehicle&&harm&&noReason?'correct':(vehicle||harm?'unclear':'incorrect');
     }
     if (index===3) {
@@ -288,7 +288,7 @@ module.exports = function registerNightCityTickets(client) {
       return hearing&&limit?'correct':(hearing||limit?'unclear':'incorrect');
     }
     if (index===5) {
-      const role=has(['شخصيه','دور','تمثيل','تقمص','تعيش','تتصرف','داخل اللعبه']);
+      const role=has(['شخصيه','شخصيت','دور','تمثيل','تقمص','تعيش','تتصرف','داخل اللعبه']);
       const context=has(['واقعي','حسب','قوانين','العالم','اللعبه','الشخصيه','الدور','سيناريو']);
       return role&&(context||a.length>=24)?'correct':(role?'unclear':'incorrect');
     }
