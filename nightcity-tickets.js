@@ -138,11 +138,16 @@ module.exports = function registerNightCityTickets(client) {
       button('nc_close', 'إغلاق وأرشفة', ButtonStyle.Danger)
     ];
     if (state.type === 'activation') controls.push(button('nc_accept', 'قبول التفعيل', ButtonStyle.Success), button('nc_reject', 'رفض التفعيل', ButtonStyle.Danger));
+    const design = db.designs[state.type] || {};
+    const ticketCard = embed(design.title || ('NIGHT CITY • ' + type.label + ' #' + number),
+      (design.description ? design.description + '\n\n' : '') +
+      '**صاحب التذكرة:** <@' + state.userId + '>\n**رقم الطلب:** ' + ticket.id + '\n**الحالة:** مفتوحة\n\n' + description +
+      (state.type === 'complaint' ? '\n\n🔒 هذه الشكوى خاصة بصاحبها والرتب المخوّلة فقط. لا تتم إضافة الشخص المشتكى عليه إلى القناة.' : ''),
+      design.color || type.color);
+    if (design.imageUrl) ticketCard.setImage(design.imageUrl);
     await channel.send({
       content: '<@' + state.userId + '>' + (roleIds.length ? ' ' + roleIds.map(id => '<@&' + id + '>').join(' ') : ''),
-      embeds: [embed('NIGHT CITY • ' + type.label + ' #' + number,
-        '**صاحب التذكرة:** <@' + state.userId + '>\n**رقم الطلب:** ' + ticket.id + '\n**الحالة:** مفتوحة\n\n' + description +
-        (state.type === 'complaint' ? '\n\n🔒 هذه الشكوى خاصة بصاحبها والرتب المخوّلة فقط. لا تتم إضافة الشخص المشتكى عليه إلى القناة.' : ''), type.color)],
+      embeds: [ticketCard],
       components: [row(...controls)]
     });
     log({ embeds: [embed('تم فتح تذكرة جديدة', '**العضو:** <@' + state.userId + '>\n**النوع:** ' + type.label + '\n**القناة:** <#' + channel.id + '>\n**الرقم:** ' + ticket.id, type.color)] });
