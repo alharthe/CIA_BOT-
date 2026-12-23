@@ -216,6 +216,10 @@ module.exports = function registerNightCityTickets(client) {
 
   client.on('interactionCreate', async i => {
     try {
+      if (i.isChatInputCommand() && ['activation','support','complaint'].includes(i.commandName)) {
+        const type = ({ activation: 'activation', support: 'support', complaint: 'complaint' })[i.commandName];
+        return startFlow(i, type);
+      }
       if (i.isChatInputCommand() && i.commandName === 'tickets') {
         return i.reply({ embeds: [embed('NIGHT CITY • مركز التذاكر',
           'مرحبًا بك في مركز خدمة NIGHT CITY RP.\nاختر نوع طلبك من القائمة، ثم أجب عن الأسئلة واحدًا تلو الآخر.\n\n🔑 **التفعيل** — اختبار القوانين الأساسية.\n🛠️ **الدعم الفني** — للمشكلات والاستفسارات.\n⚖️ **الشكاوى** — قناة سرية لا يراها إلا صاحبها والرتب المخوّلة.', 0xC9A227)],
