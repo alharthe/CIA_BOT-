@@ -249,11 +249,13 @@ module.exports = function registerNightCityTickets(client) {
         if (!isAdmin(i)) return i.reply({ content:'هذا الإعداد للإدارة العليا فقط.',ephemeral:true });
         const type=i.values[0], old=db.designs[type] || {};
         const modal=new ModalBuilder().setCustomId('nc_design_modal:' + type).setTitle('تصميم ' + types[type].label);
-        modal.addComponents(
-          row(new TextInputBuilder().setCustomId('title').setLabel('عنوان الإمبد').setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(100).setValue(old.title || '')),
-          row(new TextInputBuilder().setCustomId('description').setLabel('وصف الإمبد').setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(900).setValue(old.description || '')),
-          row(new TextInputBuilder().setCustomId('image').setLabel('رابط الصورة HTTPS').setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(300).setValue(old.imageUrl || ''))
-        );
+        const titleInput = new TextInputBuilder().setCustomId('title').setLabel('عنوان الإمبد').setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(100);
+        const descriptionInput = new TextInputBuilder().setCustomId('description').setLabel('وصف الإمبد').setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(900);
+        const imageInput = new TextInputBuilder().setCustomId('image').setLabel('رابط الصورة HTTPS').setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(300);
+        if (old.title) titleInput.setValue(old.title);
+        if (old.description) descriptionInput.setValue(old.description);
+        if (old.imageUrl) imageInput.setValue(old.imageUrl);
+        modal.addComponents(row(titleInput), row(descriptionInput), row(imageInput));
         return i.showModal(modal);
       }
       if (i.isModalSubmit() && i.customId.startsWith('nc_design_modal:')) {
