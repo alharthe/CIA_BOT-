@@ -265,9 +265,9 @@ module.exports = function registerNightCityTickets(client) {
         if (i.customId === 'nc_ticket_activation' || i.customId === 'nc_begin_activation') return startFlow(i, 'activation');
         if (i.customId === 'nc_begin_support') return startFlow(i, 'support');
         if (i.customId === 'nc_begin_complaint') return startFlow(i, 'complaint');
-        const menu = new StringSelectMenuBuilder().setCustomId('nc_ticket_type').setPlaceholder('اختر نوع التذكرة')
-          .addOptions(Object.entries(types).map(([value, t]) => ({ label: t.label, value, description: value === 'complaint' ? 'شكوى سرية للرتب المخوّلة' : 'فتح طلب ' + t.label, emoji: t.emoji })));
-        return i.reply({ ephemeral: true, embeds: [embed('اختر نوع التذكرة', 'سيظهر لك الاستبيان الخاص بالنوع الذي تختاره، سؤالًا واحدًا في كل مرة.')], components: [row(menu)] });
+        const menu = new StringSelectMenuBuilder().setCustomId('nc_support_complaints_type').setPlaceholder('اختر الدعم الفني أو الشكاوى')
+          .addOptions(['support','complaint'].map(value => ({ label: types[value].label, value, description: value === 'complaint' ? 'شكوى سرية للرتب المخوّلة' : 'للمشكلات والاستفسارات التقنية', emoji: types[value].emoji })));
+        return i.reply({ ephemeral: true, embeds: [embed('الدعم الفني والشكاوى', 'اختر الخدمة المطلوبة. طلب التفعيل له أمر مستقل: /activation.')], components: [row(menu)] });
       }
       if (i.isStringSelectMenu() && i.customId === 'nc_support_complaints_type') {
         const type = i.values[0];
