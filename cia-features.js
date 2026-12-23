@@ -275,7 +275,7 @@ module.exports = function registerCIAFeatures(client) {
           let payload;
           if (kind === 'tickets') payload = {
             embeds: [embed('الدعم والتذاكر', 'اختر نوع التذكرة التي تريد فتحها مع فريق C.I.A.')],
-            components: [row(btn('ticket_open', label('ticketOpen','فتح تذكرة'), ButtonStyle.Primary), btn('activation_apply', label('ticketActivation','طلب تفعيل'), ButtonStyle.Success))]
+            components: [row(btn('nc_ticket_start', 'بدء طلب جديد', ButtonStyle.Success))]
           };
           else if (kind === 'activation') payload = {
             embeds: [embed('تفعيل العضوية', 'لإرسال طلب التفعيل، اضغط الزر بالأسفل واملأ البيانات المطلوبة.')],
