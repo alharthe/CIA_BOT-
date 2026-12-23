@@ -426,6 +426,7 @@ function adminOnly(interaction) {
 }
 
 require('./cia-bank')(client, { getDb: () => db, saveDb, logAction, isAdmin });
+require('./cia-payroll')(client, { getDb: () => db, saveDb, logAction, isAdmin });
 
 const commands = [
   new SlashCommandBuilder().setName('button-labels').setDescription('تخصيص أسماء أزرار اللوحات والطلبات')
@@ -460,6 +461,8 @@ const commands = [
   new SlashCommandBuilder().setName('add-money').setDescription('إضافة رصيد إلى حساب عضو')
     .addUserOption(o => o.setName('member').setDescription('العضو المستهدف').setRequired(true)),
   new SlashCommandBuilder().setName('budget').setDescription('فتح لوحة ميزانية الوكالة'),
+  new SlashCommandBuilder().setName('payroll').setDescription('إدارة الرواتب وميزانيات القطاعات والعصابات'),
+  new SlashCommandBuilder().setName('salary').setDescription('عرض راتبي وسجل الرواتب الخاص بي'),
   new SlashCommandBuilder().setName('licenses').setDescription('فتح لوحة الرخص وطلباتها'),
   new SlashCommandBuilder().setName('laws').setDescription('فتح لوحة القوانين العامة وقوانين القطاعات'),
   new SlashCommandBuilder().setName('rescues').setDescription('فتح لوحة طلبات الإنعاش ومراجعتها'),
