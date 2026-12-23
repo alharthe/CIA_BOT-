@@ -4,14 +4,14 @@ const { createCIAEmbed } = require('./cia-theme');
 const {
   EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle,
   ModalBuilder, TextInputBuilder, TextInputStyle,
-  StringSelectMenuBuilder, ChannelSelectMenuBuilder,
+  StringSelectMenuBuilder, ChannelSelectMenuBuilder, RoleSelectMenuBuilder,
   ChannelType, PermissionFlagsBits
 } = require('discord.js');
 
 module.exports = function registerCIAFeatures(client) {
   const FILE = process.env.CIA_FEATURES_FILE || path.join(process.env.RAILWAY_PROJECT_ID ? '/data' : path.join(__dirname, 'data'), 'cia-features.json');
   const ADMIN_ROLE_ID = process.env.ADMIN_ROLE_ID || '';
-  const blank = () => ({ tickets: {}, activations: [], identities: {}, identityResetVersion: 0, summons: [], welcome: {} });
+  const blank = () => ({ tickets: {}, ticketCounter: 0, accessRoles: {}, activations: [], identities: {}, identityResetVersion: 0, summons: [], welcome: {} });
   let data = blank();
 
   function load() {
@@ -46,6 +46,14 @@ module.exports = function registerCIAFeatures(client) {
       i.member?.permissions?.has(PermissionFlagsBits.Administrator) ||
       (ADMIN_ROLE_ID && i.member?.roles?.cache?.has(ADMIN_ROLE_ID)));
   }
+  const ACCESS_LABELS = { tickets:'إدارة التذاكر', activation:'التفعيل وقبول/رفض الطلبات', identityView:'مشاهدة سجلات الهويات', identityApprove:'قبول الهويات', identityReject:'رفض الهويات', nicknames:'تغيير أسماء الأعضاء' };
+  function accessRoles(guildId, key) { return data.accessRoles?.[guildId]?.[key] || []; }
+  function hasAccess(i, key) { return admin(i) || accessRoles(i.guildId, key).some(roleId => i.member?.roles?.cache?.has(roleId)); }
+  function requireAccess(i, key) { if (hasAccess(i,key)) return true; i.reply({content:'لا تملك رتبة مخوّلة لهذه الصلاحية: **'+(ACCESS_LABELS[key]||key)+'**.',ephemeral:true}).catch(()=>{}); return false; }
+  client.ciaHasAccess = hasAccess;
+  function rolePicker(customId, placeholder) { return new RoleSelectMenuBuilder().setCustomId(customId).setPlaceholder(placeholder).setMinValues(0).setMaxValues(25); }
+  function roleMentions(guild, ids) { const valid=(ids||[]).filter(id=>guild.roles.cache.has(id)); return valid.length?valid.map(id=>'<@&'+id+'>').join('، '):'لم يتم تحديد رتب بعد'; }
+  function accessPanel(guild,key) { return embed('إعداد صلاحية '+ACCESS_LABELS[key],'**الرتب المحددة حاليًا:**\n'+roleMentions(guild,accessRoles(guild.id,key))+'\n\nاختر الرتب المسموح لها بهذه الصلاحية. الاختيار الجديد يستبدل القائمة الحالية، ويمكنك مسحها باختيار فارغ.'); }
   function embed(title, description) {
     return createCIAEmbed(title, description, null, 'C.I.A • CENTRAL INTELLIGENCE AGENCY');
   }
@@ -73,13 +81,17 @@ module.exports = function registerCIAFeatures(client) {
     const existing = Object.values(data.tickets).find(t => t.guildId === i.guild.id && t.ownerId === i.user.id && t.status === 'مفتوحة');
     if (existing) return i.editReply({ content: 'لديك تذكرة مفتوحة بالفعل: <#' + existing.channelId + '>' });
     const activation = type === 'activation';
+    data.ticketCounter = (Number(data.ticketCounter) || 0) + 1;
+    const ticketNumber = String(data.ticketCounter).padStart(3,'0');
+    await save();
     const overwrites = [
       { id: i.guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
       { id: i.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles] }
     ];
     if (ADMIN_ROLE_ID && i.guild.roles.cache.has(ADMIN_ROLE_ID)) overwrites.push({ id: ADMIN_ROLE_ID, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] });
+    for (const roleId of accessRoles(i.guild.id, activation ? 'activation' : 'tickets')) if (i.guild.roles.cache.has(roleId)) overwrites.push({id:roleId,allow:[PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ReadMessageHistory]});
     const ch = await i.guild.channels.create({
-      name: ((activation ? 'activation-' : 'ticket-') + i.user.username).toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 90),
+      name: 'tickets.' + ticketNumber,
       type: ChannelType.GuildText, permissionOverwrites: overwrites,
       reason: activation ? 'C.I.A activation request ticket' : 'C.I.A private support ticket'
     });
@@ -95,6 +107,13 @@ module.exports = function registerCIAFeatures(client) {
 
   client.on('interactionCreate', async i => {
     try {
+      if (i.isChatInputCommand() && i.commandName === 'permissions') {
+        if (!adminOnly(i)) return;
+        return i.reply({ephemeral:true,embeds:[embed('صلاحيات الرتب','اختر النظام الذي تريد تحديد رتب الوصول إليه. كل نظام مستقل عن الآخر.')],components:[
+          row(btn('access_tickets','التذاكر',ButtonStyle.Primary),btn('access_activation','التفعيل',ButtonStyle.Success)),
+          row(btn('access_identities','الهويات',ButtonStyle.Primary),btn('access_nicknames','تغيير الأسماء',ButtonStyle.Secondary))
+        ]});
+      }
       if (i.isChatInputCommand() && i.commandName === 'welcome') {
         if (!adminOnly(i)) return;
         const current = data.welcome[i.guild.id] || {};
@@ -108,7 +127,16 @@ module.exports = function registerCIAFeatures(client) {
       }
       if (i.isButton()) {
         const id = i.customId;
-
+        if (['access_tickets','access_activation','access_identities','access_nicknames'].includes(id)) {
+          if (!adminOnly(i)) return;
+          if (id === 'access_identities') return i.reply({ephemeral:true,embeds:[accessPanel(i.guild,'identityView'),accessPanel(i.guild,'identityApprove'),accessPanel(i.guild,'identityReject')],components:[
+            row(rolePicker('access_roles_identityView','رتب مشاهدة الهويات')),
+            row(rolePicker('access_roles_identityApprove','رتب قبول الهويات')),
+            row(rolePicker('access_roles_identityReject','رتب رفض الهويات'))
+          ]});
+          const key=id==='access_tickets'?'tickets':id==='access_activation'?'activation':'nicknames';
+          return i.reply({ephemeral:true,embeds:[accessPanel(i.guild,key)],components:[row(rolePicker('access_roles_'+key,'اختر الرتب المسموح لها'))]});
+        }
         if (id === 'tickets_panel' || id === 'activation_panel' || id === 'identity_panel') {
           if (!adminOnly(i)) return;
           const kind = id === 'tickets_panel' ? 'tickets' : id === 'activation_panel' ? 'activation' : 'identity';
@@ -118,7 +146,7 @@ module.exports = function registerCIAFeatures(client) {
         }
 
         if (id === 'activation_review') {
-          if (!adminOnly(i)) return;
+          if (!requireAccess(i, 'activation')) return;
           const pending = data.activations.filter(x => x.status === 'قيد المراجعة').slice(0, 25);
           if (!pending.length) return i.reply({ content: 'لا توجد طلبات تفعيل قيد المراجعة.', ephemeral: true });
           const menu = new StringSelectMenuBuilder().setCustomId('xf_activation_pick')
@@ -209,7 +237,7 @@ module.exports = function registerCIAFeatures(client) {
         if (['ticket_claim', 'ticket_transfer', 'ticket_close'].includes(id)) {
           const ticket = data.tickets[i.channelId];
           if (!ticket || ticket.status !== 'مفتوحة') return i.reply({ content: 'هذه التذكرة غير مفتوحة أو غير مسجلة.', ephemeral: true });
-          if (!admin(i)) return i.reply({ content: 'إدارة التذكرة متاحة لفريق الإدارة فقط.', ephemeral: true });
+          if (!requireAccess(i, ticket.type === 'activation' ? 'activation' : 'tickets')) return;
           if (id === 'ticket_claim') {
             ticket.claimedBy = i.user.id; save();
             client.ciaSendLog?.({embeds:[embed('استلام تذكرة','**المسؤول:** '+i.user+'\\n**القناة:** '+i.channel+'\\n**صاحب التذكرة:** <@'+ticket.ownerId+'>')]}).catch(error => console.error('Ticket log send failed:',error));
@@ -223,11 +251,19 @@ module.exports = function registerCIAFeatures(client) {
           ticket.status = 'مغلقة'; ticket.closedBy = i.user.id; ticket.closedAt = new Date().toISOString();
           await i.deferUpdate();
           await i.channel.permissionOverwrites.edit(ticket.ownerId, { SendMessages: false }).catch(() => {});
-          await i.channel.setName(('closed-' + i.channel.name).slice(0, 100)).catch(() => {});
           save();
           client.ciaSendLog?.({embeds:[embed('إغلاق تذكرة','**المسؤول:** '+i.user+'\\n**القناة:** '+i.channel+'\\n**صاحب التذكرة:** <@'+ticket.ownerId+'>')]}).catch(error => console.error('Ticket log send failed:',error));
           return i.editReply({ content: 'تم إغلاق التذكرة. بقيت القناة محفوظة للمراجعة.', components: [] });
         }
+      }
+
+      if (i.isRoleSelectMenu() && i.customId.startsWith('access_roles_')) {
+        if (!adminOnly(i)) return;
+        const key=i.customId.slice('access_roles_'.length);
+        if (!Object.prototype.hasOwnProperty.call(ACCESS_LABELS,key)) return i.reply({content:'إعداد الصلاحية غير معروف.',ephemeral:true});
+        data.accessRoles=data.accessRoles||{}; data.accessRoles[i.guild.id]=data.accessRoles[i.guild.id]||{};
+        data.accessRoles[i.guild.id][key]=[...i.values]; await save();
+        return i.reply({content:'تم حفظ رتب **'+ACCESS_LABELS[key]+'**: '+roleMentions(i.guild,i.values),ephemeral:true});
       }
 
       if (i.isChannelSelectMenu()) {
@@ -277,7 +313,7 @@ module.exports = function registerCIAFeatures(client) {
       }
 
       if (i.isButton() && (i.customId.startsWith('xf_activation_approve_') || i.customId.startsWith('xf_activation_reject_'))) {
-        if (!adminOnly(i)) return;
+        if (!requireAccess(i, 'activation')) return;
         const approve = i.customId.startsWith('xf_activation_approve_');
         const reqId = i.customId.slice(approve ? 'xf_activation_approve_'.length : 'xf_activation_reject_'.length);
         const req = data.activations.find(x => x.id === reqId);
@@ -669,7 +705,7 @@ module.exports = function registerCIAFeatures(client) {
           const match=id.match(/^world_identity_page_(\d{17,22})_(\d+)$/);
           if (!match) return i.reply({content:'Unable to open the identity page.',ephemeral:true});
           const uid=match[1], page=Number(match[2]);
-          if (uid!==i.user.id && !admin(i)) return i.reply({content:'You are not authorized to view this member record.',ephemeral:true});
+          if (uid!==i.user.id && !requireAccess(i, 'identityView')) return;
           return i.update(worldIdentityPage(uid,page));
         }
         if (id === 'world_license_view') {
@@ -685,7 +721,7 @@ module.exports = function registerCIAFeatures(client) {
           return i.showModal(m);
         }
         if (id === 'world_identity_search') {
-          if (!adminOnly(i)) return;
+          if (!requireAccess(i, 'identityView')) return;
           const m = new ModalBuilder().setCustomId('world_identity_search_modal').setTitle('البحث في سجل الهويات');
           m.addComponents(worldRow(worldInput('member_id','معرّف عضو Discord',TextInputStyle.Short,true,22)));
           return i.showModal(m);
@@ -825,7 +861,8 @@ module.exports = function registerCIAFeatures(client) {
       }
 
             if (i.isButton() && (i.customId.startsWith('world_review_approve_') || i.customId.startsWith('world_review_reject_'))) {
-        if (!adminOnly(i)) return;
+        const identityDecision = i.customId.startsWith('world_review_approve_') ? 'identityApprove' : 'identityReject';
+        if (!requireAccess(i, identityDecision)) return;
         await i.deferUpdate();
           const approve=i.customId.startsWith('world_review_approve_'), requestId=i.customId.slice(approve?'world_review_approve_'.length:'world_review_reject_'.length), req=world.requests[requestId];
           if (!req || req.status==='مقبول' || req.status==='مرفوض') return i.editReply({content:'تمت معالجة هذا الطلب مسبقاً أو لم يعد موجوداً.',components:[]});
