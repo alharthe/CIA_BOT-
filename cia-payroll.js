@@ -171,13 +171,17 @@ module.exports = function registerPayroll(client, deps) {
           '\n**رصيد البنك الحالي:** ' + money(db.bankAccounts[i.user.id] || 0) +
           '\n\n**آخر الرواتب:**\n' + historyText)] });
       }
+      if (i.isButton() && i.customId === 'payroll_open_btn') {
+        if (!admin(i)) return;
+        return i.reply({ ephemeral: true, embeds: [dashboard(db)], components: dashboardRows() });
+      }
       if (i.isButton() && i.customId.startsWith('payroll_')) {
         if (!admin(i)) return;
         if (i.customId === 'payroll_view_budgets') {
           return i.reply({ ephemeral: true, embeds: [embed('ميزانيات القطاعات والعصابات', listBudgets(db) + '\n\n**الرواتب المحددة:**\n' + listRates(db))] });
         }
         if (i.customId === 'payroll_history') {
-          const history = db.payrollTransactions.slice(0, 20).map(t =>
+          const history = db.payrollTransactions.filter(t => t.type === 'salary').slice(0, 20).map(t =>
             '• <@' + t.userId + '> — ' + t.sector + ' / ' + t.rank + ' — ' + money(t.amount) + ' — ' + new Date(t.cycleAt || t.at).toLocaleString('ar-SA'));
           return i.reply({ ephemeral: true, embeds: [embed('سجل الرواتب', history.join('\n') || 'لا توجد عمليات رواتب مسجلة.')] });
         }
