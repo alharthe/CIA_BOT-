@@ -516,11 +516,16 @@ module.exports = function registerCIAFeatures(client) {
     const photo = await sharp(photoBuffer).rotate().resize(390, 500, {fit:'cover', position:'north'}).png().toBuffer();
     const rows = fields.map(([label, value, isName], index) => {
       const y = 300 + index * (isIdentity ? 58 : 104);
-      const text = esc(value);
+      const rawValue = String(value ?? '—');
+      const text = esc(rawValue);
+      const hasArabic = /[\\u0600-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF]/.test(rawValue);
+      const valueX = hasArabic ? 1135 : 510;
+      const valueAnchor = hasArabic ? 'end' : 'start';
+      const valueDirection = hasArabic ? 'rtl' : 'ltr';
       const fontSize = isName ? 28 : 27;
-      const fitText = String(value ?? '—').length > 28 ? ' textLength="625" lengthAdjust="spacingAndGlyphs"' : '';
+      const fitText = rawValue.length > 28 ? ' textLength="625" lengthAdjust="spacingAndGlyphs"' : '';
       return '<text x="510" y="' + y + '" text-anchor="start" direction="ltr" unicode-bidi="embed" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" letter-spacing="1.5" fill="#e2c477">' + esc(label) + '</text>' +
-        '<text x="510" y="' + (y + 38) + '" text-anchor="start" direction="ltr" unicode-bidi="embed" font-family="Arial, Helvetica, sans-serif" font-size="' + fontSize + '" font-weight="bold" fill="#ffffff"' + fitText + '>' + text + '</text>' +
+        '<text x="' + valueX + '" y="' + (y + 38) + '" text-anchor="' + valueAnchor + '" direction="' + valueDirection + '" unicode-bidi="embed" font-family="Noto Sans Arabic, DejaVu Sans, Arial, sans-serif" font-size="' + fontSize + '" font-weight="bold" fill="#ffffff"' + fitText + '>' + text + '</text>' +
         '<path d="M510 ' + (y + 52) + ' H1135" stroke="#51452c" stroke-width="1.5"/>';
     }).join('');
     const svg = Buffer.from(
