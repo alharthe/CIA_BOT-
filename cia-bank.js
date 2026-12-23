@@ -113,7 +113,7 @@ module.exports = function registerBank(client, deps) {
           const channelId = db.settings.bankPublicChannelId;
           return i.reply({
             ephemeral: true,
-            embeds: [embed('إعدادات البنك', '**قناة لوحة البنك وإعلانات العمليات الحالية:** ' + (channelId ? '<#' + channelId + '>' : 'لم يتم تحديد قناة بعد.') + '\n\nحدد القناة مرة واحدة، وستُنشر فيها لوحة البنك العامة وجميع التحويلات وعمليات الصرف.')],
+            embeds: [embed('إعدادات البنك', '**قناة لوحة البنك العامة:** ' + (channelId ? '<#' + channelId + '>' : 'لم يتم تحديد قناة بعد.') + '\n\nحدد القناة التي ستظهر فيها لوحة البنك العامة للأعضاء. تفاصيل الحسابات والتحويلات تبقى داخل البنك وبشكل خاص.')],
             components: [row(button('bank_setup_public_channel', 'تحديد قناة العمليات', ButtonStyle.Primary, '📢'))]
           });
         }
@@ -127,7 +127,7 @@ module.exports = function registerBank(client, deps) {
         const picker = new ChannelSelectMenuBuilder().setCustomId('bank_public_channel_select')
           .setPlaceholder('اختر قناة لوحة البنك وإعلانات العمليات')
           .setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement).setMinValues(1).setMaxValues(1);
-        return i.reply({ ephemeral: true, embeds: [embed('قناة عمليات البنك', 'اختر قناة واحدة. سينشر البوت فيها لوحة البنك العامة وجميع عمليات التحويل والصرف.')], components: [row(picker)] });
+        return i.reply({ ephemeral: true, embeds: [embed('قناة عمليات البنك', 'اختر قناة واحدة لنشر لوحة البنك العامة فقط. تفاصيل التحويلات لا تُنشر في القناة.')], components: [row(picker)] });
       }
 
       if (i.isChannelSelectMenu() && i.customId === 'bank_public_channel_select') {
@@ -147,7 +147,7 @@ module.exports = function registerBank(client, deps) {
           await saveDb();
         }
         logAction(i.user.id, 'نشر لوحة البنك العامة', '#' + channel.name);
-        return i.update({ embeds: [embed('تم نشر لوحة البنك', 'تم نشر لوحة البنك في ' + channel + '. كل عضو يفتح حسابه من الزر، وتظهر له خدماته في لوحة خاصة به. إعلانات التحويل والصرف ستُنشر في القناة نفسها.')], components: [] });
+        return i.update({ embeds: [embed('تم نشر لوحة البنك', 'تم نشر لوحة البنك في ' + channel + '. كل عضو يفتح حسابه من الزر، وتظهر له خدماته في لوحة خاصة به. لن تُنشر تفاصيل التحويلات أو الصرف في القناة.')], components: [] });
       }
 
       if (i.isButton() && i.customId === 'bank_access_public') {
@@ -168,7 +168,17 @@ module.exports = function registerBank(client, deps) {
       if (i.isButton() && i.customId.startsWith('bank_balance_btn_')) {
         const panelOwner = i.customId.slice('bank_balance_btn_'.length);
         if (panelOwner !== i.user.id) return i.reply({ content: 'هذه لوحة البنك تخص عضوًا آخر. افتح /bank للوصول إلى لوحتك.', ephemeral: true });
-        return i.reply({ ephemeral: true, embeds: [embed('كشف الحساب البنكي', '**رقم الحساب:** ' + (profile(db, i.user.id)?.accountNumber || '—') + '\\n**رصيدك الحالي:** ' + money(balance(db, i.user.id)))] });
+        const transactions = (db.bankTransactions || []).filter(t => t.from === i.user.id || t.to === i.user.id).slice(0, 10);
+        const history = transactions.length ? transactions.map(t => {
+          const date = new Date(t.at).toLocaleString('ar-SA');
+          const amountText = money(t.amount);
+          if (t.type === 'transfer' && t.from === i.user.id) return '↗️ **تحويل صادر:** ' + amountText + ' — إلى <@' + t.to + '> (' + date + ')' + (t.note ? '\\n  الوصف: ' + t.note : '');
+          if (t.type === 'transfer' && t.to === i.user.id) return '↙️ **تحويل وارد:** ' + amountText + ' — من <@' + t.from + '> (' + date + ')' + (t.note ? '\\n  الوصف: ' + t.note : '');
+          if (t.type === 'spend') return '💸 **عملية صرف:** ' + amountText + ' (' + date + ')';
+          if (t.type === 'deposit' || t.type === 'add') return '➕ **إيداع:** ' + amountText + ' (' + date + ')';
+          return '**عملية بنكية:** ' + amountText + ' (' + date + ')';
+        }).join('\\n') : 'لا توجد عمليات مسجلة حتى الآن.';
+        return i.reply({ ephemeral: true, embeds: [embed('كشف الحساب البنكي', '**رقم الحساب:** ' + (profile(db, i.user.id)?.accountNumber || '—') + '\\n**رصيدك الحالي:** ' + money(balance(db, i.user.id)) + '\\n\\n**آخر العمليات (10):**\\n' + history)] });
       }
 
       if (i.isButton() && (i.customId.startsWith('bank_transfer_btn_') || i.customId.startsWith('bank_spend_btn_'))) {
@@ -208,7 +218,7 @@ module.exports = function registerBank(client, deps) {
           const receiverText = '**المرسل:** ' + i.user + '\n**المبلغ المستلم:** ' + money(amount) + '\n**رصيدك الجديد:** ' + money(db.bankAccounts[recipientId]) + (note ? '\n**الوصف:** ' + note : '');
           const senderDm = await dm(i.user, 'تأكيد تحويل بنكي', senderText, 0x2ECC71);
           const receiverDm = await dm(recipient.user, 'تم استلام حوالة بنكية', receiverText, 0x2ECC71);
-          await announce(i, 'عملية تحويل بنكي', '**المرسل:** ' + i.user + '\n**المستلم:** ' + recipient + '\n**المبلغ:** ' + money(amount) + (note ? '\n**الوصف:** ' + note : ''), 0x2ECC71);
+
           return i.reply({ ephemeral: true, embeds: [embed('تم تنفيذ التحويل', '**تم تحويل:** ' + money(amount) + '\n**إلى:** ' + recipient + '\n**رصيدك المتبقي:** ' + money(db.bankAccounts[i.user.id]) + '\n\n' + (!senderDm || !receiverDm ? 'تعذر إرسال إحدى الرسائل الخاصة؛ تحقق من إعدادات الخصوصية.' : 'تم إرسال إشعار للطرفين.'), 0x2ECC71)] });
         }
 
@@ -218,7 +228,7 @@ module.exports = function registerBank(client, deps) {
         logAction(i.user.id, 'صرف من الحساب البنكي', amount + ' ريال');
         const desc = '**صاحب العملية:** ' + i.user + '\n**المبلغ المصروف:** ' + money(amount) + '\n**الرصيد المتبقي:** ' + money(db.bankAccounts[i.user.id]);
         await dm(i.user, 'تم تنفيذ عملية الصرف', desc, 0x2ECC71);
-        await announce(i, 'عملية صرف بنكي', desc, 0x2ECC71);
+
         return i.reply({ ephemeral: true, embeds: [embed('تم تنفيذ عملية الصرف', '**المبلغ:** ' + money(amount) + '\n**الرصيد المتبقي:** ' + money(db.bankAccounts[i.user.id]), 0x2ECC71)] });
       }
     } catch (error) {
