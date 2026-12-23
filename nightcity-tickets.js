@@ -9,7 +9,7 @@ const {
 module.exports = function registerNightCityTickets(client) {
   const FILE = process.env.NIGHTCITY_TICKETS_FILE || path.join(process.env.RAILWAY_PROJECT_ID ? '/data' : path.join(__dirname, 'data'), 'nightcity-tickets.json');
   const ADMIN_ROLE_ID = process.env.ADMIN_ROLE_ID || '';
-  const blank = () => ({ tickets: {}, counter: 0, access: {}, ratings: [], archived: [] });
+  const blank = () => ({ tickets: {}, counter: 0, access: {}, ratings: [], archived: [], designs: {} });
   let db = blank();
   const pending = new Map();
   let queue = Promise.resolve();
@@ -45,7 +45,7 @@ module.exports = function registerNightCityTickets(client) {
       'ما الخطوات التي جربتها لحلها؟'
     ]},
     complaint: { label: 'شكوى', emoji: '⚖️', color: 0xED4245, roles: 'complaints', questions: [
-      'من الشخص الذي تريد تقديم الشكوى عليه؟ اكتب اسمه أو منشنه أو معرّفه.',
+      'من الشخص الذي تريد تقديم الشكوى عليه؟ اكتب منشنه أو معرّف Discord حتى يتم استبعاده من مشاهدة الشكوى.',
       'ما سبب الشكوى؟',
       'اشرح تفاصيل الواقعة بوضوح.',
       'هل لديك إثباتات؟ اذكرها، ويمكنك إرفاق الملفات داخل التذكرة بعد إنشائها.'
@@ -144,7 +144,7 @@ module.exports = function registerNightCityTickets(client) {
   async function transcript(channel) {
     const messages = [];
     let before;
-    for (let page = 0; page < 50; page++) {
+    while (true) {
       const batch = await channel.messages.fetch({ limit: 100, ...(before ? { before } : {}) }).catch(() => null);
       if (!batch || !batch.size) break;
       const ordered = [...batch.values()].sort((a, b) => a.createdTimestamp - b.createdTimestamp);
@@ -212,7 +212,7 @@ module.exports = function registerNightCityTickets(client) {
           components: [make('activation', 'رتب التفعيل'), make('support', 'رتب الدعم الفني'), make('complaints', 'رتب الشكاوى')] });
       }
       if (i.isChatInputCommand() && i.commandName === 'ticket-stats') {
-        if (!isAdmin(i) && !['activation','support','complaints'].some(k => hasAccess(i, k))) return i.reply({ content: 'ليس لديك صلاحية عرض إحصائيات التذاكر.', ephemeral: true });
+        if (!isAdmin(i)) return i.reply({ content: 'إحصائيات التذاكر وتقييم الموظفين متاحة للإدارة العليا فقط.', ephemeral: true });
         const list = Object.values(db.tickets).filter(t => t.guildId === i.guildId);
         const closed = list.filter(t => t.status === 'مغلقة');
         const avg = closed.filter(t => t.rating).length ? (closed.filter(t => t.rating).reduce((n,t) => n + t.rating.score, 0) / closed.filter(t => t.rating).length).toFixed(1) : 'لا توجد تقييمات';
@@ -223,15 +223,46 @@ module.exports = function registerNightCityTickets(client) {
           '\n**طلبات مقبولة:** ' + accepted + '\n**طلبات مرفوضة:** ' + rejected + '\n**متوسط التقييم:** ' + avg + '/10\n**متوسط مدة المعالجة:** ' + avgTime +
           '\n\n' + staffStats(list), 0xC9A227)] });
       }
-      if (i.isButton() && ['nc_ticket_start','nc_ticket_activation'].includes(i.customId)) {
-        if (i.customId === 'nc_ticket_activation') return startFlow(i, 'activation');
+      if (i.isChatInputCommand() && i.commandName === 'ticket-design') {
+        if (!isAdmin(i)) return i.reply({ content: 'تخصيص تصاميم التذاكر للإدارة العليا فقط.', ephemeral: true });
+        const menu = new StringSelectMenuBuilder().setCustomId('nc_design_type').setPlaceholder('اختر نوع التذكرة لتخصيص تصميمه')
+          .addOptions(Object.entries(types).map(([value,t]) => ({ label:t.label, value, description:'تخصيص العنوان والوصف والصورة' })));
+        return i.reply({ ephemeral:true, embeds:[embed('تصميم التذاكر','خصص إمبد وصورة مستقلة لكل نوع تذكرة.')], components:[row(menu)] });
+      }
+      if (i.isButton() && ['nc_ticket_start','nc_ticket_activation','nc_begin_activation','nc_begin_support','nc_begin_complaint'].includes(i.customId)) {
+        if (i.customId === 'nc_ticket_activation' || i.customId === 'nc_begin_activation') return startFlow(i, 'activation');
+        if (i.customId === 'nc_begin_support') return startFlow(i, 'support');
+        if (i.customId === 'nc_begin_complaint') return startFlow(i, 'complaint');
         const menu = new StringSelectMenuBuilder().setCustomId('nc_ticket_type').setPlaceholder('اختر نوع التذكرة')
           .addOptions(Object.entries(types).map(([value, t]) => ({ label: t.label, value, description: value === 'complaint' ? 'شكوى سرية للرتب المخوّلة' : 'فتح طلب ' + t.label, emoji: t.emoji })));
         return i.reply({ ephemeral: true, embeds: [embed('اختر نوع التذكرة', 'سيظهر لك الاستبيان الخاص بالنوع الذي تختاره، سؤالًا واحدًا في كل مرة.')], components: [row(menu)] });
       }
       if (i.isStringSelectMenu() && i.customId === 'nc_ticket_type') {
-        if (!types[i.values[0]]) return i.reply({ content: 'نوع التذكرة غير صالح.', ephemeral: true });
-        return startFlow(i, i.values[0]);
+        const type = i.values[0];
+        if (!types[type]) return i.reply({ content: 'نوع التذكرة غير صالح.', ephemeral: true });
+        const t = types[type], design = db.designs[type] || {};
+        const card = embed(design.title || ('NIGHT CITY • ' + t.label), design.description || ('هذا القسم مخصص لـ ' + t.label + '. ستظهر الأسئلة بالتتابع قبل إنشاء التذكرة.'), t.color);
+        if (design.imageUrl) card.setImage(design.imageUrl);
+        return i.update({ embeds:[card], components:[row(button('nc_begin_' + type, 'متابعة وبدء الأسئلة', ButtonStyle.Success))] });
+      }
+      if (i.isStringSelectMenu() && i.customId === 'nc_design_type') {
+        if (!isAdmin(i)) return i.reply({ content:'هذا الإعداد للإدارة العليا فقط.',ephemeral:true });
+        const type=i.values[0], old=db.designs[type] || {};
+        const modal=new ModalBuilder().setCustomId('nc_design_modal:' + type).setTitle('تصميم ' + types[type].label);
+        modal.addComponents(
+          row(new TextInputBuilder().setCustomId('title').setLabel('عنوان الإمبد').setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(100).setValue(old.title || '')),
+          row(new TextInputBuilder().setCustomId('description').setLabel('وصف الإمبد').setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(900).setValue(old.description || '')),
+          row(new TextInputBuilder().setCustomId('image').setLabel('رابط الصورة HTTPS').setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(300).setValue(old.imageUrl || ''))
+        );
+        return i.showModal(modal);
+      }
+      if (i.isModalSubmit() && i.customId.startsWith('nc_design_modal:')) {
+        if (!isAdmin(i)) return i.reply({content:'هذا الإعداد للإدارة العليا فقط.',ephemeral:true});
+        const type=i.customId.split(':')[1], title=i.fields.getTextInputValue('title').trim(), description=i.fields.getTextInputValue('description').trim(), imageUrl=i.fields.getTextInputValue('image').trim();
+        if (!types[type]) return i.reply({content:'نوع التذكرة غير صالح.',ephemeral:true});
+        if (imageUrl && !/^https:\/\//i.test(imageUrl)) return i.reply({content:'رابط الصورة يجب أن يبدأ بـ HTTPS.',ephemeral:true});
+        db.designs[type]={title,description,imageUrl}; await save();
+        return i.reply({content:'تم حفظ تصميم ' + types[type].label + ' بصورة مستقلة.',ephemeral:true});
       }
       if (i.isModalSubmit() && i.customId === 'nc_question') {
         const key = i.guildId + ':' + i.user.id, state = pending.get(key);
@@ -288,7 +319,7 @@ module.exports = function registerNightCityTickets(client) {
         if (!ticket || ticket.status !== 'مفتوحة' || !requireAccess(i, types[ticket.type].roles)) return;
         const memberId = i.fields.getTextInputValue('member_id').trim();
         const member = await i.guild.members.fetch(memberId).catch(() => null);
-        if (!member || !hasAccess({ ...i, member, user: i.user }, types[ticket.type].roles)) return i.reply({ content: 'الموظف غير موجود أو لا يملك صلاحية هذا النوع من التذاكر.', ephemeral: true });
+        if (!member || (!isAdmin(i) && !(db.access[i.guildId]?.[types[ticket.type].roles] || []).some(roleId => member.roles.cache.has(roleId)))) return i.reply({ content: 'الموظف غير موجود أو لا يملك صلاحية هذا النوع من التذاكر.', ephemeral: true });
         if (ticket.claimedBy && ticket.claimedBy !== member.id) await i.channel.permissionOverwrites.delete(ticket.claimedBy).catch(() => {});
         await i.channel.permissionOverwrites.edit(member.id, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true });
         ticket.claimedBy = member.id; ticket.transferredTo = member.id; ticket.transferredAt = new Date().toISOString();
