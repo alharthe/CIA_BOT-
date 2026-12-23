@@ -95,7 +95,7 @@ module.exports = function registerNightCityTickets(client) {
     const guild=i.guild, type=types[state.type];
     let reportedId=null;
     if(state.type==='complaint'){
-      const raw=String(state.answers[0]||''), match=raw.match(/(?:<@!?(\\d{17,22})>|\\b(\\d{17,22})\\b)/);
+      const raw=String(state.answers[0]||''), match=raw.match(/(?:<@!?(\d{17,22})>|\b(\d{17,22})\b)/);
       reportedId=match&&(match[1]||match[2]);
       if(!reportedId)throw new Error('اكتب منشن الشخص المشتكى عليه أو معرّف Discord الصحيح.');
       if(reportedId===state.userId)throw new Error('لا يمكنك تقديم شكوى على نفسك.');
@@ -131,7 +131,7 @@ module.exports = function registerNightCityTickets(client) {
     if(state.type==='activation')controls.push(button('nc_accept','قبول التفعيل',ButtonStyle.Success),button('nc_reject','رفض التفعيل',ButtonStyle.Danger));
     if(state.type==='activation'){
       const welcome=embed('𓆩 NIGHT CITY RP • بوابة التفعيل 𓆪','أهلًا بك في طلب التفعيل الرسمي.\\n\\nأجب عن الأسئلة داخل هذه القناة الخاصة، سؤالًا واحدًا في كل مرة. اكتب بأسلوبك المعتاد أو باختصار؛ المهم أن يكون المعنى صحيحًا. إذا كانت الإجابة غير واضحة فسيُطلب منك توضيحها.\\n\\nاضغط «بدء الأسئلة» عندما تكون مستعدًا.',0x8B0000);
-      await channel.send({content:'<@'+state.userId+'>',embeds:[welcome],components:[row(button('nc_activation_begin:'+channel.id,'بدء الأسئلة',ButtonStyle.Danger)),row(...controls)]});
+      await channel.send({content:'<@'+state.userId+'>',embeds:[welcome],components:[row(button('nc_activation_begin:'+channel.id,'بدء الأسئلة',ButtonStyle.Danger)),row(...controls.slice(0,4))]});
       log({embeds:[embed('تم فتح طلب تفعيل','**العضو:** <@'+state.userId+'>\\n**رقم التذكرة:** '+ticket.id+'\\n**القناة:** <#'+channel.id+'>',0x8B0000)]});
       return channel;
     }
@@ -282,12 +282,11 @@ module.exports = function registerNightCityTickets(client) {
       '**العضو:** <@'+ticket.ownerId+'>\n**رقم الطلب:** '+ticket.id+'\n**الحالة:** بانتظار المراجعة\n\n'+answers+
       '\n\n**تم استلام جميع الإجابات.** راجعوا الإجابات واعتمدوا الطلب أو ارفضوه من الأزرار أدناه.',0x8B0000);
     await channel.send({content:'<@'+ticket.ownerId+'>',embeds:[review],components:[row(
-      button('nc_claim','استلام التذكرة',ButtonStyle.Primary),
-      button('nc_transfer','تحويل المسؤولية',ButtonStyle.Secondary),
-      button('nc_close','إغلاق وأرشفة',ButtonStyle.Danger),
-      button('nc_accept','قبول التفعيل',ButtonStyle.Success),
-      button('nc_reject','رفض التفعيل',ButtonStyle.Danger)
-    )]});
+      button('nc_claim','استلام',ButtonStyle.Primary),
+      button('nc_transfer','تحويل الاستلام',ButtonStyle.Secondary),
+      button('nc_close','إغلاق وأرشفة',ButtonStyle.Secondary),
+      button('nc_delete','حذف التذكرة',ButtonStyle.Danger)
+    ),row(button('nc_accept','قبول التفعيل',ButtonStyle.Success),button('nc_reject','رفض التفعيل',ButtonStyle.Danger))]});
     const done=embed('𓆩 انتهت أسئلة التفعيل 𓆪',
       'تم الانتهاء من جميع أسئلة التفعيل! نرجو منك انتظار مراجعة الإدارة العليا، وسيتم اعتماد تفعيلك وإبلاغك عند اكتمال المراجعة. لا يلزمك القيام بأي إجراء آخر حاليًا. شكرًا لاختيارك NIGHT CITY RP.',0x8B0000);
     await channel.send({embeds:[done]});
