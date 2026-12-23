@@ -244,7 +244,7 @@ module.exports = function registerNightCityTickets(client) {
     if (!a) return 'unclear';
     const has=(words)=>words.some(w=>a.includes(w));
     if (index===0) return a.length>=2 ? 'correct' : 'unclear';
-    if (index===1) return /^\\d{1,2}$/.test(a) && Number(a)>0 && Number(a)<=99 ? 'correct' : 'incorrect';
+    if (index===1) return /^\d{1,2}$/.test(a) && Number(a)>0 && Number(a)<=99 ? 'correct' : 'incorrect';
     if (index===2) {
       const direct=has(['الصدم العشوائي','صدم عشوائي','الدهس العشوائي','دهس عشوائي','الدعس العشوائي','دعس عشوائي','صدم المواطنين','دعس المواطنين','دهس المواطنين','صدم المدنيين','دعس المدنيين','دهس المدنيين','vdm']);
       const vehicle=has(['سياره','سيارت','مركبه','مركبت','موتر','دباب','مركبة']);
