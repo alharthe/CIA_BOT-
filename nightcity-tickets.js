@@ -126,14 +126,14 @@ module.exports = function registerNightCityTickets(client) {
     const controls=[button('nc_claim','استلام',ButtonStyle.Primary),button('nc_transfer','تحويل الاستلام',ButtonStyle.Secondary),button('nc_close','إغلاق وأرشفة',ButtonStyle.Secondary),button('nc_delete','حذف التذكرة',ButtonStyle.Danger)];
     if(state.type==='activation')controls.push(button('nc_accept','قبول التفعيل',ButtonStyle.Success),button('nc_reject','رفض التفعيل',ButtonStyle.Danger));
     if(state.draft){
-      const welcome=embed('𓆩 NIGHT CITY RP • '+type.label+' 𓆪','تم إنشاء قناة طلبك الخاصة بنجاح.\n\nاضغط «بدء الأسئلة» ثم أجب عن الأسئلة بالترتيب. تبقى هذه القناة خاصة بك وبالرتب المخوّلة فقط.',type.color);
+      const welcome=embed('𓆩 NIGHT CITY RP • '+type.label+' 𓆪','**رقم التذكرة:** '+ticket.id+'\n\nتم إنشاء قناة طلبك الخاصة بنجاح.\n\nاضغط «بدء الأسئلة» ثم أجب عن الأسئلة بالترتيب. تبقى هذه القناة خاصة بك وبالرتب المخوّلة فقط.',type.color);
       const panel=await channel.send({content:'<@'+state.userId+'>',embeds:[welcome],components:[row(button('nc_ticket_begin:'+channel.id,'بدء الأسئلة',ButtonStyle.Success)),row(...controls)]});
       ticket.panelMessageId=panel.id; await save();
       log({embeds:[embed('تم فتح تذكرة جديدة','**العضو:** <@'+state.userId+'>\n**النوع:** '+type.label+'\n**القناة:** <#'+channel.id+'>\n**الرقم:** '+ticket.id,type.color)]});
       return channel;
     }
     if(state.type==='activation'){
-      const welcome=embed('𓆩 NIGHT CITY RP • بوابة التفعيل 𓆪','أهلًا بك في طلب التفعيل الرسمي.\n\nأجب عن الأسئلة داخل هذه القناة الخاصة، سؤالًا واحدًا في كل مرة. اكتب بأسلوبك المعتاد أو باختصار؛ المهم أن يكون المعنى صحيحًا. إذا كانت الإجابة غير واضحة فسيُطلب منك توضيحها.\n\nاضغط «بدء الأسئلة» عندما تكون مستعدًا.',0x8B0000);
+      const welcome=embed('𓆩 NIGHT CITY RP • بوابة التفعيل 𓆪','**رقم الطلب:** '+ticket.id+'\n\nأهلًا بك في طلب التفعيل الرسمي.\n\nأجب عن الأسئلة داخل هذه القناة الخاصة، سؤالًا واحدًا في كل مرة. اكتب بأسلوبك المعتاد أو باختصار؛ المهم أن يكون المعنى صحيحًا. إذا كانت الإجابة غير واضحة فسيُطلب منك توضيحها.\n\nاضغط «بدء الأسئلة» عندما تكون مستعدًا.',0x8B0000);
       await channel.send({content:'<@'+state.userId+'>',embeds:[welcome],components:[row(button('nc_activation_begin:'+channel.id,'بدء الأسئلة',ButtonStyle.Danger)),row(...controls.slice(0,4))]});
       log({embeds:[embed('تم فتح طلب تفعيل','**العضو:** <@'+state.userId+'>\n**رقم التذكرة:** '+ticket.id+'\n**القناة:** <#'+channel.id+'>',0x8B0000)]});
       return channel;
@@ -497,11 +497,11 @@ module.exports = function registerNightCityTickets(client) {
         state.answers.push(i.fields.getTextInputValue('answer').trim());
         if(state.type==='complaint'&&state.index===0){
           const raw=state.answers[0],match=raw.match(/(?:<@!?(\d{17,22})>|\b(\d{17,22})\b)/),reportedId=match&&(match[1]||match[2]);
-          if(!reportedId){state.answers.pop();return i.reply({content:'اكتب منشن الشخص المشتكى عليه أو معرّف Discord صحيحًا.',ephemeral:true});}
-          if(reportedId===i.user.id){state.answers.pop();return i.reply({content:'لا يمكنك تقديم شكوى على نفسك.',ephemeral:true});}
+          if(!reportedId){state.answers.pop();return i.reply({content:'اكتب منشن الشخص المشتكى عليه أو معرّف Discord صحيحًا.',components:[row(button('nc_next_question','إعادة إدخال المعرّف',ButtonStyle.Primary))],ephemeral:true});}
+          if(reportedId===i.user.id){state.answers.pop();return i.reply({content:'لا يمكنك تقديم شكوى على نفسك.',components:[row(button('nc_next_question','إعادة إدخال المعرّف',ButtonStyle.Primary))],ephemeral:true});}
           const reported=await i.guild.members.fetch(reportedId).catch(()=>null),owner=await i.guild.members.fetch(i.user.id).catch(()=>null);
-          if(!reported||!owner){state.answers.pop();return i.reply({content:'تعذر العثور على أحد أطراف الشكوى داخل السيرفر. تحقق من المعرّف.',ephemeral:true});}
-          if(reported.roles.highest.position<=owner.roles.highest.position){state.answers.pop();return i.reply({content:'يمكن تقديم الشكوى على شخص رتبته أعلى من رتبتك فقط.',ephemeral:true});}
+          if(!reported||!owner){state.answers.pop();return i.reply({content:'تعذر العثور على أحد أطراف الشكوى داخل السيرفر. تحقق من المعرّف.',components:[row(button('nc_next_question','إعادة إدخال المعرّف',ButtonStyle.Primary))],ephemeral:true});}
+          if(reported.roles.highest.position<=owner.roles.highest.position){state.answers.pop();return i.reply({content:'يمكن تقديم الشكوى على شخص رتبته أعلى من رتبتك فقط.',components:[row(button('nc_next_question','إعادة إدخال المعرّف',ButtonStyle.Primary))],ephemeral:true});}
           state.reportedId=reportedId;
         }
         state.index++;
