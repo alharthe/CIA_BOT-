@@ -32,12 +32,8 @@ module.exports = function registerNightCityTickets(client) {
     return queue;
   }
   const types = {
-    activation: { label: 'التفعيل', emoji: '🔑', color: 0xC9A227, roles: 'activation', questions: [
-      'عرّف VDM بأسلوبك.',
-      'ما المقصود بـ RDM؟',
-      'ما معنى FearRP؟',
-      'ما المقصود بـ MetaGaming؟',
-      'ما معنى PowerGaming؟'
+    activation: { label: 'التفعيل', emoji: '🔑', color: 0x8B0000, roles: 'activation', questions: [
+      'ما اسمك؟', 'كم عمرك؟', 'ما المقصود بـ VDM؟', 'ما المقصود بـ RDM؟', 'ما هو الحاجز السمعي؟', 'ما المقصود بالرول بلاي (Roleplay)؟'
     ]},
     support: { label: 'الدعم الفني', emoji: '🛠️', color: 0x5865F2, roles: 'support', questions: [
       'اشرح المشكلة التي تواجهك.',
@@ -86,6 +82,11 @@ module.exports = function registerNightCityTickets(client) {
     const key = i.guildId + ':' + i.user.id;
     if (Object.values(db.tickets).some(t => t.guildId === i.guildId && t.ownerId === i.user.id && t.status === 'مفتوحة')) {
       return i.reply({ content: 'لديك تذكرة مفتوحة بالفعل. أنهها قبل فتح تذكرة جديدة.', ephemeral: true });
+    }
+    if (type === 'activation') {
+      await i.deferReply({ ephemeral: true });
+      const channel = await createTicket(i, { guildId:i.guildId, userId:i.user.id, type, answers:[], index:0, startedAt:new Date().toISOString() });
+      return i.editReply({ content: 'تم إنشاء طلب التفعيل الخاص بك: ' + channel + '\nافتح الثريد واضغط «بدء الأسئلة» عندما تكون مستعدًا.' });
     }
     pending.set(key, { guildId: i.guildId, userId: i.user.id, type, answers: [], index: 0, startedAt: new Date().toISOString() });
     return i.showModal(questionModal(type, 0));
@@ -147,11 +148,19 @@ module.exports = function registerNightCityTickets(client) {
       id: 'NC-' + number, guildId: guild.id, channelId: channel.id, ownerId: state.userId,
       type: state.type, status: 'مفتوحة', claimedBy: null, transferredTo: null,
       decision: 'قيد المراجعة', answers: state.answers, createdAt: state.startedAt,
-      openedAt: new Date().toISOString(), closedAt: null, closedBy: null, rating: null
+      openedAt: new Date().toISOString(), closedAt: null, closedBy: null, rating: null,
+      ...(state.type === 'activation' ? { activationStage:'waiting_start', activationIndex:0 } : {})
     };
     if (reportedId) ticket.reportedUserId = reportedId;
     db.tickets[channel.id] = ticket;
     await save();
+    if (state.type === 'activation') {
+      const welcome = embed('𓆩 NIGHT CITY RP • بوابة التفعيل 𓆪',
+        'أهلًا بك في طلب التفعيل الرسمي.\n\nيرجى الاستعداد للإجابة عن الأسئلة داخل هذه التذكرة، سؤالًا واحدًا في كل مرة. يمكنك الإجابة بأسلوبك المعتاد أو باختصار، وسيتم التحقق من صحة المعنى.\n\n**ملاحظة:** إذا كانت الإجابة غير واضحة فسيُطلب منك توضيحها.\n\nاضغط الزر أدناه عندما تكون مستعدًا للبدء.', 0x8B0000);
+      await channel.send({ content:'<@'+state.userId+'>', embeds:[welcome], components:[row(button('nc_activation_begin:'+channel.id,'بدء الأسئلة',ButtonStyle.Danger))] });
+      log({ embeds:[embed('تم فتح طلب تفعيل','**العضو:** <@'+state.userId+'>\n**التذكرة:** '+ticket.id+'\n**الثريد:** <#'+channel.id+'>',0x8B0000)] });
+      return channel;
+    }
     const description = state.answers.map((a, n) => '**' + (n + 1) + '. ' + questionsFor(state.type)[n] + '**\n' + a).join('\n\n');
     const controls = [
       button('nc_claim', 'استلام التذكرة', ButtonStyle.Primary),
@@ -242,6 +251,78 @@ module.exports = function registerNightCityTickets(client) {
       components: [row(button('nc_activation_panel_edit', 'تعديل الكلام والتصميم', ButtonStyle.Primary), button('nc_activation_panel_publish', 'نشر اللوحة', ButtonStyle.Success)), row(styleMenu), row(channelPicker)] };
   }
 
+
+  const activationQuestions = [
+    'ما اسمك؟',
+    'كم عمرك؟',
+    'ما المقصود بـ VDM؟',
+    'ما المقصود بـ RDM؟',
+    'ما هو الحاجز السمعي؟',
+    'ما المقصود بالرول بلاي (Roleplay)؟'
+  ];
+  function normalizeArabic(value) {
+    return String(value || '').toLowerCase().normalize('NFKC')
+      .replace(/[\u064B-\u065F\u0670ـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي')
+      .replace(/[.,!?،؛:()[\]{}"'~_\-]/g,' ').replace(/\s+/g,' ').trim();
+  }
+  function activationAnswerStatus(index, answer) {
+    const a=normalizeArabic(answer);
+    if (!a) return 'unclear';
+    const has=(words)=>words.some(w=>a.includes(w));
+    if (index===0) return a.length>=2 ? 'correct' : 'unclear';
+    if (index===1) return /^\d{1,2}$/.test(a) && Number(a)>0 && Number(a)<=99 ? 'correct' : 'incorrect';
+    if (index===2) {
+      const vehicle=has(['سياره','مركبه','موتر','دباب']);
+      const harm=has(['دهس','صدم','دعس','قتل','اذي','ايذاء']);
+      const noReason=has(['بدون سبب','من غير سبب','بلا سبب','ماله سبب','بدون مبرر','عشوائي','دون سبب','ما له سبب']);
+      return vehicle&&harm&&noReason?'correct':(vehicle||harm?'unclear':'incorrect');
+    }
+    if (index===3) {
+      const harm=has(['قتل','تقتل','ضرب','تضرب','اعتداء','يعتدي','يهاجم','هجوم']);
+      const noReason=has(['بدون سبب','من غير سبب','بلا سبب','ماله سبب','بدون مبرر','عشوائي','دون سبب','ما له سبب']);
+      return harm&&noReason?'correct':(harm?'unclear':'incorrect');
+    }
+    if (index===4) {
+      const hearing=has(['تسمع','اسمع','سماع','صوت','اصوات','يسمع']);
+      const limit=has(['بعيد','مسافه','جدار','حاجز','باب','مكان','نطاق','قريب','حولك','ورا','وراء','خلف']);
+      return hearing&&limit?'correct':(hearing||limit?'unclear':'incorrect');
+    }
+    if (index===5) {
+      const role=has(['شخصيه','دور','تمثيل','تقمص','تعيش','تتصرف','داخل اللعبه']);
+      const context=has(['واقعي','حسب','قوانين','العالم','اللعبه','الشخصيه','الدور','سيناريو']);
+      return role&&(context||a.length>=24)?'correct':(role?'unclear':'incorrect');
+    }
+    return 'unclear';
+  }
+  async function sendActivationQuestion(channel, ticket) {
+    const n=ticket.activationIndex;
+    const card=embed('𓆩 NIGHT CITY • سؤال التفعيل '+(n+1)+' / '+activationQuestions.length+' 𓆪',
+      '**'+activationQuestions[n]+'**\n\nاكتب إجابتك برسالة نصية هنا داخل نفس التذكرة.',0x8B0000);
+    await channel.send({embeds:[card]});
+  }
+  async function finishActivation(channel, ticket) {
+    ticket.activationStage='review';
+    ticket.decision='قيد المراجعة';
+    await save();
+    const law=embed('𓆩 القانون الذهبي • NIGHT CITY RP 𓆪','**عدم رد الخطأ بالخطأ.**\n\nيرجى الالتزام بهذا المبدأ طوال تجربتك داخل المدينة.',0x8B0000);
+    await channel.send({embeds:[law]});
+    const answers=ticket.answers.map((a,n)=>'**'+(n+1)+'. '+activationQuestions[n]+'**\n'+a).join('\n\n');
+    const review=embed('𓆩 اكتمل طلب التفعيل • بانتظار الإدارة العليا 𓆪',
+      '**العضو:** <@'+ticket.ownerId+'>\n**رقم الطلب:** '+ticket.id+'\n**الحالة:** بانتظار المراجعة\n\n'+answers+
+      '\n\n**تم استلام جميع الإجابات.** راجعوا الإجابات واعتمدوا الطلب أو ارفضوه من الأزرار أدناه.',0x8B0000);
+    await channel.send({content:'<@'+ticket.ownerId+'>',embeds:[review],components:[row(
+      button('nc_claim','استلام التذكرة',ButtonStyle.Primary),
+      button('nc_transfer','تحويل المسؤولية',ButtonStyle.Secondary),
+      button('nc_close','إغلاق وأرشفة',ButtonStyle.Danger),
+      button('nc_accept','قبول التفعيل',ButtonStyle.Success),
+      button('nc_reject','رفض التفعيل',ButtonStyle.Danger)
+    )]});
+    const done=embed('𓆩 انتهت أسئلة التفعيل 𓆪',
+      'تم الانتهاء من جميع أسئلة التفعيل! نرجو منك انتظار مراجعة الإدارة العليا، وسيتم اعتماد تفعيلك وإبلاغك عند اكتمال المراجعة. لا يلزمك القيام بأي إجراء آخر حاليًا. شكرًا لاختيارك NIGHT CITY RP.',0x8B0000);
+    await channel.send({embeds:[done]});
+    log({embeds:[embed('طلب تفعيل مكتمل وبانتظار المراجعة','**العضو:** <@'+ticket.ownerId+'>\n**التذكرة:** '+ticket.id+'\n**الثريد:** <#'+ticket.channelId+'>',0x8B0000)]});
+  }
+
   function formatDuration(seconds) {
     const h = Math.floor(seconds / 3600), m = Math.floor((seconds % 3600) / 60), s = seconds % 60;
     return (h ? h + ' ساعة ' : '') + (m ? m + ' دقيقة ' : '') + s + ' ثانية';
@@ -251,6 +332,26 @@ module.exports = function registerNightCityTickets(client) {
     modal.addComponents(row(new TextInputBuilder().setCustomId('note').setLabel('ملاحظاتك على تعامل الموظف (اختياري)').setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(800)));
     return modal;
   }
+
+  client.on('messageCreate', async message => {
+    try {
+      if (!message.guild || message.author.bot || !message.channel.isThread()) return;
+      const ticket=db.tickets[message.channel.id];
+      if (!ticket || ticket.type!=='activation' || ticket.status!=='مفتوحة' || ticket.activationStage!=='question' || ticket.ownerId!==message.author.id) return;
+      const answer=String(message.content||'').trim();
+      if (!answer) return;
+      const idx=ticket.activationIndex, status=activationAnswerStatus(idx,answer);
+      if (status!=='correct') {
+        const feedback=status==='unclear' ? 'إجابتك قريبة، لكن نحتاج توضيحًا أكثر حتى نتأكد من فهمك. حاول تشرحها بكلماتك.' :
+          (idx===1 ? 'العمر يجب أن يكون رقمًا فقط، مثل 14.' : 'الإجابة غير صحيحة حسب قواعد التفعيل. راجع معنى السؤال وحاول مرة أخرى بكلماتك.');
+        await message.reply({embeds:[embed('𓆩 نحتاج توضيح إجابتك 𓆪',feedback+'\n\n**السؤال:** '+activationQuestions[idx],0x8B0000)]});
+        return;
+      }
+      ticket.answers[idx]=answer; ticket.activationIndex++; await save();
+      if (ticket.activationIndex<activationQuestions.length) return sendActivationQuestion(message.channel,ticket);
+      return finishActivation(message.channel,ticket);
+    } catch(error) { console.error('Night City activation answer handler failed:',error); }
+  });
 
   client.on('interactionCreate', async i => {
     try {
@@ -309,6 +410,14 @@ module.exports = function registerNightCityTickets(client) {
         return i.reply({content:'تم نشر لوحة التفعيل في ' + channel + '.',ephemeral:true});
       }
       if (i.isButton() && i.customId === 'nc_activation_panel_start') return startFlow(i, 'activation');
+      if (i.isButton() && i.customId.startsWith('nc_activation_begin:')) {
+        const ticket=db.tickets[i.channelId];
+        if (!ticket || ticket.type!=='activation' || ticket.status!=='مفتوحة' || ticket.ownerId!==i.user.id || ticket.activationStage!=='waiting_start')
+          return i.reply({content:'لا يمكن بدء هذه الأسئلة من هذا الحساب أو أن الطلب بدأ مسبقًا.',ephemeral:true});
+        ticket.activationStage='question'; ticket.activationIndex=0; await save();
+        await i.update({content:'بدأ استبيان التفعيل داخل هذه التذكرة. أجب برسالة نصية بعد كل سؤال.',embeds:[],components:[]});
+        return sendActivationQuestion(i.channel,ticket);
+      }
 
       if (i.isChatInputCommand() && i.commandName === 'activation') return startFlow(i, 'activation');
       if (i.isChatInputCommand() && i.commandName === 'support-complaints') {
