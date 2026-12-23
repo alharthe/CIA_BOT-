@@ -241,7 +241,8 @@ module.exports = function registerNightCityTickets(client) {
     return { ephemeral: true, embeds: [card], content: '**إعداد لوحة التفعيل**\nالعنوان: ' + (d.title || 'غير مخصص') + '\nالزر: ' + (d.buttonLabel || 'طلب تفعيل') + '\nالقناة: ' + (d.channelId ? '<#' + d.channelId + '>' : 'لم تحدد بعد'),
       components: [row(button('nc_activation_panel_edit', 'تعديل الكلام والتصميم', ButtonStyle.Primary), button('nc_activation_panel_publish', 'نشر اللوحة', ButtonStyle.Success)), row(styleMenu), row(channelPicker)] };
   }
-\n  function formatDuration(seconds) {
+
+  function formatDuration(seconds) {
     const h = Math.floor(seconds / 3600), m = Math.floor((seconds % 3600) / 60), s = seconds % 60;
     return (h ? h + ' ساعة ' : '') + (m ? m + ' دقيقة ' : '') + s + ' ثانية';
   }
