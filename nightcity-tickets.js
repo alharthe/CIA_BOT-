@@ -9,7 +9,7 @@ const {
 module.exports = function registerNightCityTickets(client) {
   const FILE = process.env.NIGHTCITY_TICKETS_FILE || path.join(process.env.RAILWAY_PROJECT_ID ? '/data' : path.join(__dirname, 'data'), 'nightcity-tickets.json');
   const ADMIN_ROLE_ID = process.env.ADMIN_ROLE_ID || '';
-  const blank = () => ({ tickets: {}, counter: 0, access: {}, ratings: [], archived: [], designs: {}, threadParents: {} });
+  const blank = () => ({ tickets: {}, counter: 0, access: {}, ratings: [], archived: [], designs: {}, threadParents: {}, activationPanels: {} });
   let db = blank();
   const pending = new Map();
   let queue = Promise.resolve();
@@ -224,7 +224,24 @@ module.exports = function registerNightCityTickets(client) {
     const owner = await client.users.fetch(ticket.ownerId).catch(() => null);
     if (owner) owner.send({ embeds: [embed('قيّم تجربتك في NIGHT CITY', 'تم إغلاق تذكرتك. قيّم تعامل الموظف من 10، ثم اكتب ملاحظتك.', 0xC9A227)], components: [row(new StringSelectMenuBuilder().setCustomId('nc_rate').setPlaceholder('اختر تقييمك من 1 إلى 10').addOptions(Array.from({ length: 10 }, (_, n) => ({ label: (n + 1) + ' / 10', value: String(n + 1) }))))] }).catch(() => {});
   }
-  function formatDuration(seconds) {
+
+  function activationSetupPayload(guildId) {
+    const d = db.activationPanels[guildId] || {};
+    const card = embed(d.title || 'NIGHT CITY • التفعيل', d.description || 'خصص لوحة التفعيل ثم انشرها في القناة المناسبة.', d.color || 0xC9A227);
+    if (d.imageUrl) card.setImage(d.imageUrl);
+    const styleMenu = new StringSelectMenuBuilder().setCustomId('nc_activation_panel_style').setPlaceholder('اختر شكل زر التفعيل')
+      .addOptions(
+        { label: 'أزرق — أساسي', value: 'Primary', default: (d.buttonStyle || 'Success') === 'Primary' },
+        { label: 'رمادي — ثانوي', value: 'Secondary', default: d.buttonStyle === 'Secondary' },
+        { label: 'أخضر — نجاح', value: 'Success', default: (d.buttonStyle || 'Success') === 'Success' },
+        { label: 'أحمر — تحذير', value: 'Danger', default: d.buttonStyle === 'Danger' }
+      );
+    const channelPicker = new ChannelSelectMenuBuilder().setCustomId('nc_activation_panel_channel').setPlaceholder(d.channelId ? 'القناة المحددة: ' + d.channelId : 'اختر قناة نشر لوحة التفعيل')
+      .setChannelTypes(ChannelType.GuildText).setMinValues(1).setMaxValues(1);
+    return { ephemeral: true, embeds: [card], content: '**إعداد لوحة التفعيل**\nالعنوان: ' + (d.title || 'غير مخصص') + '\nالزر: ' + (d.buttonLabel || 'طلب تفعيل') + '\nالقناة: ' + (d.channelId ? '<#' + d.channelId + '>' : 'لم تحدد بعد'),
+      components: [row(button('nc_activation_panel_edit', 'تعديل الكلام والتصميم', ButtonStyle.Primary), button('nc_activation_panel_publish', 'نشر اللوحة', ButtonStyle.Success)), row(styleMenu), row(channelPicker)] };
+  }
+\n  function formatDuration(seconds) {
     const h = Math.floor(seconds / 3600), m = Math.floor((seconds % 3600) / 60), s = seconds % 60;
     return (h ? h + ' ساعة ' : '') + (m ? m + ' دقيقة ' : '') + s + ' ثانية';
   }
@@ -236,7 +253,62 @@ module.exports = function registerNightCityTickets(client) {
 
   client.on('interactionCreate', async i => {
     try {
-      if (i.isChatInputCommand() && i.commandName === 'activation') return startFlow(i, 'activation');
+      if (i.isChatInputCommand() && i.commandName === 'activation-panel') {
+        if (!isAdmin(i)) return i.reply({ content: 'إعداد لوحة التفعيل للإدارة العليا فقط.', ephemeral: true });
+        db.activationPanels[i.guildId] = db.activationPanels[i.guildId] || {};
+        return i.reply(activationSetupPayload(i.guildId));
+      }
+      if (i.isButton() && i.customId === 'nc_activation_panel_edit') {
+        if (!isAdmin(i)) return i.reply({ content:'هذا الإعداد للإدارة العليا فقط.', ephemeral:true });
+        const d = db.activationPanels[i.guildId] || {};
+        const modal = new ModalBuilder().setCustomId('nc_activation_panel_modal').setTitle('تصميم لوحة التفعيل');
+        const title = new TextInputBuilder().setCustomId('title').setLabel('عنوان اللوحة').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(100).setValue(d.title || 'NIGHT CITY • التفعيل');
+        const description = new TextInputBuilder().setCustomId('description').setLabel('الكلام والوصف').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(900).setValue(d.description || 'اضغط الزر أدناه لبدء طلب التفعيل.');
+        const label = new TextInputBuilder().setCustomId('button').setLabel('اسم زر التفعيل').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(80).setValue(d.buttonLabel || 'طلب تفعيل');
+        const color = new TextInputBuilder().setCustomId('color').setLabel('لون اللوحة HEX مثل #C9A227').setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(7).setValue(d.color || '#C9A227');
+        const image = new TextInputBuilder().setCustomId('image').setLabel('رابط صورة HTTPS (اختياري)').setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(300).setValue(d.imageUrl || '');
+        modal.addComponents(row(title), row(description), row(label), row(color), row(image));
+        return i.showModal(modal);
+      }
+      if (i.isModalSubmit() && i.customId === 'nc_activation_panel_modal') {
+        if (!isAdmin(i)) return i.reply({ content:'هذا الإعداد للإدارة العليا فقط.', ephemeral:true });
+        const d = db.activationPanels[i.guildId] || {};
+        const color = i.fields.getTextInputValue('color').trim() || '#C9A227';
+        const imageUrl = i.fields.getTextInputValue('image').trim();
+        if (!/^#[0-9a-fA-F]{6}$/.test(color)) return i.reply({ content:'اللون غير صحيح؛ استخدم HEX مثل #C9A227.', ephemeral:true });
+        if (imageUrl && !/^https:\/\//i.test(imageUrl)) return i.reply({ content:'رابط الصورة يجب أن يبدأ بـ HTTPS.', ephemeral:true });
+        db.activationPanels[i.guildId] = { ...d, title:i.fields.getTextInputValue('title').trim(), description:i.fields.getTextInputValue('description').trim(), buttonLabel:i.fields.getTextInputValue('button').trim(), color, imageUrl };
+        await save();
+        return i.reply(activationSetupPayload(i.guildId));
+      }
+      if (i.isStringSelectMenu() && i.customId === 'nc_activation_panel_style') {
+        if (!isAdmin(i)) return i.reply({ content:'هذا الإعداد للإدارة العليا فقط.', ephemeral:true });
+        const style = i.values[0];
+        if (!['Primary','Secondary','Success','Danger'].includes(style)) return i.reply({content:'شكل الزر غير صالح.',ephemeral:true});
+        db.activationPanels[i.guildId] = { ...(db.activationPanels[i.guildId] || {}), buttonStyle:style };
+        await save();
+        return i.update(activationSetupPayload(i.guildId));
+      }
+      if (i.isChannelSelectMenu() && i.customId === 'nc_activation_panel_channel') {
+        if (!isAdmin(i)) return i.reply({ content:'هذا الإعداد للإدارة العليا فقط.',ephemeral:true });
+        db.activationPanels[i.guildId] = { ...(db.activationPanels[i.guildId] || {}), channelId:i.values[0] };
+        await save();
+        return i.update(activationSetupPayload(i.guildId));
+      }
+      if (i.isButton() && i.customId === 'nc_activation_panel_publish') {
+        if (!isAdmin(i)) return i.reply({ content:'نشر لوحة التفعيل للإدارة العليا فقط.',ephemeral:true });
+        const d = db.activationPanels[i.guildId] || {};
+        if (!d.channelId) return i.reply({content:'اختر قناة النشر أولاً.',ephemeral:true});
+        const channel = await i.guild.channels.fetch(d.channelId).catch(() => null);
+        if (!channel || channel.type !== ChannelType.GuildText) return i.reply({content:'قناة النشر غير متاحة. اختر قناة أخرى.',ephemeral:true});
+        const card = embed(d.title || 'NIGHT CITY • التفعيل', d.description || 'اضغط الزر أدناه لبدء طلب التفعيل.', d.color || 0xC9A227);
+        if (d.imageUrl) card.setImage(d.imageUrl);
+        const styles = { Primary:ButtonStyle.Primary, Secondary:ButtonStyle.Secondary, Success:ButtonStyle.Success, Danger:ButtonStyle.Danger };
+        await channel.send({ embeds:[card], components:[row(button('nc_activation_panel_start', d.buttonLabel || 'طلب تفعيل', styles[d.buttonStyle || 'Success']))] });
+        return i.reply({content:'تم نشر لوحة التفعيل في ' + channel + '.',ephemeral:true});
+      }
+      if (i.isButton() && i.customId === 'nc_activation_panel_start') return startFlow(i, 'activation');
+\n      if (i.isChatInputCommand() && i.commandName === 'activation') return startFlow(i, 'activation');
       if (i.isChatInputCommand() && i.commandName === 'support-complaints') {
         const menu = new StringSelectMenuBuilder().setCustomId('nc_support_complaints_type')
           .setPlaceholder('اختر الخدمة المطلوبة')
