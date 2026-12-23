@@ -113,6 +113,15 @@ module.exports = function registerNightCityTickets(client) {
       decision: 'قيد المراجعة', answers: state.answers, createdAt: state.startedAt,
       openedAt: new Date().toISOString(), closedAt: null, closedBy: null, rating: null
     };
+    if (state.type === 'complaint') {
+      const raw = String(state.answers[0] || '');
+      const match = raw.match(/(?:<@!?(\d{17,22})>|\b(\d{17,22})\b)/);
+      const reportedId = match && (match[1] || match[2]);
+      if (reportedId && reportedId !== state.userId) {
+        await channel.permissionOverwrites.edit(reportedId, { ViewChannel: false, SendMessages: false, ReadMessageHistory: false }).catch(() => {});
+        ticket.reportedUserId = reportedId;
+      }
+    }
     db.tickets[channel.id] = ticket;
     await save();
     const description = state.answers.map((a, n) => '**' + (n + 1) + '. ' + questionsFor(state.type)[n] + '**\n' + a).join('\n\n');
@@ -156,7 +165,7 @@ module.exports = function registerNightCityTickets(client) {
     ticket.status = 'مغلقة';
     ticket.closedBy = i.user.id;
     ticket.closedAt = new Date().toISOString();
-    ticket.durationSeconds = Math.max(0, Math.floor((new Date(ticket.closedAt) - new Date(ticket.openedAt)) / 1000));
+    ticket.durationSeconds = Math.max(0, Math.floor((new Date(ticket.closedAt) - new Date(ticket.createdAt)) / 1000));
     ticket.transcript = messages;
     db.archived.push({ ticketId: ticket.id, channelId: ticket.channelId, ownerId: ticket.ownerId, type: ticket.type, archivedAt: ticket.closedAt, messageCount: messages.length, transcript: messages });
     await save();
@@ -204,7 +213,7 @@ module.exports = function registerNightCityTickets(client) {
       }
       if (i.isChatInputCommand() && i.commandName === 'ticket-stats') {
         if (!isAdmin(i) && !['activation','support','complaints'].some(k => hasAccess(i, k))) return i.reply({ content: 'ليس لديك صلاحية عرض إحصائيات التذاكر.', ephemeral: true });
-        const list = Object.values(db.tickets);
+        const list = Object.values(db.tickets).filter(t => t.guildId === i.guildId);
         const closed = list.filter(t => t.status === 'مغلقة');
         const avg = closed.filter(t => t.rating).length ? (closed.filter(t => t.rating).reduce((n,t) => n + t.rating.score, 0) / closed.filter(t => t.rating).length).toFixed(1) : 'لا توجد تقييمات';
         const accepted = list.filter(t => t.decision === 'مقبول').length, rejected = list.filter(t => t.decision === 'مرفوض').length;
@@ -214,7 +223,8 @@ module.exports = function registerNightCityTickets(client) {
           '\n**طلبات مقبولة:** ' + accepted + '\n**طلبات مرفوضة:** ' + rejected + '\n**متوسط التقييم:** ' + avg + '/10\n**متوسط مدة المعالجة:** ' + avgTime +
           '\n\n' + staffStats(list), 0xC9A227)] });
       }
-      if (i.isButton() && i.customId === 'nc_ticket_start') {
+      if (i.isButton() && ['nc_ticket_start','nc_ticket_activation'].includes(i.customId)) {
+        if (i.customId === 'nc_ticket_activation') return startFlow(i, 'activation');
         const menu = new StringSelectMenuBuilder().setCustomId('nc_ticket_type').setPlaceholder('اختر نوع التذكرة')
           .addOptions(Object.entries(types).map(([value, t]) => ({ label: t.label, value, description: value === 'complaint' ? 'شكوى سرية للرتب المخوّلة' : 'فتح طلب ' + t.label, emoji: t.emoji })));
         return i.reply({ ephemeral: true, embeds: [embed('اختر نوع التذكرة', 'سيظهر لك الاستبيان الخاص بالنوع الذي تختاره، سؤالًا واحدًا في كل مرة.')], components: [row(menu)] });
