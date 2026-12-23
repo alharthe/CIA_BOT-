@@ -119,7 +119,7 @@ module.exports = function registerPayroll(client, deps) {
       try {
         const user = await client.users.fetch(item.userId);
         await user.send({ embeds: [embed('NIGHT CITY | تم إيداع راتبك',
-          '**القطاع:** ' + item.sector + '\\n**الرتبة:** ' + item.rank + '\\n**المبلغ المودع:** ' + money(item.amount) + '\\n**تم إيداع الراتب في حسابك البنكي.**', 0x2ECC71)] });
+          '**القطاع:** ' + item.sector + '\n**الرتبة:** ' + item.rank + '\n**المبلغ المودع:** ' + money(item.amount) + '\n**تم إيداع الراتب في حسابك البنكي.**', 0x2ECC71)] });
       } catch (error) { console.warn('Payroll DM could not be delivered to ' + item.userId); }
     }
     logAction(client.user?.id || 'system', reason === 'manual' ? 'صرف رواتب يدوي' : 'صرف رواتب تلقائي',
