@@ -244,27 +244,31 @@ module.exports = function registerNightCityTickets(client) {
     if (!a) return 'unclear';
     const has=(words)=>words.some(w=>a.includes(w));
     if (index===0) return a.length>=2 ? 'correct' : 'unclear';
-    if (index===1) return /^\d{1,2}$/.test(a) && Number(a)>0 && Number(a)<=99 ? 'correct' : 'incorrect';
+    if (index===1) return /^\\d{1,2}$/.test(a) && Number(a)>0 && Number(a)<=99 ? 'correct' : 'incorrect';
     if (index===2) {
-      const vehicle=has(['سياره','سيارت','مركبه','مركبت','موتر','دباب']);
+      const direct=has(['الصدم العشوائي','صدم عشوائي','الدهس العشوائي','دهس عشوائي','الدعس العشوائي','دعس عشوائي','صدم المواطنين','دعس المواطنين','دهس المواطنين','صدم المدنيين','دعس المدنيين','دهس المدنيين','vdm']);
+      const vehicle=has(['سياره','سيارت','مركبه','مركبت','موتر','دباب','مركبة']);
       const harm=has(['دهس','صدم','دعس','قتل','اذي','ايذاء']);
       const noReason=has(['بدون سبب','بدون اي سبب','من غير سبب','من دون سبب','بلا سبب','بلا مبرر','ماله سبب','بدون مبرر','عشوائي','دون سبب','دون اي سبب','ما له سبب']);
-      return vehicle&&harm&&noReason?'correct':(vehicle||harm?'unclear':'incorrect');
+      return direct || (vehicle&&harm&&noReason) ? 'correct' : (vehicle||harm?'unclear':'incorrect');
     }
     if (index===3) {
+      const direct=has(['القتل العشوائي','قتل عشوائي','الاعتداء العشوائي','ضرب عشوائي','r dm','rdm','قتل المواطنين بدون سبب','قتل لاعب بدون سبب']);
       const harm=has(['قتل','تقتل','ضرب','تضرب','اعتداء','يعتدي','يهاجم','هجوم']);
       const noReason=has(['بدون سبب','من غير سبب','بلا سبب','ماله سبب','بدون مبرر','عشوائي','دون سبب','ما له سبب']);
-      return harm&&noReason?'correct':(harm?'unclear':'incorrect');
+      return direct || (harm&&noReason) ? 'correct' : (harm?'unclear':'incorrect');
     }
     if (index===4) {
-      const hearing=has(['تسمع','اسمع','سماع','صوت','اصوات','يسمع']);
-      const limit=has(['بعيد','مسافه','جدار','حاجز','باب','مكان','نطاق','قريب','حولك','ورا','وراء','خلف']);
-      return hearing&&limit?'correct':(hearing||limit?'unclear':'incorrect');
+      const direct=has(['الحاجز السمعي','حدود السماع','نطاق السماع','مدى السماع','حدود الصوت']);
+      const hearing=has(['تسمع','اسمع','سماع','صوت','اصوات','يسمع','سمع']);
+      const limit=has(['بعيد','مسافه','جدار','حاجز','باب','مكان','نطاق','قريب','حولك','ورا','وراء','خلف','داخل','خارج']);
+      return direct || (hearing&&limit) ? 'correct' : (hearing||limit?'unclear':'incorrect');
     }
     if (index===5) {
+      const direct=has(['رول بلاي','roleplay','role play','rp','تقمص الشخصيه','تقمص دور','تمثيل الشخصيه']);
       const role=has(['شخصيه','شخصيت','دور','تمثيل','تقمص','تعيش','تتصرف','داخل اللعبه']);
       const context=has(['واقعي','حسب','قوانين','العالم','اللعبه','الشخصيه','الدور','سيناريو']);
-      return role&&(context||a.length>=24)?'correct':(role?'unclear':'incorrect');
+      return direct || (role&&(context||a.length>=24)) ? 'correct' : (role?'unclear':'incorrect');
     }
     return 'unclear';
   }
