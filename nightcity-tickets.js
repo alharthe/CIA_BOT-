@@ -293,7 +293,7 @@ module.exports = function registerNightCityTickets(client) {
     const done=embed('𓆩 انتهت أسئلة التفعيل 𓆪',
       'تم الانتهاء من جميع أسئلة التفعيل! نرجو منك انتظار مراجعة الإدارة العليا، وسيتم اعتماد تفعيلك وإبلاغك عند اكتمال المراجعة. لا يلزمك القيام بأي إجراء آخر حاليًا. شكرًا لاختيارك NIGHT CITY RP.',0x8B0000);
     await channel.send({embeds:[done]});
-    log({embeds:[embed('طلب تفعيل مكتمل وبانتظار المراجعة','**العضو:** <@'+ticket.ownerId+'>\n**التذكرة:** '+ticket.id+'\n**الثريد:** <#'+ticket.channelId+'>',0x8B0000)]});
+    log({embeds:[embed('طلب تفعيل مكتمل وبانتظار المراجعة','**العضو:** <@'+ticket.ownerId+'>\n**التذكرة:** '+ticket.id+'\n**القناة:** <#'+ticket.channelId+'>',0x8B0000)]});
   }
 
   function formatDuration(seconds) {
@@ -395,7 +395,7 @@ module.exports = function registerNightCityTickets(client) {
         if (!ticket || ticket.type!=='activation' || ticket.status!=='مفتوحة' || ticket.ownerId!==i.user.id || ticket.activationStage!=='waiting_start')
           return i.reply({content:'لا يمكن بدء هذه الأسئلة من هذا الحساب أو أن الطلب بدأ مسبقًا.',ephemeral:true});
         ticket.activationStage='question'; ticket.activationIndex=0; await save();
-        await i.update({content:'بدأ استبيان التفعيل داخل هذه التذكرة. أجب برسالة نصية بعد كل سؤال.',embeds:[],components:[]});
+        await i.deferUpdate();
         return sendActivationQuestion(i.channel,ticket);
       }
 
@@ -496,7 +496,7 @@ module.exports = function registerNightCityTickets(client) {
         if (!state) return i.reply({ content: 'انتهت جلسة الأسئلة. ابدأ طلبًا جديدًا من الأمر المخصص.', ephemeral: true });
         state.answers.push(i.fields.getTextInputValue('answer').trim());
         if(state.type==='complaint'&&state.index===0){
-          const raw=state.answers[0],match=raw.match(/(?:<@!?(\\d{17,22})>|\\b(\\d{17,22})\\b)/),reportedId=match&&(match[1]||match[2]);
+          const raw=state.answers[0],match=raw.match(/(?:<@!?(\d{17,22})>|\b(\d{17,22})\b)/),reportedId=match&&(match[1]||match[2]);
           if(!reportedId){state.answers.pop();return i.reply({content:'اكتب منشن الشخص المشتكى عليه أو معرّف Discord صحيحًا.',ephemeral:true});}
           if(reportedId===i.user.id){state.answers.pop();return i.reply({content:'لا يمكنك تقديم شكوى على نفسك.',ephemeral:true});}
           const reported=await i.guild.members.fetch(reportedId).catch(()=>null),owner=await i.guild.members.fetch(i.user.id).catch(()=>null);
@@ -517,15 +517,9 @@ module.exports = function registerNightCityTickets(client) {
         if(state.channelId){
           const channel=await i.guild.channels.fetch(state.channelId).catch(()=>null), ticket=db.tickets[state.channelId];
           if(!channel||!ticket||ticket.ownerId!==i.user.id)return i.editReply({content:'تعذر العثور على قناة طلبك. ابدأ طلبًا جديدًا.'});
-          if(state.type==='complaint'){
-            const raw=String(state.answers[0]||''),match=raw.match(/(?:<@!?(\d{17,22})>|\b(\d{17,22})\b)/),reportedId=match&&(match[1]||match[2]);
-            if(!reportedId)return i.editReply({content:'لم يتم العثور على معرّف الشخص المشتكى عليه. أعد تقديم الشكوى واكتب منشنه أو معرّفه.'});
-            if(reportedId===i.user.id)return i.editReply({content:'لا يمكنك تقديم شكوى على نفسك.'});
-            const reported=await i.guild.members.fetch(reportedId).catch(()=>null),owner=await i.guild.members.fetch(i.user.id).catch(()=>null);
-            if(!reported||!owner)return i.editReply({content:'تعذر العثور على أحد أطراف الشكوى داخل السيرفر.'});
-            if(reported.roles.highest.position<=owner.roles.highest.position)return i.editReply({content:'يمكن تقديم الشكوى على شخص رتبته أعلى من رتبتك فقط.'});
-            await channel.permissionOverwrites.edit(reportedId,{ViewChannel:false});
-            ticket.reportedUserId=reportedId;
+          if(state.type==='complaint'&&state.reportedId){
+            await channel.permissionOverwrites.edit(state.reportedId,{ViewChannel:false});
+            ticket.reportedUserId=state.reportedId;
           }
           ticket.answers=state.answers;ticket.questionStage='complete';await save();
           const design=db.designs[state.type]||{},desc=state.answers.map((a,n)=>'**'+(n+1)+'. '+questionsFor(state.type)[n]+'**\n'+a).join('\n\n');
