@@ -79,10 +79,6 @@ module.exports = function registerNightCityTickets(client) {
     return modal;
   }
   async function startFlow(i, type) {
-    const key = i.guildId + ':' + i.user.id;
-    if (Object.values(db.tickets).some(t => t.guildId === i.guildId && t.ownerId === i.user.id && t.status === 'مفتوحة')) {
-      return i.reply({ content: 'لديك تذكرة مفتوحة بالفعل. أنهها قبل فتح تذكرة جديدة.', ephemeral: true });
-    }
     await i.deferReply({ ephemeral: true });
     const channel = await createTicket(i, { guildId:i.guildId, userId:i.user.id, type, answers:[], index:0, draft:type!=='activation', startedAt:new Date().toISOString() });
     return i.editReply({ content: (type==='activation'?'تم إنشاء طلب التفعيل الخاص بك: ':'تم إنشاء تذكرتك الخاصة: ') + channel + (type==='activation'?'\nافتح القناة واضغط «بدء الأسئلة» عندما تكون مستعدًا.':'\nافتح القناة واضغط «بدء الأسئلة» للإجابة عن الطلب.') });
@@ -391,7 +387,7 @@ module.exports = function registerNightCityTickets(client) {
         const ticket=db.tickets[i.channelId];
         if(!ticket||!['support','complaint'].includes(ticket.type)||ticket.ownerId!==i.user.id||ticket.status!=='مفتوحة'||ticket.questionStage!=='waiting_start')return i.reply({content:'لا يمكن بدء أسئلة هذا الطلب من هذا الحساب أو أنه بدأ مسبقًا.',ephemeral:true});
         ticket.questionStage='answering'; await save();
-        pending.set(i.guildId+':'+i.user.id,{guildId:i.guildId,userId:i.user.id,type:ticket.type,answers:[],index:0,channelId:ticket.channelId,startedAt:ticket.createdAt});
+        pending.set(ticket.channelId+':'+i.user.id,{guildId:i.guildId,userId:i.user.id,type:ticket.type,answers:[],index:0,channelId:ticket.channelId,startedAt:ticket.createdAt});
         return i.showModal(questionModal(ticket.type,0));
       }
       if (i.isButton() && i.customId.startsWith('nc_activation_begin:')) {
@@ -491,12 +487,12 @@ module.exports = function registerNightCityTickets(client) {
         return i.reply({content:'تم حفظ تصميم ' + types[type].label + ' بصورة مستقلة.',ephemeral:true});
       }
       if (i.isButton() && i.customId === 'nc_next_question') {
-        const key = i.guildId + ':' + i.user.id, state = pending.get(key);
+        const key = i.channelId + ':' + i.user.id, state = pending.get(key);
         if (!state) return i.reply({ content: 'انتهت جلسة الأسئلة. ابدأ طلبًا جديدًا.', ephemeral: true });
         return i.showModal(questionModal(state.type, state.index));
       }
       if (i.isModalSubmit() && i.customId === 'nc_question') {
-        const key = i.guildId + ':' + i.user.id, state = pending.get(key);
+        const key = i.channelId + ':' + i.user.id, state = pending.get(key);
         if (!state) return i.reply({ content: 'انتهت جلسة الأسئلة. ابدأ طلبًا جديدًا من الأمر المخصص.', ephemeral: true });
         state.answers.push(i.fields.getTextInputValue('answer').trim());
         if(state.type==='complaint'&&state.index===0){
