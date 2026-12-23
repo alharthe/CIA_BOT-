@@ -83,18 +83,14 @@ module.exports = function registerNightCityTickets(client) {
     if (Object.values(db.tickets).some(t => t.guildId === i.guildId && t.ownerId === i.user.id && t.status === 'مفتوحة')) {
       return i.reply({ content: 'لديك تذكرة مفتوحة بالفعل. أنهها قبل فتح تذكرة جديدة.', ephemeral: true });
     }
-    if (type === 'activation') {
-      await i.deferReply({ ephemeral: true });
-      const channel = await createTicket(i, { guildId:i.guildId, userId:i.user.id, type, answers:[], index:0, startedAt:new Date().toISOString() });
-      return i.editReply({ content: 'تم إنشاء طلب التفعيل الخاص بك: ' + channel + '\nافتح القناة الخاصة واضغط «بدء الأسئلة» عندما تكون مستعدًا.' });
-    }
-    pending.set(key, { guildId: i.guildId, userId: i.user.id, type, answers: [], index: 0, startedAt: new Date().toISOString() });
-    return i.showModal(questionModal(type, 0));
+    await i.deferReply({ ephemeral: true });
+    const channel = await createTicket(i, { guildId:i.guildId, userId:i.user.id, type, answers:[], index:0, draft:type!=='activation', startedAt:new Date().toISOString() });
+    return i.editReply({ content: (type==='activation'?'تم إنشاء طلب التفعيل الخاص بك: ':'تم إنشاء تذكرتك الخاصة: ') + channel + (type==='activation'?'\\nافتح القناة واضغط «بدء الأسئلة» عندما تكون مستعدًا.':'\\nافتح القناة واضغط «بدء الأسئلة» للإجابة عن الطلب.') });
   }
   async function createTicket(i, state) {
     const guild=i.guild, type=types[state.type];
     let reportedId=null;
-    if(state.type==='complaint'){
+    if(state.type==='complaint' && state.answers[0]){
       const raw=String(state.answers[0]||''), match=raw.match(/(?:<@!?(\d{17,22})>|\b(\d{17,22})\b)/);
       reportedId=match&&(match[1]||match[2]);
       if(!reportedId)throw new Error('اكتب منشن الشخص المشتكى عليه أو معرّف Discord الصحيح.');
@@ -124,11 +120,18 @@ module.exports = function registerNightCityTickets(client) {
     if(ADMIN_ROLE_ID&&guild.roles.cache.has(ADMIN_ROLE_ID)&&!roleIds.includes(ADMIN_ROLE_ID))permissionOverwrites.push({id:ADMIN_ROLE_ID,allow:staffAllow});
     if(reportedId)permissionOverwrites.push({id:reportedId,deny:[PermissionFlagsBits.ViewChannel]});
     const channel=await guild.channels.create({name:channelName,type:ChannelType.GuildText,parent:category.id,permissionOverwrites,reason:'NIGHT CITY RP private ticket '+number});
-    const ticket={id:'NC-'+number,number,guildId:guild.id,channelId:channel.id,ownerId:state.userId,type:state.type,status:'مفتوحة',claimedBy:null,transferredTo:null,decision:'قيد المراجعة',answers:state.answers,createdAt:state.startedAt,openedAt:new Date().toISOString(),closedAt:null,closedBy:null,rating:null,...(state.type==='activation'?{activationStage:'waiting_start',activationIndex:0}:{})};
+    const ticket={id:'NC-'+number,number,guildId:guild.id,channelId:channel.id,ownerId:state.userId,type:state.type,status:'مفتوحة',claimedBy:null,transferredTo:null,decision:'قيد المراجعة',answers:state.answers,createdAt:state.startedAt,openedAt:new Date().toISOString(),closedAt:null,closedBy:null,rating:null,...(state.type==='activation'?{activationStage:'waiting_start',activationIndex:0}:state.draft?{questionStage:'waiting_start'}:{})};
     if(reportedId)ticket.reportedUserId=reportedId;
     db.tickets[channel.id]=ticket; await save();
     const controls=[button('nc_claim','استلام',ButtonStyle.Primary),button('nc_transfer','تحويل الاستلام',ButtonStyle.Secondary),button('nc_close','إغلاق وأرشفة',ButtonStyle.Secondary),button('nc_delete','حذف التذكرة',ButtonStyle.Danger)];
     if(state.type==='activation')controls.push(button('nc_accept','قبول التفعيل',ButtonStyle.Success),button('nc_reject','رفض التفعيل',ButtonStyle.Danger));
+    if(state.draft){
+      const welcome=embed('𓆩 NIGHT CITY RP • '+type.label+' 𓆪','تم إنشاء قناة طلبك الخاصة بنجاح.\\n\\nاضغط «بدء الأسئلة» ثم أجب عن الأسئلة بالترتيب. تبقى هذه القناة خاصة بك وبالرتب المخوّلة فقط.',type.color);
+      const panel=await channel.send({content:'<@'+state.userId+'>',embeds:[welcome],components:[row(button('nc_ticket_begin:'+channel.id,'بدء الأسئلة',ButtonStyle.Success)),row(...controls)]});
+      ticket.panelMessageId=panel.id; await save();
+      log({embeds:[embed('تم فتح تذكرة جديدة','**العضو:** <@'+state.userId+'>\\n**النوع:** '+type.label+'\\n**القناة:** <#'+channel.id+'>\\n**الرقم:** '+ticket.id,type.color)]});
+      return channel;
+    }
     if(state.type==='activation'){
       const welcome=embed('𓆩 NIGHT CITY RP • بوابة التفعيل 𓆪','أهلًا بك في طلب التفعيل الرسمي.\\n\\nأجب عن الأسئلة داخل هذه القناة الخاصة، سؤالًا واحدًا في كل مرة. اكتب بأسلوبك المعتاد أو باختصار؛ المهم أن يكون المعنى صحيحًا. إذا كانت الإجابة غير واضحة فسيُطلب منك توضيحها.\\n\\nاضغط «بدء الأسئلة» عندما تكون مستعدًا.',0x8B0000);
       await channel.send({content:'<@'+state.userId+'>',embeds:[welcome],components:[row(button('nc_activation_begin:'+channel.id,'بدء الأسئلة',ButtonStyle.Danger)),row(...controls.slice(0,4))]});
@@ -380,6 +383,13 @@ module.exports = function registerNightCityTickets(client) {
         return i.reply({content:'تم نشر لوحة التفعيل في ' + channel + '.',ephemeral:true});
       }
       if (i.isButton() && i.customId === 'nc_activation_panel_start') return startFlow(i, 'activation');
+      if (i.isButton() && i.customId.startsWith('nc_ticket_begin:')) {
+        const ticket=db.tickets[i.channelId];
+        if(!ticket||!['support','complaint'].includes(ticket.type)||ticket.ownerId!==i.user.id||ticket.status!=='مفتوحة'||ticket.questionStage!=='waiting_start')return i.reply({content:'لا يمكن بدء أسئلة هذا الطلب من هذا الحساب أو أنه بدأ مسبقًا.',ephemeral:true});
+        ticket.questionStage='answering'; await save();
+        pending.set(i.guildId+':'+i.user.id,{guildId:i.guildId,userId:i.user.id,type:ticket.type,answers:[],index:0,channelId:ticket.channelId,startedAt:ticket.createdAt});
+        return i.showModal(questionModal(ticket.type,0));
+      }
       if (i.isButton() && i.customId.startsWith('nc_activation_begin:')) {
         const ticket=db.tickets[i.channelId];
         if (!ticket || ticket.type!=='activation' || ticket.status!=='مفتوحة' || ticket.ownerId!==i.user.id || ticket.activationStage!=='waiting_start')
@@ -495,8 +505,29 @@ module.exports = function registerNightCityTickets(client) {
         }
         pending.delete(key);
         await i.deferReply({ ephemeral: true });
-        const channel = await createTicket(i, state);
-        return i.editReply({ content: 'اكتمل الاستبيان وتم إنشاء تذكرتك: ' + channel + '\nيمكنك الآن إرفاق الإثباتات داخل القناة إن وجدت.' });
+        if(state.channelId){
+          const channel=await i.guild.channels.fetch(state.channelId).catch(()=>null), ticket=db.tickets[state.channelId];
+          if(!channel||!ticket||ticket.ownerId!==i.user.id)return i.editReply({content:'تعذر العثور على قناة طلبك. ابدأ طلبًا جديدًا.'});
+          if(state.type==='complaint'){
+            const raw=String(state.answers[0]||''),match=raw.match(/(?:<@!?(\\d{17,22})>|\\b(\\d{17,22})\\b)/),reportedId=match&&(match[1]||match[2]);
+            if(!reportedId)return i.editReply({content:'لم يتم العثور على معرّف الشخص المشتكى عليه. أعد تقديم الشكوى واكتب منشنه أو معرّفه.'});
+            if(reportedId===i.user.id)return i.editReply({content:'لا يمكنك تقديم شكوى على نفسك.'});
+            const reported=await i.guild.members.fetch(reportedId).catch(()=>null),owner=await i.guild.members.fetch(i.user.id).catch(()=>null);
+            if(!reported||!owner)return i.editReply({content:'تعذر العثور على أحد أطراف الشكوى داخل السيرفر.'});
+            if(reported.roles.highest.position<=owner.roles.highest.position)return i.editReply({content:'يمكن تقديم الشكوى على شخص رتبته أعلى من رتبتك فقط.'});
+            await channel.permissionOverwrites.edit(reportedId,{ViewChannel:false});
+            ticket.reportedUserId=reportedId;
+          }
+          ticket.answers=state.answers;ticket.questionStage='complete';await save();
+          const design=db.designs[state.type]||{},desc=state.answers.map((a,n)=>'**'+(n+1)+'. '+questionsFor(state.type)[n]+'**\\n'+a).join('\\n\\n');
+          const card=embed(design.title||('NIGHT CITY • '+types[state.type].label+' #'+ticket.number),(design.description?design.description+'\\n\\n':'')+'**صاحب الطلب:** <@'+ticket.ownerId+'>\\n**رقم التذكرة:** '+ticket.id+'\\n**الحالة:** مفتوحة\\n\\n'+desc+(state.type==='complaint'?'\\n\\n🔒 الشخص المشتكى عليه لا يملك صلاحية مشاهدة هذه القناة.':''),design.color||types[state.type].color);
+          if(design.imageUrl)card.setImage(design.imageUrl);
+          await channel.send({embeds:[card]});
+          log({embeds:[embed('اكتملت بيانات التذكرة','**الرقم:** '+ticket.id+'\\n**النوع:** '+types[state.type].label+'\\n**القناة:** <#'+channel.id+'>',types[state.type].color)]});
+          return i.editReply({content:'اكتملت إجاباتك وتم حفظها داخل '+channel+'.'});
+        }
+        const channel=await createTicket(i,state);
+        return i.editReply({content:'اكتمل الاستبيان وتم إنشاء تذكرتك: '+channel+'\\nيمكنك الآن إرفاق الإثباتات داخل القناة إن وجدت.'});
       }
       if (i.isChannelSelectMenu() && i.customId === 'nc_parent_channel') {
         if (!isAdmin(i)) return i.reply({ content: 'هذا الإعداد للإدارة العليا فقط.', ephemeral: true });
