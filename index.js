@@ -437,6 +437,9 @@ const commands = [
   new SlashCommandBuilder().setName('welcome').setDescription('إعداد رسالة الترحيب والمغادرة ومعاينتها'),
   new SlashCommandBuilder().setName('identities').setDescription('لوحة الهويات فقط'),
   new SlashCommandBuilder().setName('tickets').setDescription('فتح مركز تذاكر NIGHT CITY RP'),
+  new SlashCommandBuilder().setName('activation').setDescription('بدء طلب التفعيل بشكل مستقل'),
+  new SlashCommandBuilder().setName('support').setDescription('فتح طلب دعم فني بشكل مستقل'),
+  new SlashCommandBuilder().setName('complaint').setDescription('تقديم شكوى سرية بشكل مستقل'),
   new SlashCommandBuilder().setName('ticket-access').setDescription('تحديد رتب مشاهدة وإدارة أنواع التذاكر'),
   new SlashCommandBuilder().setName('ticket-stats').setDescription('إحصائيات التذاكر وتقييم الموظفين'),
   new SlashCommandBuilder().setName('ticket-design').setDescription('تخصيص إمبد وصورة مستقلة لكل نوع تذكرة'),
@@ -583,11 +586,6 @@ client.on('interactionCreate', async interaction => {
             row(button('world_identity_create','إنشاء هوية',ButtonStyle.Success,'🪪'),button('world_identity_view','هوياتي',ButtonStyle.Primary,'👤'))
           ]
         },
-        tickets: {
-          title: 'لوحة التذاكر',
-          description: 'إعداد ونشر لوحة التذاكر. طلبات التفعيل والانضمام لها أوامر مستقلة.',
-          rows: [row(button('tickets_panel','نشر لوحة التذاكر',ButtonStyle.Primary,'🎫'))]
-        },
         'join-requests': {
           title: 'طلبات الانضمام',
           description: 'تقديم طلب انضمام ومراجعة الطلبات وقبولها أو رفضها. لا تتضمن التذاكر أو التفعيل.',
@@ -623,7 +621,7 @@ client.on('interactionCreate', async interaction => {
         }
       };
       if (panels[command]) {
-        if (['tickets','cards','admin'].includes(command) && !adminOnly(interaction)) return;
+        if (['cards','admin'].includes(command) && !adminOnly(interaction)) return;
         if (!interaction.guild) return interaction.reply({content:'هذا الأمر متاح داخل السيرفر فقط.',ephemeral:true});
         return interaction.reply({ephemeral: false,embeds:[panelEmbed(panels[command].title,panels[command].description)],components:panels[command].rows});
       }
