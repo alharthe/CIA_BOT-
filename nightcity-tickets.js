@@ -309,7 +309,8 @@ module.exports = function registerNightCityTickets(client) {
         return i.reply({content:'تم نشر لوحة التفعيل في ' + channel + '.',ephemeral:true});
       }
       if (i.isButton() && i.customId === 'nc_activation_panel_start') return startFlow(i, 'activation');
-\n      if (i.isChatInputCommand() && i.commandName === 'activation') return startFlow(i, 'activation');
+
+      if (i.isChatInputCommand() && i.commandName === 'activation') return startFlow(i, 'activation');
       if (i.isChatInputCommand() && i.commandName === 'support-complaints') {
         const menu = new StringSelectMenuBuilder().setCustomId('nc_support_complaints_type')
           .setPlaceholder('اختر الخدمة المطلوبة')
