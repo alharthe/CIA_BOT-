@@ -291,12 +291,23 @@ module.exports = function registerNightCityTickets(client) {
         db.designs[type]={title,description,imageUrl}; await save();
         return i.reply({content:'تم حفظ تصميم ' + types[type].label + ' بصورة مستقلة.',ephemeral:true});
       }
+      if (i.isButton() && i.customId === 'nc_next_question') {
+        const key = i.guildId + ':' + i.user.id, state = pending.get(key);
+        if (!state) return i.reply({ content: 'انتهت جلسة الأسئلة. ابدأ طلبًا جديدًا.', ephemeral: true });
+        return i.showModal(questionModal(state.type, state.index));
+      }
       if (i.isModalSubmit() && i.customId === 'nc_question') {
         const key = i.guildId + ':' + i.user.id, state = pending.get(key);
-        if (!state) return i.reply({ content: 'انتهت جلسة الأسئلة. ابدأ طلبًا جديدًا من لوحة التذاكر.', ephemeral: true });
+        if (!state) return i.reply({ content: 'انتهت جلسة الأسئلة. ابدأ طلبًا جديدًا من الأمر المخصص.', ephemeral: true });
         state.answers.push(i.fields.getTextInputValue('answer').trim());
         state.index++;
-        if (state.index < questionsFor(state.type).length) return i.showModal(questionModal(state.type, state.index));
+        if (state.index < questionsFor(state.type).length) {
+          return i.reply({
+            content: 'تم تسجيل إجابتك بنجاح. اضغط للانتقال إلى السؤال التالي.',
+            components: [row(button('nc_next_question', 'السؤال التالي', ButtonStyle.Primary))],
+            ephemeral: true
+          });
+        }
         pending.delete(key);
         await i.deferReply({ ephemeral: true });
         const channel = await createTicket(i, state);
