@@ -439,6 +439,7 @@ const commands = [
   new SlashCommandBuilder().setName('tickets').setDescription('فتح مركز تذاكر NIGHT CITY RP'),
   new SlashCommandBuilder().setName('ticket-access').setDescription('تحديد رتب مشاهدة وإدارة أنواع التذاكر'),
   new SlashCommandBuilder().setName('ticket-stats').setDescription('إحصائيات التذاكر وتقييم الموظفين'),
+  new SlashCommandBuilder().setName('ticket-design').setDescription('تخصيص إمبد وصورة مستقلة لكل نوع تذكرة'),
   new SlashCommandBuilder().setName('join-requests').setDescription('طلبات الانضمام ومراجعتها فقط'),
   new SlashCommandBuilder().setName('attendance').setDescription('لوحة الحضور والانصراف فقط'),
   new SlashCommandBuilder().setName('cards').setDescription('إدارة البطاقات الوظيفية فقط'),
