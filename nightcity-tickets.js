@@ -364,7 +364,8 @@ module.exports = function registerNightCityTickets(client) {
         db.access[i.guildId] = db.access[i.guildId] || {};
         db.access[i.guildId][key] = [...i.values];
         await save();
-        return i.reply({ content: 'تم حفظ رتب ' + types[key].label + ': ' + (i.values.length ? i.values.map(id => '<@&' + id + '>').join('، ') : 'لا توجد رتب محددة') + '. الإدارة العليا تظل مخولة.', ephemeral: true });
+        const accessLabel = key === 'complaints' ? types.complaint.label : types[key].label;
+        return i.reply({ content: 'تم حفظ رتب ' + accessLabel + ': ' + (i.values.length ? i.values.map(id => '<@&' + id + '>').join('، ') : 'لا توجد رتب محددة') + '. الإدارة العليا تظل مخولة.', ephemeral: true });
       }
       if (i.isButton() && ['nc_claim','nc_transfer','nc_close','nc_accept','nc_reject'].includes(i.customId)) {
         const ticket = db.tickets[i.channelId];
