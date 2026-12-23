@@ -48,7 +48,7 @@ module.exports = function registerPayroll(client, deps) {
     return [
       row(btn('payroll_set_rate', 'تحديد راتب رتبة', ButtonStyle.Success), btn('payroll_add_budget', 'إضافة ميزانية', ButtonStyle.Primary)),
       row(btn('payroll_spend_budget', 'تسجيل مصروف', ButtonStyle.Secondary), btn('payroll_view_budgets', 'عرض الميزانيات', ButtonStyle.Primary)),
-      row(btn('payroll_run_now', 'صرف الرواتب الآن', ButtonStyle.Success), btn('payroll_history', 'سجل الرواتب', ButtonStyle.Secondary))
+      row(btn('payroll_run_now', 'تنفيذ دورة الرواتب', ButtonStyle.Success), btn('payroll_history', 'سجل الرواتب', ButtonStyle.Secondary))
     ];
   }
   function groupSelect(customId, placeholder, db) {
@@ -88,8 +88,10 @@ module.exports = function registerPayroll(client, deps) {
       if (!grouped.has(sector)) grouped.set(sector, []);
       grouped.get(sector).push({ userId, amount, rank: staff.rank });
     }
+    if (!grouped.size) return { skipped: true, reason: 'لم يتم تحديد رواتب للرتب بعد. حدّد الرواتب أولًا ثم تبدأ دورة الـ24 ساعة.' };
     let paid = 0, total = 0, skippedGroups = 0;
     const details = [];
+    const notifications = [];
     for (const [sector, people] of grouped) {
       const due = people.reduce((sum, p) => sum + p.amount, 0);
       const available = Number(db.sectorBudgets[sector] || 0);
@@ -106,12 +108,20 @@ module.exports = function registerPayroll(client, deps) {
           amount: person.amount, cycleAt: new Date(now).toISOString(), reason
         });
         paid++; total += person.amount;
+        notifications.push({ userId: person.userId, amount: person.amount, sector, rank: person.rank });
       }
       details.push(sector + ': ' + people.length + ' راتب — ' + money(due) + ' — المتبقي ' + money(db.sectorBudgets[sector]));
     }
     db.payrollLastRunAt = new Date(now).toISOString();
     db.payrollTransactions = db.payrollTransactions.slice(0, 500);
     await saveDb();
+    for (const item of notifications) {
+      try {
+        const user = await client.users.fetch(item.userId);
+        await user.send({ embeds: [embed('NIGHT CITY | تم إيداع راتبك',
+          '**القطاع:** ' + item.sector + '\\n**الرتبة:** ' + item.rank + '\\n**المبلغ المودع:** ' + money(item.amount) + '\\n**تم إيداع الراتب في حسابك البنكي.**', 0x2ECC71)] });
+      } catch (error) { console.warn('Payroll DM could not be delivered to ' + item.userId); }
+    }
     logAction(client.user?.id || 'system', reason === 'manual' ? 'صرف رواتب يدوي' : 'صرف رواتب تلقائي',
       'عدد المستفيدين: ' + paid + ' — الإجمالي: ' + money(total) + ' — مجموعات لم تصرف: ' + skippedGroups);
     return { skipped: false, paid, total, skippedGroups, details };
