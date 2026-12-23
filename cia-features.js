@@ -393,20 +393,52 @@ module.exports = function registerCIAFeatures(client) {
     return sharp(background).composite([{input:avatar,left:470,top:140}]).png().toBuffer();
   }
 
+  // Serialize welcome messages per guild so bursts of joins are handled safely.
+  const welcomeQueues = new Map();
   client.on('guildMemberAdd', async member => {
+    const guildId = member.guild.id;
+    const previous = welcomeQueues.get(guildId) || Promise.resolve();
+    const task = previous.catch(() => {}).then(async () => {
+      try {
+        const setting = data.welcome[member.guild.id];
+        if (!setting || !setting.enabled || !setting.channelId) return;
+
+        // Fetch the channel from Discord instead of relying on a possibly stale cache.
+        const channel = await member.guild.channels.fetch(setting.channelId).catch(error => {
+          console.error('CIA welcome channel fetch failed:', error);
+          return null;
+        });
+        if (!channel || channel.type !== ChannelType.GuildText || !channel.isTextBased()) {
+          console.error('CIA welcome channel is missing or is not a text channel:', setting.channelId);
+          return;
+        }
+
+        const payload = {
+          content: member.toString(),
+          allowedMentions: { users: [member.id] }
+        };
+
+        // Keep the designed welcome card, but never let image rendering block the greeting.
+        try {
+          const card = await renderWelcomeCard(member, member.guild, setting);
+          payload.files = [{ attachment: card, name: 'cia-welcome.png' }];
+        } catch (imageError) {
+          console.error('CIA welcome card render failed; sending text fallback:', imageError);
+          payload.embeds = [buildMemberNotice(setting, member, true, member.guild)];
+        }
+
+        await channel.send(payload);
+        console.log('CIA welcome sent:', member.id, 'in guild', guildId);
+      } catch (error) {
+        console.error('CIA welcome message error:', error);
+      }
+    });
+
+    welcomeQueues.set(guildId, task);
     try {
-      const setting = data.welcome[member.guild.id];
-      if (!setting || !setting.enabled || !setting.channelId) return;
-      const channel = member.guild.channels.cache.get(setting.channelId);
-      if (!channel || channel.type !== ChannelType.GuildText) return;
-      const card = await renderWelcomeCard(member, member.guild, setting);
-      await channel.send({
-        content: member.toString(),
-        allowedMentions: { users: [member.id] },
-        files: [{ attachment: card, name: 'cia-welcome.png' }]
-      });
-    } catch (error) {
-      console.error('CIA welcome message error:', error);
+      await task;
+    } finally {
+      if (welcomeQueues.get(guildId) === task) welcomeQueues.delete(guildId);
     }
   });
   client.on('guildMemberRemove', async member => {
