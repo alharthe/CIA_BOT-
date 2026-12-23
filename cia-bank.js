@@ -41,15 +41,6 @@ module.exports = function registerBank(client, deps) {
     db.bankTransactions = db.bankTransactions || [];
     db.settings = db.settings || {};
   };
-  async function announce(interaction, title, description, color = 0xC9A227) {
-    const db = getDb();
-    const channelId = db.settings.bankPublicChannelId;
-    if (!channelId) return false;
-    const channel = await interaction.guild.channels.fetch(channelId).catch(() => null);
-    if (!channel || ![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(channel.type)) return false;
-    await channel.send({ embeds: [embed(title, description, color)] });
-    return true;
-  }
   async function dm(user, title, description, color = 0xC9A227) {
     try { await user.send({ embeds: [embed(title, description, color)] }); return true; }
     catch { return false; }
@@ -113,8 +104,8 @@ module.exports = function registerBank(client, deps) {
           const channelId = db.settings.bankPublicChannelId;
           return i.reply({
             ephemeral: true,
-            embeds: [embed('إعدادات البنك', '**قناة لوحة البنك العامة:** ' + (channelId ? '<#' + channelId + '>' : 'لم يتم تحديد قناة بعد.') + '\n\nحدد القناة التي ستظهر فيها لوحة البنك العامة للأعضاء. تفاصيل الحسابات والتحويلات تبقى داخل البنك وبشكل خاص.')],
-            components: [row(button('bank_setup_public_channel', 'تحديد قناة العمليات', ButtonStyle.Primary, '📢'))]
+            embeds: [embed('إعدادات البنك', '**قناة لوحة البنك العامة:** ' + (channelId ? '<#' + channelId + '>' : 'لم يتم تحديد قناة بعد.') + '\n\nحدد القناة التي ستظهر فيها لوحة البنك العامة فقط. التحويلات والصرف وكشف الحساب لا تُنشر في القناة؛ تظهر تفاصيلها لصاحب الحساب والطرف المعني برسائل خاصة.')],
+            components: [row(button('bank_setup_public_channel', 'تحديد قناة لوحة البنك', ButtonStyle.Primary, '📢'))]
           });
         }
         ensureAccount(db, i.user);
@@ -125,9 +116,9 @@ module.exports = function registerBank(client, deps) {
       if (i.isButton() && i.customId === 'bank_setup_public_channel') {
         if (!isAdmin(i.member)) return i.reply({ content: 'هذا الإعداد مخصص للإدارة.', ephemeral: true });
         const picker = new ChannelSelectMenuBuilder().setCustomId('bank_public_channel_select')
-          .setPlaceholder('اختر قناة لوحة البنك وإعلانات العمليات')
+          .setPlaceholder('اختر قناة لوحة البنك العامة')
           .setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement).setMinValues(1).setMaxValues(1);
-        return i.reply({ ephemeral: true, embeds: [embed('قناة عمليات البنك', 'اختر قناة واحدة لنشر لوحة البنك العامة فقط. تفاصيل التحويلات لا تُنشر في القناة.')], components: [row(picker)] });
+        return i.reply({ ephemeral: true, embeds: [embed('قناة لوحة البنك العامة', 'اختر قناة واحدة لعرض لوحة الدخول العامة فقط. لا تُنشر فيها تفاصيل التحويلات أو الصرف أو الأرصدة.')], components: [row(picker)] });
       }
 
       if (i.isChannelSelectMenu() && i.customId === 'bank_public_channel_select') {
