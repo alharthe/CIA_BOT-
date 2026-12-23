@@ -278,8 +278,8 @@ module.exports = function registerCIAFeatures(client) {
             components: [row(btn('nc_ticket_start', 'بدء طلب جديد', ButtonStyle.Success))]
           };
           else if (kind === 'activation') payload = {
-            embeds: [embed('تفعيل العضوية', 'لإرسال طلب التفعيل، اضغط الزر بالأسفل واملأ البيانات المطلوبة.')],
-            components: [row(btn('activation_apply', label('ticketActivation','طلب تفعيل'), ButtonStyle.Success))]
+            embeds: [embed('NIGHT CITY • التفعيل', 'ابدأ طلب التفعيل، ثم أجب عن أسئلة القوانين سؤالًا واحدًا في كل مرة.')],
+            components: [row(btn('nc_ticket_activation', 'بدء اختبار التفعيل', ButtonStyle.Success))]
           };
           else payload = {
             embeds: [embed('نظام الهويات', 'أنشئ أكثر من هوية، وأدخل رابط صورة قراند داخل النموذج. كل طلب يُرسل للخاص وسجل الإدارة، ولا تصبح الهوية سارية إلا بعد اعتمادها.')],
