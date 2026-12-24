@@ -914,6 +914,7 @@ if (i.isModalSubmit()) {
           if (!/^\d{1,3}$/.test(age) || Number(age)<1 || Number(age)>120) return i.reply({content:'Age must be a valid number.',ephemeral:true});
           const latinOnly = /^[\p{Script=Latin}\p{N}\p{P}\p{Zs}]+$/u;
           if (!latinOnly.test(name) || !latinOnly.test(family)) return i.reply({content:'اكتب الاسم وبيانات العائلة باللغة الإنجليزية فقط حتى تظهر بطاقة الهوية بالإنجليزية بالكامل.',ephemeral:true});
+          if (!/^\d{2}\/\d{2}\/\d{4}$/.test(birthDate)) return i.reply({content:'أدخل تاريخ الميلاد بالأرقام الإنجليزية بهذا الشكل: 15/08/2000.',ephemeral:true});
 
           if (!worldPortraitUrl(portraitUrl)) return i.reply({content:'Invalid image URL. Use a direct HTTPS image URL from cdn.discordapp.com or media.discordapp.net.',ephemeral:true});
           await i.deferReply({ephemeral:true});
