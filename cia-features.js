@@ -911,7 +911,7 @@ if (i.isModalSubmit()) {
         const id=i.customId;
         if (id==='world_identity_modal') {
           const name=i.fields.getTextInputValue('full_name').trim(), age=i.fields.getTextInputValue('age').trim(), family=i.fields.getTextInputValue('family').trim(), birthField=i.fields.fields.get('birth_date')||i.fields.fields.get('birth_city'), birthDate=(birthField?.value||'').trim(), portraitUrl=i.fields.getTextInputValue('portrait_url').trim();
-          if (!/^\d{1,3}$/.test(age) || Number(age)<1 || Number(age)>120) return i.reply({content:'Age must be a valid number.',ephemeral:true});
+          if (!/^\d{1,3}$/.test(age) || Number(age)<1 || Number(age)>120) return i.reply({content:'أدخل العمر بالأرقام الإنجليزية فقط، مثل: 14.',ephemeral:true});
           const latinOnly = /^[\p{Script=Latin}\p{N}\p{P}\p{Zs}]+$/u;
           if (!latinOnly.test(name) || !latinOnly.test(family)) return i.reply({content:'اكتب الاسم وبيانات العائلة باللغة الإنجليزية فقط حتى تظهر بطاقة الهوية بالإنجليزية بالكامل.',ephemeral:true});
           if (!/^\d{2}\/\d{2}\/\d{4}$/.test(birthDate)) return i.reply({content:'أدخل تاريخ الميلاد بالأرقام الإنجليزية بهذا الشكل: 15/08/2000.',ephemeral:true});
