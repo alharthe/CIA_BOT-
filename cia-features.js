@@ -158,13 +158,13 @@ module.exports = function registerCIAFeatures(client) {
         if (id === 'activation_apply') return openTicket(i, 'activation');
 
         if (id === 'identity_create') {
-          const m = new ModalBuilder().setCustomId('world_identity_modal').setTitle('C.I.A Identity Application');
+          const m = new ModalBuilder().setCustomId('world_identity_modal').setTitle('طلب إصدار هوية');
           m.addComponents(
-            worldRow(worldInput('full_name','Full Legal Name',TextInputStyle.Short,true,80)),
-            worldRow(worldInput('age','Age',TextInputStyle.Short,true,3)),
-            worldRow(worldInput('family','Family / Household',TextInputStyle.Short,true,80)),
-            worldRow(worldInput('birth_date','Date of Birth (DD/MM/YYYY)',TextInputStyle.Short,true,20,'Example: 15/08/2000')),
-            worldRow(worldInput('portrait_url','Portrait Image URL',TextInputStyle.Short,true,200,'Paste a direct HTTPS image URL'))
+            worldRow(worldInput('full_name','الاسم الكامل (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter your full name in English')),
+            worldRow(worldInput('age','العمر',TextInputStyle.Short,true,3)),
+            worldRow(worldInput('family','بيانات العائلة (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter family details in English')),
+            worldRow(worldInput('birth_date','تاريخ الميلاد',TextInputStyle.Short,true,20,'مثال: 15/08/2000')),
+            worldRow(worldInput('portrait_url','رابط الصورة',TextInputStyle.Short,true,200,'ضع رابط صورة مباشر من Discord'))
           );
           return i.showModal(m);
         }
@@ -518,14 +518,13 @@ module.exports = function registerCIAFeatures(client) {
       const y = 300 + index * (isIdentity ? 58 : 104);
       const rawValue = String(value ?? '—');
       const text = esc(rawValue);
-      const hasArabic = /[\\u0600-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF]/.test(rawValue);
-      const valueX = hasArabic ? 1135 : 510;
-      const valueAnchor = hasArabic ? 'end' : 'start';
-      const valueDirection = hasArabic ? 'rtl' : 'ltr';
+      const valueX = 510;
+      const valueAnchor = 'start';
+      const valueDirection = 'ltr';
       const fontSize = isName ? 28 : 27;
       const fitText = rawValue.length > 28 ? ' textLength="625" lengthAdjust="spacingAndGlyphs"' : '';
       return '<text x="510" y="' + y + '" text-anchor="start" direction="ltr" unicode-bidi="embed" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" letter-spacing="1.5" fill="#e2c477">' + esc(label) + '</text>' +
-        '<text x="' + valueX + '" y="' + (y + 38) + '" text-anchor="' + valueAnchor + '" direction="' + valueDirection + '" unicode-bidi="embed" font-family="Noto Sans Arabic, DejaVu Sans, Arial, sans-serif" font-size="' + fontSize + '" font-weight="bold" fill="#ffffff"' + fitText + '>' + text + '</text>' +
+        '<text x="' + valueX + '" y="' + (y + 38) + '" text-anchor="' + valueAnchor + '" direction="' + valueDirection + '" unicode-bidi="embed" font-family="Arial, Helvetica, sans-serif" font-size="' + fontSize + '" font-weight="bold" fill="#ffffff"' + fitText + '>' + text + '</text>' +
         '<path d="M510 ' + (y + 52) + ' H1135" stroke="#51452c" stroke-width="1.5"/>';
     }).join('');
     const svg = Buffer.from(
@@ -697,8 +696,8 @@ module.exports = function registerCIAFeatures(client) {
             ]});
         }
         if (id === 'world_identity_create') {
-          const m = new ModalBuilder().setCustomId('world_identity_modal').setTitle('C.I.A Identity Application');
-          m.addComponents(worldRow(worldInput('full_name','Full Legal Name',TextInputStyle.Short,true,80)),worldRow(worldInput('age','Age',TextInputStyle.Short,true,3)),worldRow(worldInput('family','Family / Household',TextInputStyle.Short,true,80)),worldRow(worldInput('birth_city','City of Birth',TextInputStyle.Short,true,50)),worldRow(worldInput('portrait_url','Portrait Image URL (Discord CDN)',TextInputStyle.Short,true,200,'https://cdn.discordapp.com/...')));
+          const m = new ModalBuilder().setCustomId('world_identity_modal').setTitle('طلب إصدار هوية');
+          m.addComponents(worldRow(worldInput('full_name','الاسم الكامل (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter your full name in English')),worldRow(worldInput('age','العمر',TextInputStyle.Short,true,3)),worldRow(worldInput('family','بيانات العائلة (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter family details in English')),worldRow(worldInput('birth_city','City of Birth',TextInputStyle.Short,true,50)),worldRow(worldInput('portrait_url','Portrait Image URL (Discord CDN)',TextInputStyle.Short,true,200,'https://cdn.discordapp.com/...')));
           return i.showModal(m);
         }
         if (id === 'world_identity_view') {
@@ -913,6 +912,8 @@ if (i.isModalSubmit()) {
         if (id==='world_identity_modal') {
           const name=i.fields.getTextInputValue('full_name').trim(), age=i.fields.getTextInputValue('age').trim(), family=i.fields.getTextInputValue('family').trim(), birthField=i.fields.fields.get('birth_date')||i.fields.fields.get('birth_city'), birthDate=(birthField?.value||'').trim(), portraitUrl=i.fields.getTextInputValue('portrait_url').trim();
           if (!/^\d{1,3}$/.test(age) || Number(age)<1 || Number(age)>120) return i.reply({content:'Age must be a valid number.',ephemeral:true});
+          const latinOnly = /^[\p{Script=Latin}\p{N}\p{P}\p{Zs}]+$/u;
+          if (!latinOnly.test(name) || !latinOnly.test(family)) return i.reply({content:'اكتب الاسم وبيانات العائلة باللغة الإنجليزية فقط حتى تظهر بطاقة الهوية بالإنجليزية بالكامل.',ephemeral:true});
 
           if (!worldPortraitUrl(portraitUrl)) return i.reply({content:'Invalid image URL. Use a direct HTTPS image URL from cdn.discordapp.com or media.discordapp.net.',ephemeral:true});
           await i.deferReply({ephemeral:true});
@@ -932,13 +933,13 @@ if (i.isModalSubmit()) {
           const number=worldId('NC-','identity',6), crypto=require('node:crypto'), fingerprint='FP-'+crypto.randomBytes(5).toString('hex').toUpperCase(), requestId=worldId('REQ-','request',6);
           const identity={number,fingerprint,name,age,family,birthDate,portraitUrl,active:true,createdAt:new Date().toISOString()};
           const png=await renderCIACard(buffer,identity,'identity');
-          const reviewEmbed=worldEmbed('NEW IDENTITY APPLICATION — PERSONNEL RECORDS','**APPLICANT:** <@'+i.user.id+'>\n**REQUEST ID:** '+requestId+'\n**FULL NAME:** '+name+'\n**IDENTITY NUMBER:** '+number+'\n**AGE:** '+age+'\n**FAMILY / HOUSEHOLD:** '+family+'\n**DATE OF BIRTH:** '+birthDate+'\n**STATUS:** PENDING REVIEW',0xC9A227);
+          const reviewEmbed=worldEmbed('طلب هوية جديد — السجل المدني','**مقدم الطلب:** <@'+i.user.id+'>\n**رقم الطلب:** '+requestId+'\n**الاسم الكامل:** '+name+'\n**رقم الهوية:** '+number+'\n**العمر:** '+age+'\n**بيانات العائلة:** '+family+'\n**تاريخ الميلاد:** '+birthDate+'\n**الحالة:** قيد المراجعة',0xC9A227);
           reviewEmbed.setImage('attachment://cia-identity.png');
           const review=await reviewChannel.send({embeds:[reviewEmbed],files:[{attachment:png,name:'cia-identity.png'}],components:[worldReviewButtons(requestId)]});
           world.requests[requestId]={id:requestId,type:'identity',userId:i.user.id,guildId:i.guildId,status:'بانتظار المراجعة',identity,reviewChannelId:reviewChannel.id,reviewMessageId:review.id,portraitUrl,cardUrl:review.attachments.first()?.url||null,createdAt:new Date().toISOString()};
           worldSave(); worldLog(i.user.id,'إرسال طلب هوية للمراجعة',requestId);
           let dmSent=true;
-          try { await i.user.send({content:'This is your C.I.A. identity card preview. Your application is pending administrator approval.',embeds:[worldEmbed('IDENTITY CARD — PREVIEW','**REQUEST ID:** '+requestId+'\n**IDENTITY NUMBER:** '+number+'\n**FULL NAME:** '+name+'\n**STATUS:** PENDING REVIEW',0xC9A227)],files:[{attachment:png,name:'cia-identity-preview.png'}]}); }
+          try { await i.user.send({content:'هذه معاينة بطاقة هويتك. الطلب بانتظار اعتماد الإدارة.',embeds:[worldEmbed('معاينة بطاقة الهوية','**رقم الطلب:** '+requestId+'\n**رقم الهوية:** '+number+'\n**الاسم الكامل:** '+name+'\n**الحالة:** قيد المراجعة',0xC9A227)],files:[{attachment:png,name:'cia-identity-preview.png'}]}); }
           catch { dmSent=false; }
           return i.editReply({content:dmSent?'Your identity card has been created and sent to your DMs. A copy was sent to the review team. It becomes valid after approval.':'Your card was sent to the review team, but I could not DM you. Enable server DMs and contact an administrator.'});
         }
