@@ -76,9 +76,13 @@ module.exports = function registerCIASectorRules(client) {
     }
   }
   function isAdmin(i) {
-    return Boolean(i.memberPermissions?.has(PermissionFlagsBits.Administrator) ||
-      i.member?.permissions?.has(PermissionFlagsBits.Administrator) ||
-      (ADMIN_ROLE_ID && i.member?.roles?.cache?.has(ADMIN_ROLE_ID)));
+    if (i.memberPermissions?.has(PermissionFlagsBits.Administrator) ||
+        i.member?.permissions?.has(PermissionFlagsBits.Administrator)) return true;
+    if (!ADMIN_ROLE_ID || !i.member?.guild?.roles?.cache) return false;
+    const adminRole = i.member.guild.roles.cache.get(ADMIN_ROLE_ID);
+    if (!adminRole) return false;
+    const highestRole = i.member.roles?.highest;
+    return Boolean(highestRole && highestRole.comparePositionTo(adminRole) >= 0);
   }
   function embed(title, body) {
     return createCIAEmbed(title, body, null, 'C.I.A • القوانين واللوائح');
