@@ -144,3 +144,5 @@ Client.prototype.emit = function(eventName, ...args) {
   });
   return true;
 };
+
+module.exports = { wordyCommand };
