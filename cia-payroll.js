@@ -9,8 +9,9 @@ module.exports = function registerPayroll(client, deps) {
   const MAX_AMOUNT = 100000000;
   const pendingRoleRates = new Map();
   const money = n => Number(n || 0).toLocaleString('en-US') + ' ريال سعودي (SAR)';
-  const embed = (title, description, color = 0xC9A227) =>
-    new EmbedBuilder().setColor(color).setTitle(title).setDescription(description).setTimestamp();
+  const embed = (title, description) =>
+    new EmbedBuilder().setColor('#242428').setAuthor({ name: 'NIGHT CITY RP • COMMAND CENTER' })
+      .setTitle(title).setDescription(description).setFooter({ text: 'NIGHT CITY RP • SECURE SYSTEM' }).setTimestamp();
   const row = (...items) => new ActionRowBuilder().addComponents(...items);
   const btn = (id, label, style = ButtonStyle.Secondary) =>
     new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style);
