@@ -4,8 +4,8 @@
   "description": "C.I.A roleplay administration bot",
   "main": "index.js",
   "scripts": {
-    "start": "npm run check && node index.js",
-    "check": "node --check cia-theme.js && node --check index.js && node --check cia-features.js && node --check nightcity-tickets.js && node --check cia-rules.js && node --check cia-trips.js && node --check cia-bank.js && node --check cia-payroll.js"
+    "start": "npm run check && node -r ./wordy-access.js index.js",
+    "check": "node --check wordy-access.js && node --check cia-theme.js && node --check index.js && node --check cia-features.js && node --check nightcity-tickets.js && node --check cia-rules.js && node --check cia-trips.js && node --check cia-bank.js && node --check cia-payroll.js"
   },
   "engines": {
     "node": ">=20"
