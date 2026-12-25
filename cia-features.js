@@ -10,7 +10,6 @@ const {
 
 module.exports = function registerCIAFeatures(client) {
   const FILE = process.env.CIA_FEATURES_FILE || path.join(process.env.RAILWAY_PROJECT_ID ? '/data' : path.join(__dirname, 'data'), 'cia-features.json');
-  const ADMIN_ROLE_ID = process.env.ADMIN_ROLE_ID || '';
   const blank = () => ({ tickets: {}, ticketCounter: 0, accessRoles: {}, activations: [], identities: {}, identityResetVersion: 0, summons: [], welcome: {} });
   let data = blank();
 
@@ -42,11 +41,7 @@ module.exports = function registerCIAFeatures(client) {
     return saveQueue;
   }
   function admin(i) {
-    if (!ADMIN_ROLE_ID || !i.member?.guild?.roles?.cache) return false;
-    const adminRole = i.member.guild.roles.cache.get(ADMIN_ROLE_ID);
-    if (!adminRole) return false;
-    const highestRole = i.member.roles?.highest;
-    return Boolean(highestRole && highestRole.comparePositionTo(adminRole) >= 0);
+    return Boolean(i.memberPermissions?.has(PermissionFlagsBits.Administrator));
   }
   const ACCESS_LABELS = { tickets:'إدارة التذاكر', activation:'التفعيل وقبول/رفض الطلبات', identityView:'مشاهدة سجلات الهويات', identityApprove:'قبول الهويات', identityReject:'رفض الهويات', nicknames:'تغيير أسماء الأعضاء' };
   function accessRoles(guildId, key) { return data.accessRoles?.[guildId]?.[key] || []; }
@@ -90,7 +85,6 @@ module.exports = function registerCIAFeatures(client) {
       { id: i.guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
       { id: i.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles] }
     ];
-    if (ADMIN_ROLE_ID && i.guild.roles.cache.has(ADMIN_ROLE_ID)) overwrites.push({ id: ADMIN_ROLE_ID, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] });
     for (const roleId of accessRoles(i.guild.id, activation ? 'activation' : 'tickets')) if (i.guild.roles.cache.has(roleId)) overwrites.push({id:roleId,allow:[PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ReadMessageHistory]});
     const ch = await i.guild.channels.create({
       name: 'tickets.' + ticketNumber,
