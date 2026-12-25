@@ -38,8 +38,6 @@ module.exports = function registerCIATrips(client) {
     return saveQueue;
   }
   function isAdmin(i) {
-    if (i.memberPermissions?.has(PermissionFlagsBits.Administrator) ||
-        i.member?.permissions?.has(PermissionFlagsBits.Administrator)) return true;
     const adminRoleId = process.env.ADMIN_ROLE_ID || '';
     if (!adminRoleId || !i.member?.guild?.roles?.cache) return false;
     const adminRole = i.member.guild.roles.cache.get(adminRoleId);
