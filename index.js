@@ -481,6 +481,8 @@ const commands = [
     .addSubcommand(s => s.setName('list').setDescription('عرض مجموعات الرتب'))
     .addSubcommand(s => s.setName('delete').setDescription('حذف مجموعة رتب').addStringOption(o => o.setName('name').setDescription('اسم المجموعة').setRequired(true)))
 ];
+commands.push(require('./wordy-access').wordyCommand);
+
 const rest = new REST({ version: '10' }).setToken(TOKEN);
 
 async function registerCommands() {
