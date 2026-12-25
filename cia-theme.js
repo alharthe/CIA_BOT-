@@ -6,7 +6,7 @@ const DATA_FILE = process.env.DATA_FILE || path.join(
   process.env.RAILWAY_PROJECT_ID ? '/data' : path.join(__dirname, 'data'),
   'cia-data.json'
 );
-const BRAND = 'C E N T R A L   I N T E L L I G E N C E   A G E N C Y';
+const BRAND = 'N I G H T   C I T Y   R P';
 
 function readSettings() {
   try {
@@ -19,21 +19,15 @@ function readSettings() {
 
 function createCIAEmbed(title, description, settingsOverride, footerText) {
   const settings = settingsOverride || readSettings();
-  const color = /^#[0-9A-Fa-f]{6}$/.test(settings.panelColor || '')
-    ? settings.panelColor
-    : '#C9A227';
-  const glow = settings.glow !== false;
-  const heading = (glow ? '✦  ' : '') + String(title || 'C.I.A').slice(0, 240) + (glow ? '  ✦' : '');
-  const body = '━━━━━━━━━━━━━━━━━━━━\n' +
-    String(description || ' ').slice(0, 3900) +
-    '\n\n**C.I.A  /  OPERATIONS CONSOLE**';
+  const heading = String(title || 'NIGHT CITY RP').slice(0, 240);
+  const body = String(description || ' ').slice(0, 3900);
 
   const embed = new EmbedBuilder()
-    .setColor(color)
+    .setColor('#242428')
     .setAuthor({ name: BRAND })
     .setTitle(heading)
     .setDescription(body)
-    .setFooter({ text: footerText || 'CENTRAL INTELLIGENCE AGENCY  •  SECURE COMMAND INTERFACE' })
+    .setFooter({ text: footerText || 'NIGHT CITY RP • COMMAND CENTER' })
     .setTimestamp();
 
   if (typeof settings.panelImage === 'string' && /^https:\/\//i.test(settings.panelImage)) {
