@@ -481,7 +481,6 @@ const commands = [
     .addSubcommand(s => s.setName('list').setDescription('عرض مجموعات الرتب'))
     .addSubcommand(s => s.setName('delete').setDescription('حذف مجموعة رتب').addStringOption(o => o.setName('name').setDescription('اسم المجموعة').setRequired(true)))
 ];
-commands.push(require('./wordy-access').wordyCommand);
 
 const rest = new REST({ version: '10' }).setToken(TOKEN);
 
@@ -493,7 +492,6 @@ async function registerCommands() {
   const returnedNames = Array.isArray(registered) ? registered.map(command => '/' + command.name) : [];
   console.log((process.env.GUILD_ID ? 'Registered guild commands for ' + process.env.GUILD_ID + ': ' : 'Registered global commands: ') + commands.map(c => '/' + c.name).join(', '));
   console.log('[command-sync] Discord API returned ' + returnedNames.length + ' commands: ' + returnedNames.join(', '));
-  if (!returnedNames.includes('/wordy')) console.error('[command-sync] WARNING: Discord API response does not contain /wordy.');
 }
 
 client.once('clientReady', () => console.log('C.I.A BOT online as ' + client.user.tag));
