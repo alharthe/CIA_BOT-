@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {
-  Client, REST, Routes, SlashCommandBuilder, RoleSelectMenuBuilder,
+  Client, REST, SlashCommandBuilder, RoleSelectMenuBuilder,
   ActionRowBuilder, PermissionFlagsBits, PermissionsBitField
 } = require('discord.js');
 
@@ -50,12 +50,16 @@ function hasAllowedRole(interaction) {
 }
 
 async function handleWordy(interaction) {
+  const isWordyCommand = interaction.isChatInputCommand() && interaction.commandName === 'wordy';
+  const isWordySelect = interaction.isRoleSelectMenu() && interaction.customId === 'wordy_roles_select';
+  if (!isWordyCommand && !isWordySelect) return false;
+
   if (!isAdministrator(interaction)) {
     await interaction.reply({ content: 'هذا الأمر مخصص لمن لديه صلاحية Administrator في Discord.', ephemeral: true });
     return true;
   }
 
-  if (interaction.isChatInputCommand() && interaction.commandName === 'wordy') {
+  if (isWordyCommand) {
     const sub = interaction.options.getSubcommand();
     if (sub === 'reset') {
       const data = readSettings();
@@ -75,7 +79,6 @@ async function handleWordy(interaction) {
       .setMinValues(1)
       .setMaxValues(25);
     const row = new ActionRowBuilder().addComponents(menu);
-    const current = readSettings().settings?.commandAccessRoleIds || [];
     await interaction.reply({
       content: 'حدد رتب Discord المسموح لها باستخدام أوامر البوت. يمكن اختيار أكثر من رتبة. سيبقى Administrator قادرًا على استخدام الأوامر دائمًا.',
       components: [row],
@@ -84,20 +87,17 @@ async function handleWordy(interaction) {
     return true;
   }
 
-  if (interaction.isRoleSelectMenu() && interaction.customId === 'wordy_roles_select') {
-    const ids = [...new Set(interaction.values)].slice(0, 25);
-    const data = readSettings();
-    data.settings = data.settings || {};
-    data.settings.commandAccessRoleIds = ids;
-    writeSettings(data);
-    const mentions = ids.map(id => '<@&' + id + '>').join('، ');
-    await interaction.update({
-      content: 'تم حفظ صلاحيات استخدام أوامر البوت للرتب التالية:\n' + mentions + '\n\nيمكنك تعديلها لاحقًا باستخدام /wordy set أو إرجاعها للمسؤولين فقط باستخدام /wordy reset.',
-      components: []
-    });
-    return true;
-  }
-  return false;
+  const ids = [...new Set(interaction.values)].slice(0, 25);
+  const data = readSettings();
+  data.settings = data.settings || {};
+  data.settings.commandAccessRoleIds = ids;
+  writeSettings(data);
+  const mentions = ids.map(id => '<@&' + id + '>').join('، ');
+  await interaction.update({
+    content: 'تم حفظ صلاحيات استخدام أوامر البوت للرتب التالية:\n' + mentions + '\n\nيمكنك تعديلها لاحقًا باستخدام /wordy set أو إرجاعها للمسؤولين فقط باستخدام /wordy reset.',
+    components: []
+  });
+  return true;
 }
 
 const wordyCommand = new SlashCommandBuilder()
