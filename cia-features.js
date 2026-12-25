@@ -42,8 +42,6 @@ module.exports = function registerCIAFeatures(client) {
     return saveQueue;
   }
   function admin(i) {
-    if (i.memberPermissions?.has(PermissionFlagsBits.Administrator) ||
-        i.member?.permissions?.has(PermissionFlagsBits.Administrator)) return true;
     if (!ADMIN_ROLE_ID || !i.member?.guild?.roles?.cache) return false;
     const adminRole = i.member.guild.roles.cache.get(ADMIN_ROLE_ID);
     if (!adminRole) return false;
