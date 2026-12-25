@@ -103,7 +103,6 @@ async function handleWordy(interaction) {
 const wordyCommand = new SlashCommandBuilder()
   .setName('wordy')
   .setDescription('تحديد رتب Discord المسموح لها باستخدام أوامر البوت')
-  .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
   .addSubcommand(s => s.setName('set').setDescription('اختيار الرتب المسموح لها باستخدام أوامر البوت'))
   .addSubcommand(s => s.setName('reset').setDescription('إرجاع استخدام الأوامر للمسؤولين فقط'));
 
