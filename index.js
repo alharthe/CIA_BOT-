@@ -137,8 +137,12 @@ function canOpenControlPanel(member) {
 }
 
 function isAdmin(member) {
-  return Boolean(member?.permissions?.has(PermissionFlagsBits.Administrator) ||
-    (ADMIN_ROLE_ID && member?.roles?.cache?.has(ADMIN_ROLE_ID)));
+  if (member?.permissions?.has(PermissionFlagsBits.Administrator)) return true;
+  if (!ADMIN_ROLE_ID || !member?.guild?.roles?.cache) return false;
+  const adminRole = member.guild.roles.cache.get(ADMIN_ROLE_ID);
+  if (!adminRole) return false;
+  const highestRole = member.roles?.highest;
+  return Boolean(highestRole && highestRole.comparePositionTo(adminRole) >= 0);
 }
 function panelEmbed(title, description) {
   return createCIAEmbed(title, description, db.settings);
