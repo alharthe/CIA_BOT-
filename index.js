@@ -137,7 +137,6 @@ function canOpenControlPanel(member) {
 }
 
 function isAdmin(member) {
-  if (member?.permissions?.has(PermissionFlagsBits.Administrator)) return true;
   if (!ADMIN_ROLE_ID || !member?.guild?.roles?.cache) return false;
   const adminRole = member.guild.roles.cache.get(ADMIN_ROLE_ID);
   if (!adminRole) return false;
