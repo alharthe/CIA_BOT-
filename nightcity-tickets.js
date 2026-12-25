@@ -47,7 +47,7 @@ module.exports = function registerNightCityTickets(client) {
     ]}
   };
   function embed(title, description, color) {
-    return new EmbedBuilder().setColor(color || 0xC9A227).setAuthor({ name: 'NIGHT CITY RP • TICKET CENTER' })
+    return new EmbedBuilder().setColor('#242428').setAuthor({ name: 'NIGHT CITY RP • TICKET CENTER' })
       .setTitle(title).setDescription(description).setFooter({ text: 'NIGHT CITY RP • SECURE SUPPORT SYSTEM' }).setTimestamp();
   }
   function row(...items) { return new ActionRowBuilder().addComponents(...items); }
