@@ -279,7 +279,7 @@ module.exports = function registerCIAFeatures(client) {
           };
           else payload = {
             embeds: [embed('نظام الهويات', 'أنشئ أكثر من هوية، وأدخل رابط صورة قراند داخل النموذج. كل طلب يُرسل للخاص وسجل الإدارة، ولا تصبح الهوية سارية إلا بعد اعتمادها.')],
-            components: [row(new StringSelectMenuBuilder().setCustomId('world_identity_more').setPlaceholder('\u200b').setMinValues(1).setMaxValues(1).addOptions([{label:'إنشاء هوية',value:'create',description:'تقديم طلب إصدار هوية جديدة'},{label:'هوياتي والبطاقات الوظيفية',value:'view',description:'عرض الهوية والرخص والبطاقات الوظيفية'}]))]
+            components: [row(new StringSelectMenuBuilder().setCustomId('world_identity_more').setPlaceholder('المزيد').setMinValues(1).setMaxValues(1).addOptions([{label:'إنشاء هوية',value:'create',description:'تقديم طلب إصدار هوية جديدة'},{label:'هوياتي والبطاقات الوظيفية',value:'view',description:'عرض الهوية والرخص والبطاقات الوظيفية'}]))]
           };
           await i.deferReply({ephemeral:true});
           await channel.send(payload);
