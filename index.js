@@ -263,7 +263,7 @@ function groupedDashboardPayload(group) {
   const config = definitions[group];
   const menu = new StringSelectMenuBuilder()
     .setCustomId('cia_group_action_select_' + group)
-    .setPlaceholder('\u200b')
+    .setPlaceholder('المزيد')
     .addOptions(config.actions.map(([id,label]) => ({
       label: label.slice(0,100),
       value: id,
@@ -284,7 +284,7 @@ function identityDashboardPayload() {
       {name:'الخدمات',value:'الهويات • البطاقات • الرخص • المراجعة • السجلات • الخدمات المدنية',inline:false}
     );
   const actionMenu=new StringSelectMenuBuilder().setCustomId('cia_action_select')
-    .setPlaceholder('\u200b')
+    .setPlaceholder('المزيد')
     .addOptions(actions.map(([id,label])=>{
       const visual=ACTION_VISUALS[id]||['▪️',ButtonStyle.Secondary];
       return {label:label.slice(0,100),value:id,emoji:visual[0]};
@@ -297,13 +297,13 @@ function sectionDashboardPayload(key) {
   const embed = panelEmbed(section?.label || 'القسم', section?.description || '')
     .addFields({ name:'الأوامر المتاحة', value: String(actions.length) + ' أمر — اختر الأمر أدناه.', inline:false });
   const actionMenu = new StringSelectMenuBuilder().setCustomId('cia_action_select')
-    .setPlaceholder('\u200b')
+    .setPlaceholder('المزيد')
     .addOptions(actions.map(([id,label]) => {
       const visual = ACTION_VISUALS[id] || ['▪️',ButtonStyle.Secondary];
       return { label: label.slice(0,100), value:id, emoji:visual[0] };
     }));
   const sectionMenu = new StringSelectMenuBuilder().setCustomId('cia_main_section_select')
-    .setPlaceholder('\u200b')
+    .setPlaceholder('المزيد')
     .addOptions(CONTROL_SECTIONS.map(item => ({label:item.label,value:item.key,default:item.key===key})));
   return { embeds:[embed], components:[
     ...(actions.length ? [row(actionMenu)] : []),
