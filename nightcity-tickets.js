@@ -8,7 +8,6 @@ const {
 
 module.exports = function registerNightCityTickets(client) {
   const FILE = process.env.NIGHTCITY_TICKETS_FILE || path.join(process.env.RAILWAY_PROJECT_ID ? '/data' : path.join(__dirname, 'data'), 'nightcity-tickets.json');
-  const ADMIN_ROLE_ID = process.env.ADMIN_ROLE_ID || '';
   const blank = () => ({ tickets: {}, counter: 0, access: {}, ratings: [], archived: [], designs: {}, threadParents: {}, ticketCategories: {}, activationPanels: {} });
   let db = blank();
   const pending = new Map();
@@ -54,11 +53,7 @@ module.exports = function registerNightCityTickets(client) {
   function row(...items) { return new ActionRowBuilder().addComponents(...items); }
   function button(id, text, style) { return new ButtonBuilder().setCustomId(id).setLabel(text).setStyle(style || ButtonStyle.Secondary); }
   function isAdmin(i) {
-    if (!ADMIN_ROLE_ID || !i.member?.guild?.roles?.cache) return false;
-    const adminRole = i.member.guild.roles.cache.get(ADMIN_ROLE_ID);
-    if (!adminRole) return false;
-    const highestRole = i.member.roles?.highest;
-    return Boolean(highestRole && highestRole.comparePositionTo(adminRole) >= 0);
+    return Boolean(i.memberPermissions?.has(PermissionFlagsBits.Administrator));
   }
   function hasAccess(i, key) {
     return isAdmin(i) || (db.access[i.guildId]?.[key] || []).some(id => i.member?.roles?.cache?.has(id));
@@ -115,7 +110,6 @@ module.exports = function registerNightCityTickets(client) {
       {id:client.user.id,allow:[...staffAllow,PermissionFlagsBits.ManageChannels,PermissionFlagsBits.ManageMessages]},
       ...roleIds.map(id=>({id,allow:staffAllow}))
     ];
-    if(ADMIN_ROLE_ID&&guild.roles.cache.has(ADMIN_ROLE_ID)&&!roleIds.includes(ADMIN_ROLE_ID))permissionOverwrites.push({id:ADMIN_ROLE_ID,allow:staffAllow});
     if(reportedId)permissionOverwrites.push({id:reportedId,deny:[PermissionFlagsBits.ViewChannel]});
     const channel=await guild.channels.create({name:channelName,type:ChannelType.GuildText,parent:category.id,permissionOverwrites,reason:'NIGHT CITY RP private ticket '+number});
     const ticket={id:'NC-'+number,number,guildId:guild.id,channelId:channel.id,ownerId:state.userId,type:state.type,status:'مفتوحة',claimedBy:null,transferredTo:null,decision:'قيد المراجعة',answers:state.answers,createdAt:state.startedAt,openedAt:new Date().toISOString(),closedAt:null,closedBy:null,rating:null,...(state.type==='activation'?{activationStage:'waiting_start',activationIndex:0}:state.draft?{questionStage:'waiting_start'}:{})};
