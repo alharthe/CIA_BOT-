@@ -489,8 +489,11 @@ async function registerCommands() {
   const route = process.env.GUILD_ID
     ? Routes.applicationGuildCommands(CLIENT_ID, process.env.GUILD_ID)
     : Routes.applicationCommands(CLIENT_ID);
-  await rest.put(route, { body: commands.map(c => c.toJSON()) });
+  const registered = await rest.put(route, { body: commands.map(c => c.toJSON()) });
+  const returnedNames = Array.isArray(registered) ? registered.map(command => '/' + command.name) : [];
   console.log((process.env.GUILD_ID ? 'Registered guild commands for ' + process.env.GUILD_ID + ': ' : 'Registered global commands: ') + commands.map(c => '/' + c.name).join(', '));
+  console.log('[command-sync] Discord API returned ' + returnedNames.length + ' commands: ' + returnedNames.join(', '));
+  if (!returnedNames.includes('/wordy')) console.error('[command-sync] WARNING: Discord API response does not contain /wordy.');
 }
 
 client.once('clientReady', () => console.log('C.I.A BOT online as ' + client.user.tag));
