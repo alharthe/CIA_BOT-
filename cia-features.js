@@ -584,8 +584,11 @@ module.exports = function registerCIAFeatures(client) {
       const png=await renderCIACard(buffer,req.identity,'identity');
       const reviewEmbed=worldEmbed('NEW IDENTITY APPLICATION — PERSONNEL RECORDS','**APPLICANT:** <@'+req.userId+'>\n**REQUEST ID:** '+req.id+'\n**FULL NAME:** '+req.identity.name+'\n**IDENTITY NUMBER:** '+req.identity.number+'\n**AGE:** '+req.identity.age+'\n**FAMILY / HOUSEHOLD:** '+req.identity.family+'\n**STATUS:** PENDING REVIEW',0xC9A227);
       reviewEmbed.setImage('attachment://cia-identity.png');
-      const review=await reviewChannel.send({embeds:[reviewEmbed],files:[{attachment:png,name:'cia-identity.png'}],components:[worldReviewButtons(req.id)]});
-      req.status='بانتظار المراجعة'; req.reviewChannelId=reviewChannel.id; req.reviewMessageId=review.id; req.portraitUrl=file.url; req.cardUrl=review.attachments.first()?.url||null;
+      const portraitExt=meta.format==='jpeg'?'jpg':meta.format;
+      const review=await reviewChannel.send({embeds:[reviewEmbed],files:[{attachment:png,name:'cia-identity.png'},{attachment:buffer,name:'identity-portrait.'+portraitExt}],components:[worldReviewButtons(req.id)]});
+      const savedPortrait=review.attachments.find(a=>a.name?.startsWith('identity-portrait.'));
+      if (savedPortrait?.url) req.identity.portraitUrl=savedPortrait.url;
+      req.status='بانتظار المراجعة'; req.reviewChannelId=reviewChannel.id; req.reviewMessageId=review.id; req.portraitUrl=req.identity.portraitUrl; req.cardUrl=review.attachments.find(a=>a.name==='cia-identity.png')?.url||null;
       worldSave(); worldLog(message.author.id,'إرسال طلب هوية للمراجعة',req.id);
       pendingWorldPhotos.delete(message.author.id);
       return message.reply('تم إرسال نسخة الهوية إلى سجل الإدارة. لن تصبح سارية إلا بعد القبول.');
@@ -1002,8 +1005,11 @@ if (i.isModalSubmit()) {
           const png=await renderCIACard(buffer,identity,'identity');
           const reviewEmbed=worldEmbed('طلب هوية جديد — السجل المدني','**مقدم الطلب:** <@'+i.user.id+'>\n**رقم الطلب:** '+requestId+'\n**الاسم الكامل:** '+name+'\n**رقم الهوية:** '+number+'\n**العمر:** '+age+'\n**بيانات العائلة:** '+family+'\n**تاريخ الميلاد:** '+birthDate+'\n**الحالة:** قيد المراجعة',0xC9A227);
           reviewEmbed.setImage('attachment://cia-identity.png');
-          const review=await reviewChannel.send({embeds:[reviewEmbed],files:[{attachment:png,name:'cia-identity.png'}],components:[worldReviewButtons(requestId)]});
-          world.requests[requestId]={id:requestId,type:'identity',userId:i.user.id,guildId:i.guildId,status:'بانتظار المراجعة',identity,reviewChannelId:reviewChannel.id,reviewMessageId:review.id,portraitUrl,cardUrl:review.attachments.first()?.url||null,createdAt:new Date().toISOString()};
+          const portraitExt=meta.format==='jpeg'?'jpg':meta.format;
+          const review=await reviewChannel.send({embeds:[reviewEmbed],files:[{attachment:png,name:'cia-identity.png'},{attachment:buffer,name:'identity-portrait.'+portraitExt}],components:[worldReviewButtons(requestId)]});
+          const savedPortrait=review.attachments.find(a=>a.name?.startsWith('identity-portrait.'));
+          if (savedPortrait?.url) identity.portraitUrl=savedPortrait.url;
+          world.requests[requestId]={id:requestId,type:'identity',userId:i.user.id,guildId:i.guildId,status:'بانتظار المراجعة',identity,reviewChannelId:reviewChannel.id,reviewMessageId:review.id,portraitUrl:identity.portraitUrl,cardUrl:review.attachments.find(a=>a.name==='cia-identity.png')?.url||null,createdAt:new Date().toISOString()};
           worldSave(); worldLog(i.user.id,'إرسال طلب هوية للمراجعة',requestId);
           let dmSent=true;
           try { await i.user.send({content:'هذه معاينة بطاقة هويتك. الطلب بانتظار اعتماد الإدارة.',embeds:[worldEmbed('معاينة بطاقة الهوية','**رقم الطلب:** '+requestId+'\n**رقم الهوية:** '+number+'\n**الاسم الكامل:** '+name+'\n**الحالة:** قيد المراجعة',0xC9A227)],files:[{attachment:png,name:'cia-identity-preview.png'}]}); }
