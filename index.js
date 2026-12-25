@@ -5,14 +5,13 @@ const {
   Client, GatewayIntentBits, REST, Routes, SlashCommandBuilder,
   EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle,
   ModalBuilder, TextInputBuilder, TextInputStyle, StringSelectMenuBuilder, ChannelSelectMenuBuilder, RoleSelectMenuBuilder,
-  PermissionFlagsBits, ChannelType
+  PermissionFlagsBits, PermissionsBitField, ChannelType
 } = require('discord.js');
 const { createCIAEmbed } = require('./cia-theme');
 
 const TOKEN = process.env.DISCORD_TOKEN;
 const CLIENT_ID = process.env.CLIENT_ID;
 const GUILD_ID = process.env.GUILD_ID;
-const ADMIN_ROLE_ID = process.env.ADMIN_ROLE_ID || '';
 const DATA_FILE = process.env.DATA_FILE || path.join(process.env.RAILWAY_PROJECT_ID ? '/data' : path.join(__dirname, 'data'), 'cia-data.json');
 
 if (!TOKEN || !CLIENT_ID) {
@@ -137,11 +136,12 @@ function canOpenControlPanel(member) {
 }
 
 function isAdmin(member) {
-  if (!ADMIN_ROLE_ID || !member?.guild?.roles?.cache) return false;
-  const adminRole = member.guild.roles.cache.get(ADMIN_ROLE_ID);
-  if (!adminRole) return false;
-  const highestRole = member.roles?.highest;
-  return Boolean(highestRole && highestRole.comparePositionTo(adminRole) >= 0);
+  const permissions = member?.memberPermissions || member?.permissions;
+  try {
+    return Boolean(permissions && new PermissionsBitField(permissions).has(PermissionFlagsBits.Administrator));
+  } catch {
+    return false;
+  }
 }
 function panelEmbed(title, description) {
   return createCIAEmbed(title, description, db.settings);
