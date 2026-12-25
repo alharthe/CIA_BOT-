@@ -42,9 +42,13 @@ module.exports = function registerCIAFeatures(client) {
     return saveQueue;
   }
   function admin(i) {
-    return Boolean(i.memberPermissions?.has(PermissionFlagsBits.Administrator) ||
-      i.member?.permissions?.has(PermissionFlagsBits.Administrator) ||
-      (ADMIN_ROLE_ID && i.member?.roles?.cache?.has(ADMIN_ROLE_ID)));
+    if (i.memberPermissions?.has(PermissionFlagsBits.Administrator) ||
+        i.member?.permissions?.has(PermissionFlagsBits.Administrator)) return true;
+    if (!ADMIN_ROLE_ID || !i.member?.guild?.roles?.cache) return false;
+    const adminRole = i.member.guild.roles.cache.get(ADMIN_ROLE_ID);
+    if (!adminRole) return false;
+    const highestRole = i.member.roles?.highest;
+    return Boolean(highestRole && highestRole.comparePositionTo(adminRole) >= 0);
   }
   const ACCESS_LABELS = { tickets:'إدارة التذاكر', activation:'التفعيل وقبول/رفض الطلبات', identityView:'مشاهدة سجلات الهويات', identityApprove:'قبول الهويات', identityReject:'رفض الهويات', nicknames:'تغيير أسماء الأعضاء' };
   function accessRoles(guildId, key) { return data.accessRoles?.[guildId]?.[key] || []; }
