@@ -3,7 +3,7 @@ const path = require('node:path');
 const { createCIAEmbed } = require('./cia-theme');
 const {
   EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle,
-  ModalBuilder, TextInputBuilder, TextInputStyle,
+  ModalBuilder, TextInputBuilder, TextInputStyle, FileUploadBuilder, LabelBuilder,
   StringSelectMenuBuilder, ChannelSelectMenuBuilder, RoleSelectMenuBuilder,
   ChannelType, PermissionFlagsBits
 } = require('discord.js');
@@ -159,8 +159,13 @@ module.exports = function registerCIAFeatures(client) {
             worldRow(worldInput('full_name','الاسم الكامل (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter your full name in English')),
             worldRow(worldInput('age','العمر',TextInputStyle.Short,true,3)),
             worldRow(worldInput('family','بيانات العائلة (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter family details in English')),
-            worldRow(worldInput('birth_date','تاريخ الميلاد',TextInputStyle.Short,true,20,'مثال: 15/08/2000')),
-            worldRow(worldInput('portrait_url','رابط الصورة',TextInputStyle.Short,true,200,'ضع رابط صورة مباشر من Discord'))
+            worldRow(worldInput('birth_date','تاريخ الميلاد',TextInputStyle.Short,true,20,'مثال: 15/08/2000'))
+          );
+          m.addLabelComponents(
+            new LabelBuilder()
+              .setLabel('صورة الهوية')
+              .setDescription('اختر صورة مباشرة من ألبوم الصور — PNG أو JPG أو WEBP، بحد أقصى 8MB.')
+              .setFileUploadComponent(new FileUploadBuilder().setCustomId('portrait_file').setMinValues(1).setMaxValues(1).setRequired(true))
           );
           return i.showModal(m);
         }
@@ -969,7 +974,9 @@ module.exports = function registerCIAFeatures(client) {
 if (i.isModalSubmit()) {
         const id=i.customId;
         if (id==='world_identity_modal') {
-          const name=i.fields.getTextInputValue('full_name').trim(), birthInput=i.fields.getTextInputValue('age').trim(), family=i.fields.getTextInputValue('family').trim(), birthCity=i.fields.getTextInputValue('birth_city').trim(), portraitUrl=i.fields.getTextInputValue('portrait_url').trim();
+          const name=i.fields.getTextInputValue('full_name').trim(), birthInput=i.fields.getTextInputValue('age').trim(), family=i.fields.getTextInputValue('family').trim(), birthCity=i.fields.getTextInputValue('birth_date').trim();
+          const uploadedPortrait=i.fields.getUploadedFiles('portrait_file')?.first();
+          const portraitUrl=uploadedPortrait?.url || '';
           let age, birthDate='';
           const dateMatch=birthInput.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
           if (dateMatch) {
@@ -985,17 +992,18 @@ if (i.isModalSubmit()) {
           const latinOnly = /^[\p{Script=Latin}\p{N}\p{P}\p{Zs}]+$/u;
           if (!latinOnly.test(name) || !latinOnly.test(family) || (birthCity && !latinOnly.test(birthCity))) return i.reply({content:'اكتب الاسم وبيانات العائلة ومدينة الميلاد باللغة الإنجليزية فقط حتى تظهر البطاقة بالإنجليزية بالكامل.',ephemeral:true});
 
-          if (!worldPortraitUrl(portraitUrl)) return i.reply({content:'Invalid image URL. Use a direct HTTPS image URL from cdn.discordapp.com or media.discordapp.net.',ephemeral:true});
+          if (!uploadedPortrait || !worldPortraitUrl(portraitUrl)) return i.reply({content:'ارفع صورة الهوية من ألبوم الصور قبل إرسال الطلب.',ephemeral:true});
+          if (uploadedPortrait.size>8*1024*1024 || (uploadedPortrait.contentType && !['image/png','image/jpeg','image/webp'].includes(uploadedPortrait.contentType.toLowerCase()))) return i.reply({content:'الصورة يجب أن تكون PNG أو JPG أو WEBP وبحجم أقل من 8MB.',ephemeral:true});
           await i.deferReply({ephemeral:true});
           const reviewChannel=await worldReviewChannel(i.guild);
           if (!reviewChannel) return i.editReply({content:'The review channel is not configured. Please contact an administrator.'});
           const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),12000);
           let response;
           try { response=await fetch(portraitUrl,{signal:controller.signal}); } finally { clearTimeout(timeout); }
-          if (!response.ok) return i.editReply({content:'Unable to download the image. Make sure the URL is direct and publicly accessible.'});
+          if (!response.ok) return i.editReply({content:'تعذر تحميل الصورة من Discord. حاول رفعها مرة أخرى.'});
           const contentType=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
-          const declaredSize=Number(response.headers.get('content-length')||0);
-          if (!contentType.startsWith('image/') || (declaredSize && declaredSize>8*1024*1024)) return i.editReply({content:'Image must be PNG, JPG, or WEBP and smaller than 8 MB.'});
+          const declaredSize=Number(response.headers.get('content-length')||uploadedPortrait.size||0);
+          if (!['image/png','image/jpeg','image/webp'].includes(contentType) || (declaredSize && declaredSize>8*1024*1024)) return i.editReply({content:'الصورة يجب أن تكون PNG أو JPG أو WEBP وبحجم أقل من 8MB.'});
           const buffer=Buffer.from(await response.arrayBuffer());
           if (!buffer.length || buffer.length>8*1024*1024) return i.editReply({content:'Image is too large. Maximum file size is 8 MB.'});
           const sharp=require('sharp'), meta=await sharp(buffer).metadata();
