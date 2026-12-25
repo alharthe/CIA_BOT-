@@ -499,6 +499,16 @@ client.on('error', error => console.error('Discord client error:', error));
 process.on('unhandledRejection', error => console.error('Unhandled promise rejection:', error));
 
 client.on('interactionCreate', async interaction => {
+  if (interaction.isButton() && interaction.customId === 'identities_more') {
+    return interaction.update({
+      embeds:[panelEmbed('لوحة الهويات','اختر الخدمة المطلوبة من الأزرار التالية.')],
+      components:[
+        row(button('world_identity_create','إنشاء هوية',ButtonStyle.Success,'🪪'),button('world_identity_view','هوياتي',ButtonStyle.Primary,'👤')),
+        row(button('world_license_request','طلب رخصة',ButtonStyle.Primary,'📄'),button('world_license_view','رخصي',ButtonStyle.Secondary,'📋')),
+        row(button('world_card_issue','إصدار بطاقة وظيفية',ButtonStyle.Success,'💳'),button('world_staff_card_view','بطاقتي الوظيفية',ButtonStyle.Secondary,'🪪'))
+      ]
+    });
+  }
   if (interaction.isChatInputCommand() && ['bank', 'bank-settings', 'accounts', 'transfer'].includes(interaction.commandName)) return;
   if (interaction.isStringSelectMenu() && interaction.customId.startsWith('addmoney:')) {
     const [, requesterId, targetId] = interaction.customId.split(':');
@@ -591,12 +601,8 @@ client.on('interactionCreate', async interaction => {
       const panels = {
         identities: {
           title: 'لوحة الهويات',
-          description: 'إنشاء الهوية وعرض هوياتك ومراجعة سجلات الهوية. هذا الأمر خاص بالهويات فقط.',
-          rows: [
-            row(button('world_identity_create','إنشاء هوية',ButtonStyle.Success,'🪪'),button('world_identity_view','هوياتي',ButtonStyle.Primary,'👤')),
-            row(button('world_license_request','طلب رخصة',ButtonStyle.Primary,'📄'),button('world_license_view','رخصي',ButtonStyle.Secondary,'📋')),
-            row(button('world_card_issue','إصدار بطاقة وظيفية',ButtonStyle.Success,'💳'),button('world_staff_card_view','بطاقتي الوظيفية',ButtonStyle.Secondary,'🪪'))
-          ]
+          description: 'إنشاء الهوية وعرض هوياتك والرخص والبطاقات الوظيفية. اضغط «المزيد» لعرض الخدمات.',
+          rows: [row(button('identities_more','المزيد',ButtonStyle.Secondary))]
         },
         'join-requests': {
           title: 'طلبات الانضمام',
