@@ -54,9 +54,13 @@ module.exports = function registerNightCityTickets(client) {
   function row(...items) { return new ActionRowBuilder().addComponents(...items); }
   function button(id, text, style) { return new ButtonBuilder().setCustomId(id).setLabel(text).setStyle(style || ButtonStyle.Secondary); }
   function isAdmin(i) {
-    return Boolean(i.memberPermissions?.has(PermissionFlagsBits.Administrator) ||
-      i.member?.permissions?.has(PermissionFlagsBits.Administrator) ||
-      (ADMIN_ROLE_ID && i.member?.roles?.cache?.has(ADMIN_ROLE_ID)));
+    if (i.memberPermissions?.has(PermissionFlagsBits.Administrator) ||
+        i.member?.permissions?.has(PermissionFlagsBits.Administrator)) return true;
+    if (!ADMIN_ROLE_ID || !i.member?.guild?.roles?.cache) return false;
+    const adminRole = i.member.guild.roles.cache.get(ADMIN_ROLE_ID);
+    if (!adminRole) return false;
+    const highestRole = i.member.roles?.highest;
+    return Boolean(highestRole && highestRole.comparePositionTo(adminRole) >= 0);
   }
   function hasAccess(i, key) {
     return isAdmin(i) || (db.access[i.guildId]?.[key] || []).some(id => i.member?.roles?.cache?.has(id));
