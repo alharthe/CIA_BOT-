@@ -38,9 +38,14 @@ module.exports = function registerCIATrips(client) {
     return saveQueue;
   }
   function isAdmin(i) {
-    return Boolean(i.memberPermissions?.has(PermissionFlagsBits.Administrator) ||
-      i.member?.permissions?.has(PermissionFlagsBits.Administrator) ||
-      (process.env.ADMIN_ROLE_ID && i.member?.roles?.cache?.has(process.env.ADMIN_ROLE_ID)));
+    if (i.memberPermissions?.has(PermissionFlagsBits.Administrator) ||
+        i.member?.permissions?.has(PermissionFlagsBits.Administrator)) return true;
+    const adminRoleId = process.env.ADMIN_ROLE_ID || '';
+    if (!adminRoleId || !i.member?.guild?.roles?.cache) return false;
+    const adminRole = i.member.guild.roles.cache.get(adminRoleId);
+    if (!adminRole) return false;
+    const highestRole = i.member.roles?.highest;
+    return Boolean(highestRole && highestRole.comparePositionTo(adminRole) >= 0);
   }
   function embed(title, description) {
     return createCIAEmbed(title, description, null, 'C.I.A • الرحلات والتقارير');
