@@ -943,7 +943,7 @@ if (i.isModalSubmit()) {
         if (id==='world_identity_modal') {
           const name=i.fields.getTextInputValue('full_name').trim(), birthInput=i.fields.getTextInputValue('age').trim(), family=i.fields.getTextInputValue('family').trim(), birthCity=i.fields.getTextInputValue('birth_city').trim(), portraitUrl=i.fields.getTextInputValue('portrait_url').trim();
           let age, birthDate='';
-          const dateMatch=birthInput.match(/^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/);
+          const dateMatch=birthInput.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
           if (dateMatch) {
             const day=Number(dateMatch[1]), month=Number(dateMatch[2]), year=Number(dateMatch[3]);
             const dob=new Date(Date.UTC(year,month-1,day)), today=new Date();
@@ -951,10 +951,10 @@ if (i.isModalSubmit()) {
             age=today.getUTCFullYear()-year-((today.getUTCMonth()<month-1 || (today.getUTCMonth()===month-1 && today.getUTCDate()<day))?1:0);
             birthDate=dateMatch[0];
             if (age<0 || age>120) return i.reply({content:'تاريخ الميلاد ينتج عمرًا غير صالح.',ephemeral:true});
-          } else if (/^\\d{1,3}$/.test(birthInput) && Number(birthInput)>=1 && Number(birthInput)<=120) {
+          } else if (/^\d{1,3}$/.test(birthInput) && Number(birthInput)>=1 && Number(birthInput)<=120) {
             age=Number(birthInput);
           } else return i.reply({content:'أدخل العمر بالأرقام الإنجليزية مثل 14، أو تاريخ الميلاد مثل 15/08/2000.',ephemeral:true});
-          const latinOnly = /^[\\p{Script=Latin}\\p{N}\\p{P}\\p{Zs}]+$/u;
+          const latinOnly = /^[\p{Script=Latin}\p{N}\p{P}\p{Zs}]+$/u;
           if (!latinOnly.test(name) || !latinOnly.test(family) || (birthCity && !latinOnly.test(birthCity))) return i.reply({content:'اكتب الاسم وبيانات العائلة ومدينة الميلاد باللغة الإنجليزية فقط حتى تظهر البطاقة بالإنجليزية بالكامل.',ephemeral:true});
 
           if (!worldPortraitUrl(portraitUrl)) return i.reply({content:'Invalid image URL. Use a direct HTTPS image URL from cdn.discordapp.com or media.discordapp.net.',ephemeral:true});
