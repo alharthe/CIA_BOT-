@@ -279,7 +279,7 @@ module.exports = function registerCIAFeatures(client) {
           };
           else payload = {
             embeds: [embed('نظام الهويات', 'أنشئ أكثر من هوية، وأدخل رابط صورة قراند داخل النموذج. كل طلب يُرسل للخاص وسجل الإدارة، ولا تصبح الهوية سارية إلا بعد اعتمادها.')],
-            components: [row(btn('world_identity_create', 'إنشاء هوية', ButtonStyle.Success), btn('world_identity_view', 'هوياتي', ButtonStyle.Secondary))]
+            components: [row(new StringSelectMenuBuilder().setCustomId('world_identity_more').setPlaceholder('المزيد').setMinValues(1).setMaxValues(1).addOptions([{label:'إنشاء هوية',value:'create',description:'تقديم طلب إصدار هوية جديدة'},{label:'هوياتي والبطاقات الوظيفية',value:'view',description:'عرض الهوية والرخص والبطاقات الوظيفية'}]))]
           };
           await i.deferReply({ephemeral:true});
           await channel.send(payload);
@@ -299,6 +299,19 @@ module.exports = function registerCIAFeatures(client) {
       }
 
       if (i.isStringSelectMenu()) {
+        if (i.customId === 'world_identity_more') {
+          if (i.values[0] === 'create') {
+            const m = new ModalBuilder().setCustomId('world_identity_modal').setTitle('طلب إصدار هوية');
+            m.addComponents(worldRow(worldInput('full_name','الاسم الكامل (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter your full name in English')),worldRow(worldInput('age','AGE OR DATE OF BIRTH',TextInputStyle.Short,true,10,'14 or 15/08/2000')),worldRow(worldInput('family','بيانات العائلة (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter family details in English')),worldRow(worldInput('birth_city','City of Birth (optional)',TextInputStyle.Short,false,50)),worldRow(worldInput('portrait_url','Portrait Image URL (Discord CDN)',TextInputStyle.Short,true,200,'https://cdn.discordapp.com/...')));
+            return i.showModal(m);
+          }
+          if (i.values[0] === 'view') {
+            const list = worldIdentityList(i.user.id);
+            const cards = Object.values(world.cards).filter(x => x.memberId === i.user.id);
+            if (!list.length && !cards.length) return i.reply({content:'لا توجد هوية أو بطاقة وظيفية مسجلة لهذا الحساب.',ephemeral:true});
+            return i.reply(worldIdentityPage(i.user.id, 0));
+          }
+        }
         if (i.customId === 'xf_activation_pick') {
           if (!adminOnly(i)) return;
           const req = data.activations.find(x => x.id === i.values[0]);
