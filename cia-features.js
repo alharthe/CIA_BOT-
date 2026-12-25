@@ -492,23 +492,33 @@ module.exports = function registerCIAFeatures(client) {
     const width = 1200, height = 760;
     const esc = value => String(value ?? '—').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
     const isIdentity = kind === 'identity';
-    const title = isIdentity ? 'IDENTITY CARD' : 'OFFICIAL LICENSE';
-    const subtitle = isIdentity ? 'PERSONNEL IDENTIFICATION' : 'LICENSE CERTIFICATE';
+    const isJobCard = kind === 'job';
+    const title = isIdentity ? 'IDENTITY CARD' : isJobCard ? 'OFFICIAL STAFF CARD' : 'OFFICIAL LICENSE';
+    const subtitle = isIdentity ? 'CIVIL IDENTIFICATION' : isJobCard ? 'NIGHT CITY PERSONNEL' : 'LICENSE CERTIFICATE';
     const fields = isIdentity
       ? [
           ['FULL NAME', data.name, true],
           ['IDENTIFICATION NUMBER', data.number],
           ['AGE', data.age],
-          ['DATE OF BIRTH', data.birthDate],
+          ['DATE OF BIRTH', data.birthDate || 'NOT PROVIDED'],
           ['FAMILY / HOUSEHOLD', data.family],
           ['DIGITAL FINGERPRINT', data.fingerprint]
         ]
-      : [
-          ['FULL NAME', data.name, true],
-          ['LICENSE TYPE', data.type],
-          ['LICENSE NUMBER', data.key],
-          ['STATUS', data.status]
-        ];
+      : isJobCard
+        ? [
+            ['FULL NAME', data.name, true],
+            ['AGENCY', data.agency],
+            ['DEPARTMENT', data.department],
+            ['RANK', data.rank],
+            ['STAFF CARD NUMBER', data.key],
+            ['IDENTIFICATION NUMBER', data.identityNumber]
+          ]
+        : [
+            ['FULL NAME', data.name, true],
+            ['LICENSE TYPE', data.type],
+            ['LICENSE NUMBER', data.key],
+            ['STATUS', data.status]
+          ];
     const photo = await sharp(photoBuffer).rotate().resize(390, 500, {fit:'cover', position:'north'}).png().toBuffer();
     const rows = fields.map(([label, value, isName], index) => {
       const y = 300 + index * (isIdentity ? 58 : 104);
@@ -665,8 +675,12 @@ module.exports = function registerCIAFeatures(client) {
       : 'لا توجد هوية مسجلة.';
     const licenseSection = license
       ? '**رقم الرخصة:** ' + license.key + '\n**نوع الرخصة:** ' + license.type + '\n**رقم الهوية المرتبط:** ' + (license.identityNumber || identity?.number || '—') + '\n**تاريخ الإصدار:** ' + (license.issuedAt ? new Date(license.issuedAt).toLocaleDateString('ar-SA') : '—') + '\n**الصلاحية:** ' + (license.note || 'حسب نظام المدينة') + '\n**حالة الرخصة:** ' + (license.status || 'سارية')
-      : 'لم تصدر رخصة قيادة لهذا السجل بعد.';
-    const e = worldEmbed('البطاقة الشخصية ورخصة القيادة', '**الهوية الشخصية**\n' + identitySection + '\n\n**رخصة القيادة**\n' + licenseSection + '\n\n**الملف:** ' + (current + 1) + ' من ' + pages, 0xC9A227, identity?.portraitUrl || license?.portraitUrl);
+      : 'لم تصدر رخصة لهذا السجل بعد.';
+    const staffCards = Object.values(world.cards).filter(x => x.memberId === uid).sort((a,b) => new Date(b.issuedAt || 0) - new Date(a.issuedAt || 0));
+    const staffCardSection = staffCards.length
+      ? staffCards.slice(0,3).map(card => '**رقم البطاقة:** ' + card.key + '\n**الجهة:** ' + card.agency + '\n**القسم:** ' + card.department + '\n**الرتبة:** ' + card.rank).join('\n\n')
+      : 'لا توجد بطاقة وظيفية صادرة لهذا العضو.';
+    const e = worldEmbed('الهوية والرخص والبطاقات الوظيفية', '**الهوية الشخصية**\n' + identitySection + '\n\n**الرخص**\n' + licenseSection + '\n\n**البطاقات الوظيفية**\n' + staffCardSection + '\n\n**الملف:** ' + (current + 1) + ' من ' + pages, 0xC9A227, identity?.portraitUrl || license?.portraitUrl);
     return { ephemeral:true, embeds:[e], components };
   }
   async function worldReviewChannel(guild) {
@@ -701,9 +715,10 @@ module.exports = function registerCIAFeatures(client) {
           m.addComponents(worldRow(worldInput('full_name','الاسم الكامل (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter your full name in English')),worldRow(worldInput('age','AGE OR DATE OF BIRTH',TextInputStyle.Short,true,10,'14 or 15/08/2000')),worldRow(worldInput('family','بيانات العائلة (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter family details in English')),worldRow(worldInput('birth_city','City of Birth (optional)',TextInputStyle.Short,false,50)),worldRow(worldInput('portrait_url','Portrait Image URL (Discord CDN)',TextInputStyle.Short,true,200,'https://cdn.discordapp.com/...')));
           return i.showModal(m);
         }
-        if (id === 'world_identity_view') {
+        if (id === 'world_identity_view' || id === 'world_staff_card_view') {
           const list = worldIdentityList(i.user.id);
-          if (!list.length) return i.reply({content:'No identity record found. Please create an identity first.',ephemeral:true});
+          const cards = Object.values(world.cards).filter(x => x.memberId === i.user.id);
+          if (!list.length && !cards.length) return i.reply({content:'لا توجد هوية أو بطاقة وظيفية مسجلة لهذا الحساب.',ephemeral:true});
           return i.reply(worldIdentityPage(i.user.id, 0));
         }
         if (id.startsWith('world_identity_page_')) {
@@ -715,7 +730,8 @@ module.exports = function registerCIAFeatures(client) {
         }
         if (id === 'world_license_view') {
           const identities = worldIdentityList(i.user.id);
-          if (!identities.length) return i.reply({content:'لا توجد هوية مسجلة لهذا الحساب.',ephemeral:true});
+          const cards = Object.values(world.cards).filter(x => x.memberId === i.user.id);
+          if (!identities.length && !cards.length) return i.reply({content:'لا توجد هوية أو بطاقة مسجلة لهذا الحساب.',ephemeral:true});
           return i.reply(worldIdentityPage(i.user.id, 0));
         }
         if (id === 'world_license_request') {
@@ -1005,11 +1021,25 @@ if (i.isModalSubmit()) {
           const uid=i.fields.getTextInputValue('member_id').trim();
           await i.deferReply({ephemeral:true});
           let member; try { member=await i.guild.members.fetch(uid); } catch { return i.editReply({content:'Member not found.'}); }
-          const identity=worldIdentityList(uid).find(x=>x.active), key='CARD-'+Date.now().toString().slice(-8);
+          const identity=worldIdentityList(uid).find(x=>x.active && x.portraitUrl);
+          if (!identity) return i.editReply({content:'يجب أن تكون لدى العضو هوية معتمدة تحتوي على صورة قبل إصدار البطاقة الوظيفية.'});
+          const key='CARD-'+Date.now().toString().slice(-8);
           const card={key,memberId:uid,agency:i.fields.getTextInputValue('agency').trim(),department:i.fields.getTextInputValue('department').trim(),
-            rank:i.fields.getTextInputValue('rank').trim(),equipment:i.fields.getTextInputValue('equipment').trim(),identityNumber:identity?.number||'غير مسجل',issuedBy:i.user.id,issuedAt:new Date().toISOString()};
-          world.cards[key]=card; worldLog(i.user.id,'إصدار بطاقة وظيفية',key+' — '+uid);
-          return i.editReply({embeds:[worldEmbed('بطاقة وظيفية','**الاسم:** '+(identity?.name||member.user.username)+'\n**الجهة:** '+card.agency+'\n**القسم:** '+card.department+'\n**الرتبة:** '+card.rank+'\n**بيانات RP:** '+(card.equipment||'غير محدد')+'\n**رقم الهوية:** '+card.identityNumber+'\n**رقم البطاقة:** '+key)]});
+            rank:i.fields.getTextInputValue('rank').trim(),equipment:i.fields.getTextInputValue('equipment').trim(),identityNumber:identity.number,issuedBy:i.user.id,issuedAt:new Date().toISOString()};
+          world.cards[key]=card; worldSave(); worldLog(i.user.id,'إصدار بطاقة وظيفية',key+' — '+uid);
+          try {
+            const response=await fetch(identity.portraitUrl);
+            if (!response.ok) throw new Error('portrait unavailable');
+            const photo=Buffer.from(await response.arrayBuffer());
+            const png=await renderCIACard(photo,{...card,name:identity.name},'job');
+            const cardEmbed=worldEmbed('OFFICIAL STAFF CARD','**CARD NUMBER:** '+key+'\n**AGENCY:** '+card.agency+'\n**DEPARTMENT:** '+card.department+'\n**RANK:** '+card.rank,0xC9A227);
+            cardEmbed.setImage('attachment://night-city-staff-card.png');
+            await member.send({embeds:[cardEmbed],files:[{attachment:png,name:'night-city-staff-card.png'}]});
+            return i.editReply({content:'تم إصدار البطاقة الوظيفية وإرسال النسخة المصورة إلى الخاص للعضو '+member+'.',embeds:[cardEmbed],files:[{attachment:png,name:'night-city-staff-card.png'}]});
+          } catch (error) {
+            console.error('Staff card render or DM failed:',error);
+            return i.editReply({content:'تم حفظ البطاقة الوظيفية، لكن تعذر تجهيز الصورة أو إرسالها في الخاص. راجع سجلات البوت.'});
+          }
         }
         if (id==='world_license_modal') {
           if (!adminOnly(i)) return;
