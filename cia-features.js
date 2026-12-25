@@ -688,8 +688,13 @@ module.exports = function registerCIAFeatures(client) {
           if (!adminOnly(i)) return;
           return i.reply({ ephemeral:true, embeds:[worldEmbed('مركز الأنظمة المركزية','الهويات والبصمات مشتركة لجميع الأعضاء. البطاقات الوظيفية والصكوك والسجلات تُدار من هنا.')],
             components:[
-              worldRow(worldBtn('world_identity_create','CREATE ID',ButtonStyle.Success),worldBtn('world_identity_view','MY IDS'),worldBtn('world_identity_search','SEARCH RECORDS')),
-              worldRow(worldBtn('world_card_issue','ISSUE STAFF CARD'),worldBtn('world_license_issue','ISSUE LICENSE')),
+              worldRow(new StringSelectMenuBuilder().setCustomId('world_identity_license_menu').setPlaceholder('الهوية والرخص').addOptions(
+                {label:'طلب إصدار هوية',value:'identity_create',description:'إنشاء هوية جديدة وإرسالها للمراجعة'},
+                {label:'عرض هوياتي',value:'identity_view',description:'عرض الهويات المعتمدة'},
+                {label:'طلب إصدار رخصة',value:'license_request',description:'التقديم على رخصة مرتبطة بهوية معتمدة'},
+                {label:'عرض رخصي',value:'license_view',description:'عرض الرخص الصادرة'}
+              )),
+              worldRow(worldBtn('world_identity_search','SEARCH RECORDS'),worldBtn('world_card_issue','ISSUE STAFF CARD'),worldBtn('world_license_issue','ISSUE LICENSE')),
               worldRow(worldBtn('world_rescue_request','طلب إنعاش',ButtonStyle.Danger),worldBtn('world_rescue_queue','طلبات الإنعاش')),
               worldRow(worldBtn('world_property_add','إضافة عقار'),worldBtn('world_property_list','العقارات'),worldBtn('world_property_buy','طلب شراء')),
               worldRow(worldBtn('world_activity_add','موقع نشاط RP'),worldBtn('world_audit','سجل العمليات'),worldBtn('world_publish','نشر لوحة الأعضاء'))
@@ -697,7 +702,7 @@ module.exports = function registerCIAFeatures(client) {
         }
         if (id === 'world_identity_create') {
           const m = new ModalBuilder().setCustomId('world_identity_modal').setTitle('طلب إصدار هوية');
-          m.addComponents(worldRow(worldInput('full_name','الاسم الكامل (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter your full name in English')),worldRow(worldInput('age','العمر',TextInputStyle.Short,true,3)),worldRow(worldInput('family','بيانات العائلة (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter family details in English')),worldRow(worldInput('birth_city','City of Birth',TextInputStyle.Short,true,50)),worldRow(worldInput('portrait_url','Portrait Image URL (Discord CDN)',TextInputStyle.Short,true,200,'https://cdn.discordapp.com/...')));
+          m.addComponents(worldRow(worldInput('full_name','الاسم الكامل (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter your full name in English')),worldRow(worldInput('age','AGE OR DATE OF BIRTH',TextInputStyle.Short,true,10,'14 or 15/08/2000')),worldRow(worldInput('family','بيانات العائلة (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter family details in English')),worldRow(worldInput('birth_city','City of Birth (optional)',TextInputStyle.Short,false,50)),worldRow(worldInput('portrait_url','Portrait Image URL (Discord CDN)',TextInputStyle.Short,true,200,'https://cdn.discordapp.com/...')));
           return i.showModal(m);
         }
         if (id === 'world_identity_view') {
@@ -842,6 +847,27 @@ module.exports = function registerCIAFeatures(client) {
         }
       }
 
+      if (i.isStringSelectMenu() && i.customId==='world_identity_license_menu') {
+        const choice=i.values[0];
+        if (choice==='identity_create') {
+          const m=new ModalBuilder().setCustomId('world_identity_modal').setTitle('طلب إصدار هوية');
+          m.addComponents(worldRow(worldInput('full_name','الاسم الكامل (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter your full name in English')),worldRow(worldInput('age','AGE OR DATE OF BIRTH',TextInputStyle.Short,true,10,'14 or 15/08/2000')),worldRow(worldInput('family','بيانات العائلة (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter family details in English')),worldRow(worldInput('birth_city','City of Birth (optional)',TextInputStyle.Short,false,50)),worldRow(worldInput('portrait_url','Portrait Image URL (Discord CDN)',TextInputStyle.Short,true,200,'https://cdn.discordapp.com/...')));
+          return i.showModal(m);
+        }
+        if (choice==='identity_view' || choice==='license_view') {
+          const identities=worldIdentityList(i.user.id);
+          if (!identities.length) return i.reply({content:'لا توجد هوية مسجلة لهذا الحساب.',ephemeral:true});
+          return i.reply(worldIdentityPage(i.user.id,0));
+        }
+        if (choice==='license_request') {
+          const list=worldIdentityList(i.user.id).filter(x=>x.active && x.portraitUrl);
+          if (!list.length) return i.reply({content:'يجب اعتماد هويتك أولاً قبل طلب الرخصة.',ephemeral:true});
+          const m=new ModalBuilder().setCustomId('world_license_request_modal').setTitle('C.I.A LICENSE APPLICATION');
+          m.addComponents(worldRow(worldInput('identity_number','IDENTITY NUMBER (NC-000001)',TextInputStyle.Short,true,20)),worldRow(worldInput('license_type','LICENSE TYPE',TextInputStyle.Short,true,50)),worldRow(worldInput('license_note','NOTES OR VALIDITY PERIOD',TextInputStyle.Short,false,100)));
+          return i.showModal(m);
+        }
+      }
+
       if (i.isStringSelectMenu() && i.customId==='world_property_buy_pick') {
         const p=world.properties[i.values[0]];
         if (!p || p.status!=='متاح') return i.reply({content:'العقار لم يعد متاحاً.',ephemeral:true});
@@ -858,7 +884,12 @@ module.exports = function registerCIAFeatures(client) {
         if (!ch || ![ChannelType.GuildText,ChannelType.GuildAnnouncement].includes(ch.type)) return i.reply({content:'القناة غير صالحة.',ephemeral:true});
         await i.deferReply({ephemeral:true});
         await ch.send({embeds:[worldEmbed('الخدمات المركزية للأعضاء','أنشئ هويتك، اطلب الإنعاش، أو استعرض العقارات.')],
-          components:[worldRow(worldBtn('world_identity_create','طلب هوية',ButtonStyle.Success),worldBtn('world_identity_view','هوياتي'),worldBtn('world_license_request','طلب رخصة'),worldBtn('world_license_view','رخصي')),
+          components:[worldRow(new StringSelectMenuBuilder().setCustomId('world_identity_license_menu').setPlaceholder('الهوية والرخص').addOptions(
+              {label:'طلب إصدار هوية',value:'identity_create',description:'إنشاء هوية جديدة وإرسالها للمراجعة'},
+              {label:'عرض هوياتي',value:'identity_view',description:'عرض الهويات المعتمدة'},
+              {label:'طلب إصدار رخصة',value:'license_request',description:'التقديم على رخصة مرتبطة بهوية معتمدة'},
+              {label:'عرض رخصي',value:'license_view',description:'عرض الرخص الصادرة'}
+            )),
             worldRow(worldBtn('world_my_deeds','صكوكي')),
             worldRow(worldBtn('world_rescue_request','طلب إنعاش',ButtonStyle.Danger),worldBtn('world_property_list','عرض العقارات'),worldBtn('world_property_buy','طلب شراء'))]});
         return i.editReply({content:'تم نشر لوحة الأعضاء في '+ch+'.'});
@@ -910,11 +941,21 @@ module.exports = function registerCIAFeatures(client) {
 if (i.isModalSubmit()) {
         const id=i.customId;
         if (id==='world_identity_modal') {
-          const name=i.fields.getTextInputValue('full_name').trim(), age=i.fields.getTextInputValue('age').trim(), family=i.fields.getTextInputValue('family').trim(), birthField=i.fields.fields.get('birth_date')||i.fields.fields.get('birth_city'), birthDate=(birthField?.value||'').trim(), portraitUrl=i.fields.getTextInputValue('portrait_url').trim();
-          if (!/^\d{1,3}$/.test(age) || Number(age)<1 || Number(age)>120) return i.reply({content:'أدخل العمر بالأرقام الإنجليزية فقط، مثل: 14.',ephemeral:true});
-          const latinOnly = /^[\p{Script=Latin}\p{N}\p{P}\p{Zs}]+$/u;
-          if (!latinOnly.test(name) || !latinOnly.test(family)) return i.reply({content:'اكتب الاسم وبيانات العائلة باللغة الإنجليزية فقط حتى تظهر بطاقة الهوية بالإنجليزية بالكامل.',ephemeral:true});
-          if (!/^\d{2}\/\d{2}\/\d{4}$/.test(birthDate)) return i.reply({content:'أدخل تاريخ الميلاد بالأرقام الإنجليزية بهذا الشكل: 15/08/2000.',ephemeral:true});
+          const name=i.fields.getTextInputValue('full_name').trim(), birthInput=i.fields.getTextInputValue('age').trim(), family=i.fields.getTextInputValue('family').trim(), birthCity=i.fields.getTextInputValue('birth_city').trim(), portraitUrl=i.fields.getTextInputValue('portrait_url').trim();
+          let age, birthDate='';
+          const dateMatch=birthInput.match(/^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/);
+          if (dateMatch) {
+            const day=Number(dateMatch[1]), month=Number(dateMatch[2]), year=Number(dateMatch[3]);
+            const dob=new Date(Date.UTC(year,month-1,day)), today=new Date();
+            if (dob.getUTCFullYear()!==year || dob.getUTCMonth()!==month-1 || dob.getUTCDate()!==day || dob>new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth(),today.getUTCDate()))) return i.reply({content:'تاريخ الميلاد غير صحيح. استخدم الصيغة 15/08/2000 وتأكد أنه ليس في المستقبل.',ephemeral:true});
+            age=today.getUTCFullYear()-year-((today.getUTCMonth()<month-1 || (today.getUTCMonth()===month-1 && today.getUTCDate()<day))?1:0);
+            birthDate=dateMatch[0];
+            if (age<0 || age>120) return i.reply({content:'تاريخ الميلاد ينتج عمرًا غير صالح.',ephemeral:true});
+          } else if (/^\\d{1,3}$/.test(birthInput) && Number(birthInput)>=1 && Number(birthInput)<=120) {
+            age=Number(birthInput);
+          } else return i.reply({content:'أدخل العمر بالأرقام الإنجليزية مثل 14، أو تاريخ الميلاد مثل 15/08/2000.',ephemeral:true});
+          const latinOnly = /^[\\p{Script=Latin}\\p{N}\\p{P}\\p{Zs}]+$/u;
+          if (!latinOnly.test(name) || !latinOnly.test(family) || (birthCity && !latinOnly.test(birthCity))) return i.reply({content:'اكتب الاسم وبيانات العائلة ومدينة الميلاد باللغة الإنجليزية فقط حتى تظهر البطاقة بالإنجليزية بالكامل.',ephemeral:true});
 
           if (!worldPortraitUrl(portraitUrl)) return i.reply({content:'Invalid image URL. Use a direct HTTPS image URL from cdn.discordapp.com or media.discordapp.net.',ephemeral:true});
           await i.deferReply({ephemeral:true});
@@ -932,7 +973,7 @@ if (i.isModalSubmit()) {
           const sharp=require('sharp'), meta=await sharp(buffer).metadata();
           if (!['jpeg','png','webp'].includes(meta.format)) return i.editReply({content:'Supported image formats: PNG, JPG, and WEBP only.'});
           const number=worldId('NC-','identity',6), crypto=require('node:crypto'), fingerprint='FP-'+crypto.randomBytes(5).toString('hex').toUpperCase(), requestId=worldId('REQ-','request',6);
-          const identity={number,fingerprint,name,age,family,birthDate,portraitUrl,active:true,createdAt:new Date().toISOString()};
+          const identity={number,fingerprint,name,age,family,birthDate,birthCity,portraitUrl,active:true,createdAt:new Date().toISOString()};
           const png=await renderCIACard(buffer,identity,'identity');
           const reviewEmbed=worldEmbed('طلب هوية جديد — السجل المدني','**مقدم الطلب:** <@'+i.user.id+'>\n**رقم الطلب:** '+requestId+'\n**الاسم الكامل:** '+name+'\n**رقم الهوية:** '+number+'\n**العمر:** '+age+'\n**بيانات العائلة:** '+family+'\n**تاريخ الميلاد:** '+birthDate+'\n**الحالة:** قيد المراجعة',0xC9A227);
           reviewEmbed.setImage('attachment://cia-identity.png');
