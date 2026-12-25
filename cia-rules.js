@@ -13,7 +13,6 @@ module.exports = function registerCIASectorRules(client) {
     path.join(process.env.RAILWAY_PROJECT_ID ? '/data' : path.join(__dirname, 'data'), 'cia-sector-rules.json');
   const DATA_FILE = process.env.DATA_FILE ||
     path.join(process.env.RAILWAY_PROJECT_ID ? '/data' : path.join(__dirname, 'data'), 'cia-data.json');
-  const ADMIN_ROLE_ID = process.env.ADMIN_ROLE_ID || '';
   const GENERAL_KEY = 'القوانين العامة لجميع القطاعات';
   const GENERAL_TEXT = [
     'الالتزام بالتسلسل الإداري واحترام الرتب والمسؤوليات.',
@@ -76,11 +75,7 @@ module.exports = function registerCIASectorRules(client) {
     }
   }
   function isAdmin(i) {
-    if (!ADMIN_ROLE_ID || !i.member?.guild?.roles?.cache) return false;
-    const adminRole = i.member.guild.roles.cache.get(ADMIN_ROLE_ID);
-    if (!adminRole) return false;
-    const highestRole = i.member.roles?.highest;
-    return Boolean(highestRole && highestRole.comparePositionTo(adminRole) >= 0);
+    return Boolean(i.memberPermissions?.has(PermissionFlagsBits.Administrator));
   }
   function embed(title, body) {
     return createCIAEmbed(title, body, null, 'C.I.A • القوانين واللوائح');
