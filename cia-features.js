@@ -521,7 +521,7 @@ module.exports = function registerCIAFeatures(client) {
           ];
     const photo = await sharp(photoBuffer).rotate().resize(390, 500, {fit:'cover', position:'north'}).png().toBuffer();
     const rows = fields.map(([label, value, isName], index) => {
-      const y = 300 + index * (isIdentity ? 58 : 104);
+      const y = 300 + index * (isIdentity ? 58 : isJobCard ? 65 : 104);
       const rawValue = String(value ?? '—');
       const text = esc(rawValue);
       const valueX = 510;
