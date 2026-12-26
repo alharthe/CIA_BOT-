@@ -662,6 +662,31 @@ module.exports = function registerCIAFeatures(client) {
   }
   function worldUrl(s) { try { return ['http:','https:'].includes(new URL(s).protocol); } catch { return false; } }
   function worldPortraitUrl(s) { try { const u=new URL(s), h=u.hostname.toLowerCase(); if (u.protocol!=='https:' || !h || u.username || u.password || h==='localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal')) return false; if (/^(\d{1,3}\.){3}\d{1,3}$/.test(h) && (/^(10\.|127\.|169\.254\.|192\.168\.)/.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h) || h==='0.0.0.0')) return false; if (h==='::1' || h.startsWith('fc') || h.startsWith('fd') || h.startsWith('fe80:')) return false; return true; } catch { return false; } }
+  async function worldDownloadImage(url) {
+    if (!worldPortraitUrl(url)) throw new Error('رابط الصورة يجب أن يكون HTTPS عاماً.');
+    const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),15000);
+    try {
+      const response=await fetch(url,{signal:controller.signal,redirect:'follow',headers:{'Accept':'image/avif,image/webp,image/png,image/jpeg,*/*;q=0.8','User-Agent':'NIGHT-CITY-Discord-Bot/1.0'}});
+      if (!response.ok) throw new Error('تعذر تحميل الصورة (HTTP '+response.status+').');
+      if (!worldPortraitUrl(response.url)) throw new Error('وجهة تحويل الرابط غير مسموحة.');
+      const declared=Number(response.headers.get('content-length')||0);
+      if (declared>8*1024*1024) throw new Error('حجم الصورة يتجاوز 8MB.');
+      const chunks=[]; let total=0;
+      if (!response.body) throw new Error('رابط الصورة لا يحتوي على ملف.');
+      const reader=response.body.getReader();
+      while(true) {
+        const {done,value}=await reader.read();
+        if(done) break;
+        total+=value.byteLength;
+        if(total>8*1024*1024) { await reader.cancel(); throw new Error('حجم الصورة يتجاوز 8MB.'); }
+        chunks.push(Buffer.from(value));
+      }
+      const buffer=Buffer.concat(chunks);
+      const sharp=require('sharp'), meta=await sharp(buffer,{failOn:'error'}).metadata();
+      if (!buffer.length || !['jpeg','png','webp'].includes(meta.format)) throw new Error('الملف ليس صورة PNG أو JPG أو WEBP سليمة.');
+      return {buffer,format:meta.format};
+    } finally { clearTimeout(timer); }
+  }
   function worldMedic(i) { return admin(i) || Boolean(MEDIC_ROLE_ID && i.member?.roles?.cache?.has(MEDIC_ROLE_ID)); }
   function worldIdentityList(uid) {
     const raw = world.identities[uid];
@@ -1015,17 +1040,10 @@ if (i.isModalSubmit()) {
           await i.deferReply({ephemeral:true});
           const reviewChannel=await worldReviewChannel(i.guild);
           if (!reviewChannel) return i.editReply({content:'The review channel is not configured. Please contact an administrator.'});
-          const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),12000);
-          let response;
-          try { response=await fetch(portraitUrl,{signal:controller.signal}); } finally { clearTimeout(timeout); }
-          if (!response.ok) return i.editReply({content:'تعذر تحميل الصورة من Discord. حاول رفعها مرة أخرى.'});
-          const contentType=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
-          const declaredSize=Number(response.headers.get('content-length')||0);
-          if (!['image/png','image/jpeg','image/webp'].includes(contentType) || (declaredSize && declaredSize>8*1024*1024)) return i.editReply({content:'الرابط لا يشير إلى صورة PNG أو JPG أو WEBP صالحة، أو أن حجمها يتجاوز 8MB. عدّل الرابط وأعد الطلب.'});
-          const buffer=Buffer.from(await response.arrayBuffer());
-          if (!buffer.length || buffer.length>8*1024*1024) return i.editReply({content:'الصورة غير صالحة أو يتجاوز حجمها 8MB. عدّل الرابط وأعد الطلب.'});
-          const sharp=require('sharp'), meta=await sharp(buffer).metadata();
-          if (!['jpeg','png','webp'].includes(meta.format)) return i.editReply({content:'Supported image formats: PNG, JPG, and WEBP only.'});
+          let downloaded;
+          try { downloaded=await worldDownloadImage(portraitUrl); }
+          catch(error) { console.error('Identity image download failed:',error); return i.editReply({content:'تعذر تحميل الصورة أو أن الملف ليس صورة صالحة. استخدم رابط HTTPS مباشر لصورة PNG أو JPG أو WEBP، وتأكد أن الرابط متاح للجميع وأعد الطلب.'}); }
+          const {buffer,format}=downloaded, meta={format};
           const number=name, crypto=require('node:crypto'), fingerprint='FP-'+crypto.randomBytes(5).toString('hex').toUpperCase(), requestId=worldId('REQ-','request',6);
           const identity={number,fingerprint,name,age,family,birthDate,birthCity,portraitUrl,active:true,createdAt:new Date().toISOString()};
           const png=await renderCIACard(buffer,identity,'identity');
@@ -1046,18 +1064,14 @@ if (i.isModalSubmit()) {
           const identityNumber=i.fields.getTextInputValue('identity_number').trim().toUpperCase(), type=i.fields.getTextInputValue('license_type').trim(), note=i.fields.getTextInputValue('license_note').trim(), portraitUrl=i.fields.getTextInputValue('license_portrait_url').trim();
           const identity=worldIdentityList(i.user.id).find(x=>x.number===identityNumber && x.active);
           if (!identity) return i.reply({content:'رقم الهوية غير صحيح أو لا توجد هوية معتمدة.',ephemeral:true});
-          if (!portraitUrl || !worldPortraitUrl(portraitUrl)) return i.reply({content:'رابط صورة الرخصة مطلوب. أضف رابط صورة مباشر من Discord بصيغة HTTPS ثم أعد إرسال الطلب.',ephemeral:true});
+          if (!portraitUrl || !worldPortraitUrl(portraitUrl)) return i.reply({content:'رابط صورة الرخصة مطلوب. أضف رابط صورة مباشر من أي موقع بصيغة HTTPS ثم أعد إرسال الطلب.',ephemeral:true});
           await i.deferReply({ephemeral:true});
           const reviewChannel=await worldReviewChannel(i.guild);
           if (!reviewChannel) return i.editReply({content:'The review channel is not configured. Please contact an administrator.'});
-          const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),12000);
-          let photoResponse;
-          try { photoResponse=await fetch(portraitUrl,{signal:controller.signal}); } catch { return i.editReply({content:'تعذر فتح رابط صورة الرخصة. تأكد من الرابط ثم أعد تقديم الطلب.'}); } finally { clearTimeout(timeout); }
-          if (!photoResponse.ok) return i.editReply({content:'رابط صورة الرخصة لا يعمل. عدّل الرابط وأعد تقديم الطلب.'});
-          const photoType=(photoResponse.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
-          if (!['image/png','image/jpeg','image/webp'].includes(photoType)) return i.editReply({content:'الرابط يجب أن يفتح صورة PNG أو JPG أو WEBP مباشرة. عدّل الرابط وأعد الطلب.'});
-          const photoBuffer=Buffer.from(await photoResponse.arrayBuffer());
-          if (!photoBuffer.length || photoBuffer.length>8*1024*1024) return i.editReply({content:'صورة الرخصة فارغة أو تتجاوز 8MB. اختر صورة أصغر وأعد الطلب.'});
+          let downloaded;
+          try { downloaded=await worldDownloadImage(portraitUrl); }
+          catch(error) { console.error('License image download failed:',error); return i.editReply({content:'تعذر تحميل صورة الرخصة. تأكد أن رابط HTTPS متاح للجميع ويشير إلى صورة PNG أو JPG أو WEBP، ثم أعد الطلب.'}); }
+          const photoBuffer=downloaded.buffer, photoType=downloaded.format==='jpeg'?'image/jpeg':downloaded.format==='png'?'image/png':'image/webp';
           const requestId=worldId('REQ-','request',6);
           world.requests[requestId]={id:requestId,type:'license',userId:i.user.id,guildId:i.guildId,status:'بانتظار المراجعة',identityNumber:identity.number,identityName:identity.name,portraitUrl,license:{type,note},createdAt:new Date().toISOString()};
           const review=await reviewChannel.send({embeds:[worldEmbed('NEW LICENSE APPLICATION','**APPLICANT:** <@'+i.user.id+'>\n**REQUEST ID:** '+requestId+'\n**IDENTITY NUMBER:** '+identity.number+'\n**FULL NAME:** '+identity.name+'\n**LICENSE TYPE:** '+type+'\n**NOTES:** '+(note||'None')+'\n**STATUS:** PENDING REVIEW',0xC9A227,portraitUrl)],files:[{attachment:photoBuffer,name:'license-portrait.'+(photoType==='image/jpeg'?'jpg':photoType.split('/')[1])}],components:[worldReviewButtons(requestId)]});
