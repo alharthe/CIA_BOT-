@@ -437,6 +437,7 @@ const commands = [
     .addSubcommand(x => x.setName('sectors').setDescription('تغيير أزرار القطاعات'))
     .addSubcommand(x => x.setName('applications').setDescription('تغيير أزرار التوظيف والقبول والرفض')),
   new SlashCommandBuilder().setName('cia').setDescription('فتح مركز التحكم الإداري العام للاستخبارات المركزية'),
+  new SlashCommandBuilder().setName('تست').setDescription('أمر فارغ للتجربة'),
   new SlashCommandBuilder().setName('trips').setDescription('فتح لوحة الرحلات والتقارير الخاصة'),
   new SlashCommandBuilder().setName('welcome').setDescription('إعداد رسالة الترحيب والمغادرة ومعاينتها'),
   new SlashCommandBuilder().setName('identities').setDescription('لوحة الهويات فقط'),
@@ -598,6 +599,10 @@ client.on('interactionCreate', async interaction => {
     }
     if (interaction.isChatInputCommand()) {
       const command = interaction.commandName;
+      if (command === 'تست') {
+        await interaction.deferReply({ ephemeral: true });
+        return interaction.deleteReply();
+      }
       const panels = {
         identities: {
           title: 'لوحة الهويات',
