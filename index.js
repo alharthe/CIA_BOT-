@@ -277,7 +277,7 @@ function groupedDashboardPayload(group) {
 function identityDashboardPayload() {
   const section=PUBLISH_ACTIONS.identity;
   const actions=section?.actions||[];
-  const embed=panelEmbed('الهويات والبطاقات والرخص','إدارة خدمات الهوية المدنية وإصدار البطاقات والرخص ومراجعة الطلبات، من لوحة واحدة مرتبة مثل أقسام مركز التحكم.')
+  const embed=panelEmbed('لإصدار الوثائق الحكومية','إدارة وإصدار الهويات والرخص والبطاقات الوظيفية ومراجعة طلباتها من لوحة واحدة.')
     .addFields(
       {name:'الأوامر المتاحة',value:String(actions.length)+' خدمة — اختر الخدمة من القائمة أدناه.',inline:false},
       {name:'طريقة الاستخدام',value:'اختر الخدمة المطلوبة من القائمة، وستفتح لك نفس نافذة الإجراء المعتادة دون تغيير وظائفها.',inline:false},
