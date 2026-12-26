@@ -1006,7 +1006,7 @@ if (i.isModalSubmit()) {
           if (!buffer.length || buffer.length>8*1024*1024) return i.editReply({content:'الصورة غير صالحة أو يتجاوز حجمها 8MB. عدّل الرابط وأعد الطلب.'});
           const sharp=require('sharp'), meta=await sharp(buffer).metadata();
           if (!['jpeg','png','webp'].includes(meta.format)) return i.editReply({content:'Supported image formats: PNG, JPG, and WEBP only.'});
-          const number=worldId('NC-','identity',6), crypto=require('node:crypto'), fingerprint='FP-'+crypto.randomBytes(5).toString('hex').toUpperCase(), requestId=worldId('REQ-','request',6);
+          const number=name, crypto=require('node:crypto'), fingerprint='FP-'+crypto.randomBytes(5).toString('hex').toUpperCase(), requestId=worldId('REQ-','request',6);
           const identity={number,fingerprint,name,age,family,birthDate,birthCity,portraitUrl,active:true,createdAt:new Date().toISOString()};
           const png=await renderCIACard(buffer,identity,'identity');
           const reviewEmbed=worldEmbed('طلب هوية جديد — السجل المدني','**مقدم الطلب:** <@'+i.user.id+'>\n**رقم الطلب:** '+requestId+'\n**الاسم الكامل:** '+name+'\n**رقم الهوية:** '+number+'\n**العمر:** '+age+'\n**بيانات العائلة:** '+family+'\n**تاريخ الميلاد:** '+birthDate+'\n**الحالة:** قيد المراجعة',0xC9A227);
