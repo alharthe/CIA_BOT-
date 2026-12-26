@@ -759,8 +759,9 @@ client.on('interactionCreate', async interaction => {
           value: section.key,
           description: section.description.slice(0, 100)
         })));
-      const embed = panelEmbed('مركز القيادة والتحكم', '**C.I.A COMMAND CENTER**\nإدارة الوكالة من لوحة واحدة.\nاختر **للمزيد** لعرض الأقسام والأوامر الفرعية.');
-      return interaction.reply({ ephemeral:true, embeds:[embed], components:[row(button('cia_more','للمزيد',ButtonStyle.Secondary))] });
+      const embed = panelEmbed('مركز القيادة والتحكم', '**C.I.A COMMAND CENTER**\nإدارة NIGHT CITY من لوحة واحدة.\nاضغط على القائمة الطويلة أدناه لعرض الأقسام والأوامر الفرعية.');
+      menu.setPlaceholder('اضغط للمزيد... اختر القسم الذي تريد فتحه');
+      return interaction.reply({ ephemeral:true, embeds:[embed], components:[row(menu)] });
     }
 
     if (interaction.isChatInputCommand() && ['server','channels','roles'].includes(interaction.commandName)) {
@@ -1029,7 +1030,10 @@ client.on('interactionCreate', async interaction => {
         return interaction.reply({ content: 'القناة المختارة غير صالحة.', ephemeral: true });
       }
       const embed = panelEmbed('مركز التحكم الرئيسي', '**C.I.A COMMAND CENTER**\nجميع أوامر الوكالة مرتبة داخل أقسام مستقلة.\nاضغط **للمزيد** لعرض الأقسام والأوامر الفرعية.');
-      await target.send({ embeds: [embed], components: [row(button('cia_more', 'للمزيد', ButtonStyle.Secondary, '➜'))] });
+      const menu = new StringSelectMenuBuilder().setCustomId('cia_main_section_select')
+        .setPlaceholder('اضغط للمزيد... اختر القسم الذي تريد فتحه')
+        .addOptions(CONTROL_SECTIONS.map(section => ({ label:section.label, value:section.key, description:section.description.slice(0,100) })));
+      await target.send({ embeds: [embed], components: [row(menu)] });
       logAction(interaction.user.id, 'نشر لوحة C.I.A', '#' + target.name);
       return interaction.reply({ content: 'تم إرسال لوحة التحكم في ' + target + '.', ephemeral: true });
     }
