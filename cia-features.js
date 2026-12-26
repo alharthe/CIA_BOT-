@@ -1110,10 +1110,8 @@ if (i.isModalSubmit()) {
             rank:i.fields.getTextInputValue('rank').trim(),equipment:'',identityNumber:identity.number,issuedBy:i.user.id,issuedAt:new Date().toISOString()};
           world.cards[key]=card; worldSave(); worldLog(i.user.id,'إصدار بطاقة وظيفية',key+' — '+uid);
           try {
-            const response=await fetch(identity.portraitUrl);
-            if (!response.ok) throw new Error('portrait unavailable');
-            const photo=Buffer.from(await response.arrayBuffer());
-            const png=await renderCIACard(photo,{...card,name:identity.name},'job');
+            const downloaded=await worldDownloadImage(identity.portraitUrl);
+            const png=await renderCIACard(downloaded.buffer,{...card,name:identity.name},'job');
             const cardEmbed=worldEmbed('OFFICIAL STAFF CARD','**CARD NUMBER:** '+key+'\n**AGENCY:** '+card.agency+'\n**DEPARTMENT:** '+card.department+'\n**RANK:** '+card.rank,0xC9A227);
             cardEmbed.setImage('attachment://night-city-staff-card.png');
             await member.send({embeds:[cardEmbed],files:[{attachment:png,name:'night-city-staff-card.png'}]});
