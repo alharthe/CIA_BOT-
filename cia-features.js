@@ -674,7 +674,14 @@ module.exports = function registerCIAFeatures(client) {
     return list.map((x,n) => '**IDENTITY ' + (n+1) + '**\n**FULL NAME:** ' + x.name + '\n**IDENTIFICATION NUMBER:** ' + x.number + '\n**AGE:** ' + (x.age || 'Not provided') + '\n**FAMILY / HOUSEHOLD:** ' + (x.family || 'Not provided') + '\n**DIGITAL FINGERPRINT:** ' + x.fingerprint + '\n**STATUS:** ' + (x.active ? 'ACTIVE' : 'SUSPENDED')).join('\n\n');
   }
   function worldIdentityPage(uid, page = 0) {
-    const list = worldIdentityList(uid), pageSize = 1;
+    const list = worldIdentityList(uid).slice().sort((a,b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+    const licenses = Object.values(world.licenses)
+      .filter(x => x.memberId === uid)
+      .sort((a,b) => new Date(b.issuedAt || 0) - new Date(a.issuedAt || 0));
+    const staffCards = Object.values(world.cards)
+      .filter(x => x.memberId === uid)
+      .sort((a,b) => new Date(b.issuedAt || 0) - new Date(a.issuedAt || 0));
+    const pageSize = 9;
     const pages = Math.max(1, Math.ceil(list.length / pageSize));
     const current = Math.max(0, Math.min(Number(page) || 0, pages - 1));
     const chunk = list.slice(current * pageSize, (current + 1) * pageSize);
@@ -686,23 +693,34 @@ module.exports = function registerCIAFeatures(client) {
       next.setDisabled(current >= pages - 1);
       components.push(worldRow(prev, next));
     }
-    const identity = chunk[0] || list[0] || null;
-    const licenses = Object.values(world.licenses)
-      .filter(x => x.memberId === uid && (!identity?.number || !x.identityNumber || x.identityNumber === identity.number))
-      .sort((a,b) => new Date(b.issuedAt || 0) - new Date(a.issuedAt || 0));
-    const license = licenses[0] || null;
-    const identitySection = identity
-      ? '**الاسم الكامل:** ' + identity.name + '\n**رقم الهوية:** ' + identity.number + '\n**العمر:** ' + (identity.age || '—') + '\n**تاريخ/مدينة الميلاد:** ' + (identity.birthDate || identity.birthCity || '—') + '\n**أفراد الأسرة:** ' + (identity.family || '—') + '\n**البصمة الرقمية:** ' + (identity.fingerprint || '—') + '\n**حالة الهوية:** ' + (identity.active ? 'معتمدة وسارية' : 'غير سارية')
-      : 'لا توجد هوية مسجلة.';
-    const licenseSection = license
-      ? '**رقم الرخصة:** ' + license.key + '\n**نوع الرخصة:** ' + license.type + '\n**رقم الهوية المرتبط:** ' + (license.identityNumber || identity?.number || '—') + '\n**تاريخ الإصدار:** ' + (license.issuedAt ? new Date(license.issuedAt).toLocaleDateString('ar-SA') : '—') + '\n**الصلاحية:** ' + (license.note || 'حسب نظام المدينة') + '\n**حالة الرخصة:** ' + (license.status || 'سارية')
-      : 'لم تصدر رخصة لهذا السجل بعد.';
-    const staffCards = Object.values(world.cards).filter(x => x.memberId === uid).sort((a,b) => new Date(b.issuedAt || 0) - new Date(a.issuedAt || 0));
-    const staffCardSection = staffCards.length
-      ? staffCards.slice(0,3).map(card => '**رقم البطاقة:** ' + card.key + '\n**الجهة:** ' + card.agency + '\n**القسم:** ' + card.department + '\n**الرتبة:** ' + card.rank).join('\n\n')
-      : 'لا توجد بطاقة وظيفية صادرة لهذا العضو.';
-    const e = worldEmbed('الهوية والرخص والبطاقات الوظيفية', '**الهوية الشخصية**\n' + identitySection + '\n\n**الرخص**\n' + licenseSection + '\n\n**البطاقات الوظيفية**\n' + staffCardSection + '\n\n**الملف:** ' + (current + 1) + ' من ' + pages, 0xC9A227, identity?.portraitUrl || license?.portraitUrl);
-    return { ephemeral:true, embeds:[e], components };
+    const embeds = chunk.map(identity => {
+      const linked = licenses.filter(x => x.identityNumber === identity.number);
+      const licenseText = linked.length
+        ? linked.map(x => '**' + x.type + '** — ' + x.key + '\\nالحالة: ' + (x.status || 'سارية') + ' | الإصدار: ' + (x.issuedAt ? new Date(x.issuedAt).toLocaleDateString('ar-SA') : '—')).join('\\n\\n')
+        : 'لا توجد رخص مرتبطة بهذه الشخصية.';
+      const body = '**الاسم الكامل:** ' + identity.name +
+        '\\n**رقم الهوية:** ' + identity.number +
+        '\\n**العمر:** ' + (identity.age || '—') +
+        '\\n**تاريخ/مدينة الميلاد:** ' + (identity.birthDate || identity.birthCity || '—') +
+        '\\n**أفراد الأسرة:** ' + (identity.family || '—') +
+        '\\n**البصمة الرقمية:** ' + (identity.fingerprint || '—') +
+        '\\n**حالة الهوية:** ' + (identity.active ? 'معتمدة وسارية' : 'غير سارية') +
+        '\\n\\n**الرخص المرتبطة بالشخصية (' + linked.length + '):**\\n' + licenseText;
+      return worldEmbed('ملف الشخصية — ' + identity.name, body, identity.active ? 0xC9A227 : 0x777777, identity.portraitUrl);
+    });
+    if (!list.length) embeds.push(worldEmbed('الهويات الشخصية', 'لا توجد هويات مسجلة لهذا الحساب.'));
+    if (current === 0 && staffCards.length) {
+      const staffText = staffCards.map(card =>
+        '**' + (card.key || 'بطاقة وظيفية') + '**\\nالجهة: ' + (card.agency || '—') +
+        '\\nالقسم: ' + (card.department || '—') + '\\nالرتبة: ' + (card.rank || '—') +
+        '\\nالشخصية: ' + (card.identityNumber || 'غير محددة')
+      ).join('\\n\\n');
+      embeds.push(worldEmbed('جميع البطاقات الوظيفية (' + staffCards.length + ')', staffText, 0xC9A227));
+    }
+    if (current === 0 && !licenses.length && !staffCards.length && !list.length) {
+      embeds.push(worldEmbed('الرخص والبطاقات', 'لا توجد رخص أو بطاقات وظيفية مسجلة لهذا الحساب.'));
+    }
+    return { ephemeral:true, embeds:embeds.slice(0,10), components };
   }
   async function worldReviewChannel(guild) {
     return typeof client.ciaGetLogChannel === 'function' ? client.ciaGetLogChannel(guild) : null;
