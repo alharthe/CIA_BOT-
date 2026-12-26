@@ -674,7 +674,7 @@ module.exports = function registerCIAFeatures(client) {
     return list.map((x,n) => '**IDENTITY ' + (n+1) + '**\n**FULL NAME:** ' + x.name + '\n**IDENTIFICATION NUMBER:** ' + x.number + '\n**AGE:** ' + (x.age || 'Not provided') + '\n**FAMILY / HOUSEHOLD:** ' + (x.family || 'Not provided') + '\n**DIGITAL FINGERPRINT:** ' + x.fingerprint + '\n**STATUS:** ' + (x.active ? 'ACTIVE' : 'SUSPENDED')).join('\n\n');
   }
   function worldIdentityPage(uid, page = 0) {
-    const list = worldIdentityList(uid), pageSize = 5;
+    const list = worldIdentityList(uid), pageSize = 1;
     const pages = Math.max(1, Math.ceil(list.length / pageSize));
     const current = Math.max(0, Math.min(Number(page) || 0, pages - 1));
     const chunk = list.slice(current * pageSize, (current + 1) * pageSize);
@@ -774,6 +774,7 @@ module.exports = function registerCIAFeatures(client) {
           const m = new ModalBuilder().setCustomId(card?'world_card_modal':'world_license_modal').setTitle(card?'إصدار بطاقة وظيفية':'إصدار رخصة RP');
           if (card) m.addComponents(
             worldRow(worldInput('member_id','معرّف العضو',TextInputStyle.Short,true,22)),
+            worldRow(worldInput('identity_number','اسم الشخصية / رقم الهوية',TextInputStyle.Short,true,80)),
             worldRow(worldInput('agency','الجهة: C.I.A أو وزارة الداخلية',TextInputStyle.Short,true,40)),
             worldRow(worldInput('department','القطاع أو القسم',TextInputStyle.Short,true,60)),
             worldRow(worldInput('rank','الرتبة',TextInputStyle.Short,true,60)),
@@ -781,6 +782,7 @@ module.exports = function registerCIAFeatures(client) {
           );
           else m.addComponents(
             worldRow(worldInput('member_id','معرّف العضو',TextInputStyle.Short,true,22)),
+            worldRow(worldInput('identity_number','اسم الشخصية / رقم الهوية',TextInputStyle.Short,true,80)),
             worldRow(worldInput('license_type','LICENSE TYPE',TextInputStyle.Short,true,50)),
             worldRow(worldInput('license_note','NOTES OR VALIDITY PERIOD',TextInputStyle.Short,false,100))
           );
@@ -1055,8 +1057,9 @@ if (i.isModalSubmit()) {
           const uid=i.fields.getTextInputValue('member_id').trim();
           await i.deferReply({ephemeral:true});
           let member; try { member=await i.guild.members.fetch(uid); } catch { return i.editReply({content:'Member not found.'}); }
-          const identity=worldIdentityList(uid).find(x=>x.active && x.portraitUrl);
-          if (!identity) return i.editReply({content:'يجب أن تكون لدى العضو هوية معتمدة تحتوي على صورة قبل إصدار البطاقة الوظيفية.'});
+          const identityNumber=i.fields.getTextInputValue('identity_number').trim();
+          const identity=worldIdentityList(uid).find(x=>x.active && x.portraitUrl && x.number.toLowerCase()===identityNumber.toLowerCase());
+          if (!identity) return i.editReply({content:'لم يتم العثور على هوية معتمدة بهذه الشخصية. أدخل اسم الشخصية كما يظهر في سجل الهويات.'});
           const key='CARD-'+Date.now().toString().slice(-8);
           const card={key,memberId:uid,agency:i.fields.getTextInputValue('agency').trim(),department:i.fields.getTextInputValue('department').trim(),
             rank:i.fields.getTextInputValue('rank').trim(),equipment:i.fields.getTextInputValue('equipment').trim(),identityNumber:identity.number,issuedBy:i.user.id,issuedAt:new Date().toISOString()};
@@ -1080,8 +1083,9 @@ if (i.isModalSubmit()) {
           const uid=i.fields.getTextInputValue('member_id').trim();
           await i.deferReply({ephemeral:true});
           let member; try { member=await i.guild.members.fetch(uid); } catch { return i.editReply({content:'Member not found.'}); }
-          const identity=worldIdentityList(uid).find(x=>x.active && x.portraitUrl);
-          if (!identity?.portraitUrl) return i.editReply({content:'This member has no approved identity with a portrait. Create and approve an identity first.'});
+          const identityNumber=i.fields.getTextInputValue('identity_number').trim();
+          const identity=worldIdentityList(uid).find(x=>x.active && x.portraitUrl && x.number.toLowerCase()===identityNumber.toLowerCase());
+          if (!identity?.portraitUrl) return i.editReply({content:'لم يتم العثور على هوية معتمدة بهذه الشخصية. أدخل اسم الشخصية كما يظهر في سجل الهويات.'});
           const key='LIC-'+Date.now().toString().slice(-8), license={key,memberId:uid,identityNumber:identity.number,type:i.fields.getTextInputValue('license_type').trim(),
             note:i.fields.getTextInputValue('license_note').trim(),portraitUrl:identity.portraitUrl,issuedBy:i.user.id,issuedAt:new Date().toISOString(),status:'سارية'};
           world.licenses[key]=license; worldLog(i.user.id,'إصدار رخصة C.I.A',key+' — '+uid);
