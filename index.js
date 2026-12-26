@@ -736,6 +736,7 @@ client.on('interactionCreate', async interaction => {
       const key = ({trips:'trips', sectors:'sectors', bank:'bank', transfer:'bank', budget:'budget', licenses:'identity', laws:'laws'})[command];
       const titles = {trips:'الرحلات والتقارير', identity:'الهويات والبطاقات', tickets:'التذاكر', activation:'التفعيل', staff:'التوظيف والترقيات', sectors:'القطاعات', bank:command==='transfer'?'التحويلات المالية':'البنك والأرصدة', budget:'الميزانية', licenses:'الوثائق الرسمية', laws:'القوانين العامة وقوانين القطاعات'};
       const descriptions = {trips:'إدارة الرحلات الحالية وإنهاؤها وكتابة التقارير ومراجعة السجل وإعداد قنوات الرحلات.', identity:'إدارة الهويات والبطاقات وطلبات الإصدار والمراجعة.', tickets:'نشر لوحة التذاكر وفتح تذاكر الدعم وإدارتها.', activation:'نشر لوحة التفعيل ومراجعة طلبات الأعضاء.', staff:'استقبال طلبات الانضمام وتسجيل الموظفين وتعديل ملفاتهم وترقياتهم وإنهاء الخدمة.', sectors:'إضافة القطاعات واستعراضها.', bank:'عرض الأرصدة والتحويل والإضافة والخصم.', budget:'عرض الميزانية والإيداعات والمصروفات.', licenses:'إدارة الهوية والرخص والبطاقات الوظيفية وطلبات إصدارها ومراجعتها.', laws:'عرض القوانين العامة وقوانين القطاعات وإضافتها وتعديلها ونشرها.'};
+      if (command === 'licenses') return interaction.reply({ephemeral:false, ...identityDashboardPayload()});
       let actionRows = directSectionActionRows(key);
       if (command === 'bank') {
         const actions = PUBLISH_ACTIONS.bank.actions.filter(([id]) => id !== 'bank_transfer_btn');
