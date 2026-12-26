@@ -1061,7 +1061,7 @@ if (i.isModalSubmit()) {
           return i.editReply({content:dmSent?'Your identity card has been created and sent to your DMs. A copy was sent to the review team. It becomes valid after approval.':'Your card was sent to the review team, but I could not DM you. Enable server DMs and contact an administrator.'});
         }
         if (id==='world_license_request_modal') {
-          const identityNumber=i.fields.getTextInputValue('identity_number').trim().toUpperCase(), type=i.fields.getTextInputValue('license_type').trim(), note=i.fields.getTextInputValue('license_note').trim(), portraitUrl=i.fields.getTextInputValue('license_portrait_url').trim();
+          const identityNumber=i.fields.getTextInputValue('identity_number').trim().toUpperCase(), type=i.fields.getTextInputValue('license_type').trim(), note=i.fields.getTextInputValue('license_note').trim(); let portraitUrl=i.fields.getTextInputValue('license_portrait_url').trim();
           const identity=worldIdentityList(i.user.id).find(x=>x.number===identityNumber && x.active);
           if (!identity) return i.reply({content:'رقم الهوية غير صحيح أو لا توجد هوية معتمدة.',ephemeral:true});
           if (!portraitUrl || !worldPortraitUrl(portraitUrl)) return i.reply({content:'رابط صورة الرخصة مطلوب. أضف رابط صورة مباشر من أي موقع بصيغة HTTPS ثم أعد إرسال الطلب.',ephemeral:true});
@@ -1070,7 +1070,21 @@ if (i.isModalSubmit()) {
           if (!reviewChannel) return i.editReply({content:'The review channel is not configured. Please contact an administrator.'});
           let downloaded;
           try { downloaded=await worldDownloadImage(portraitUrl); }
-          catch(error) { console.error('License image download failed:',error); return i.editReply({content:'تعذر تحميل صورة الرخصة. تأكد أن رابط HTTPS متاح للجميع ويشير إلى صورة PNG أو JPG أو WEBP، ثم أعد الطلب.'}); }
+          catch(error) {
+            console.error('License image URL download failed:',error);
+            await i.editReply({content:'الرابط لم يعمل. ارفع صورة الرخصة الآن كمرفق في هذه القناة خلال دقيقتين، وسأكمل الطلب تلقائياً.'});
+            try {
+              const prompt=await i.channel.send({content:'<@'+i.user.id+'> أرفق صورة الرخصة هنا كملف صورة (PNG أو JPG أو WEBP)، ولا ترسل رابطاً.'});
+              const messages=await i.channel.awaitMessages({filter:m=>m.author.id===i.user.id && m.attachments.size>0,max:1,time:120000,errors:['time']});
+              const uploaded=messages.first(), attachment=uploaded.attachments.find(a=>!a.contentType || a.contentType.startsWith('image/')) || uploaded.attachments.first();
+              portraitUrl=attachment.url;
+              downloaded=await worldDownloadImage(portraitUrl);
+              await prompt.delete().catch(()=>{});
+            } catch(uploadError) {
+              console.error('License image attachment fallback failed:',uploadError);
+              return i.editReply({content:'ما قدرت أستلم صورة صالحة. أعد طلب الرخصة وارفع الصورة كمرفق PNG أو JPG أو WEBP أقل من 8MB.'});
+            }
+          }
           const photoBuffer=downloaded.buffer, photoType=downloaded.format==='jpeg'?'image/jpeg':downloaded.format==='png'?'image/png':'image/webp';
           const requestId=worldId('REQ-','request',6);
           world.requests[requestId]={id:requestId,type:'license',userId:i.user.id,guildId:i.guildId,status:'بانتظار المراجعة',identityNumber:identity.number,identityName:identity.name,portraitUrl,license:{type,note},createdAt:new Date().toISOString()};
