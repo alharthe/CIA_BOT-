@@ -151,7 +151,8 @@ const CONTROL_SECTIONS = [
   { key:'inquiries', label:'الاستعلامات', description:'الاستعلام عن ملفات الموظفين والبيانات المسجلة.' },
   { key:'attendance', label:'الحضور والانصراف', description:'تسجيل الحضور والانصراف ومتابعة مدة الدوام.' },
   { key:'fleet', label:'المركبات والمعارض', description:'عرض مركبات الوكالة وإضافة المركبات وتخصيصها.' },
-  { key:'identity', label:'الهويات والبطاقات', description:'إنشاء الهويات وعرضها وإصدار البطاقات ومراجعة الطلبات.' },
+  { key:'identity', label:'الوثائق الرسمية', description:'إدارة الهويات والرخص والبطاقات الوظيفية وإصدارها ومراجعة طلباتها.' },
+
   { key:'fingerprint', label:'التبصيم', description:'البحث في سجلات الهوية والبيانات المرتبطة بالبصمة.' },
   { key:'logs', label:'السجلات العامة', description:'عرض سجل العمليات والسجلات المركزية.' },
   { key:'rescues', label:'الإنعاشات', description:'إرسال طلبات الإنعاش ومراجعة الحالات المفتوحة.' },
@@ -165,7 +166,6 @@ const CONTROL_SECTIONS = [
   { key:'activation', label:'طلبات التفعيل', description:'نشر لوحة التفعيل ومراجعة الطلبات وقبولها أو رفضها.' },
   { key:'bank', label:'البنك والتحويلات', description:'عرض الأرصدة والتحويلات والخصم وإدارة الحسابات.' },
   { key:'budget', label:'الميزانية', description:'عرض الميزانية وتسجيل الإيداعات والمصروفات.' },
-  { key:'licenses', label:'الرخص', description:'طلب الرخص وإصدارها وعرض الرخص المعتمدة.' },
   { key:'laws', label:'القوانين العامة', description:'عرض القوانين العامة وقوانين القطاعات وتعديلها ونشرها.' },
   { key:'sector_rules', label:'قوانين القطاعات', description:'إضافة وتعديل وعرض ونشر قوانين كل قطاع.' },
   { key:'server_admin', label:'إدارة سيرفر Discord', description:'إدارة رتب Discord والقنوات والأقسام والمجموعات والصلاحيات من لوحة واحدة.' }
@@ -183,8 +183,7 @@ const PUBLISH_ACTIONS = {
   budget: { title:'الرواتب وميزانيات القطاعات', actions:[['payroll_open_btn','فتح لوحة الرواتب والميزانيات']] },
   fleet: { title:'المركبات والمعارض', actions:[['fleet_list_btn','عرض المركبات'],['fleet_add_btn','إضافة مركبة']] },
   trips: { title:'الرحلات والتقارير', actions:[['trip_create','إنشاء رحلة جديدة'],['trip_finish','إنهاء رحلة وكتابة التقرير'],['trip_history','سجل الرحلات'],['trip_channels_setup','إعداد قنوات الرحلات'],['gang_manage','إدارة العصابات']] },
-  identity: { title:'الهويات والبطاقات', actions:[['identity_panel','نشر لوحة الهويات'],['world_identity_create','إنشاء هوية'],['world_identity_view','عرض هوياتي'],['world_card_issue','إصدار بطاقة'],['world_review_channel','قناة مراجعة الطلبات']] },
-  licenses: { title:'الرخص', actions:[['world_license_request','طلب رخصة'],['world_license_issue','إصدار رخصة'],['world_license_view','عرض الرخص']] },
+  identity: { title:'الوثائق الرسمية', actions:[['identity_panel','نشر لوحة الوثائق الرسمية'],['world_identity_create','إنشاء هوية'],['world_identity_view','عرض هوياتي'],['world_license_request','طلب رخصة'],['world_license_issue','إصدار رخصة'],['world_license_view','عرض الرخص'],['world_card_issue','إصدار بطاقة وظيفية'],['world_staff_card_view','عرض بطاقتي الوظيفية'],['world_review_channel','قناة مراجعة الطلبات']] },
   tickets: { title:'التذاكر', actions:[['tickets_panel','نشر لوحة التذاكر']] },
   activation: { title:'التفعيل', actions:[['activation_panel','نشر لوحة التفعيل'],['activation_review','مراجعة طلبات التفعيل']] },
   laws: { title:'القوانين العامة وقوانين القطاعات', actions:[['general_rules_view','عرض القوانين العامة'],['general_rules_edit','تعديل القوانين العامة'],['general_rules_publish','نشر القوانين العامة'],['sector_rules_view','عرض قوانين القطاعات'],['sector_rules_edit','تعديل قوانين القطاعات'],['sector_rules_publish','نشر قوانين القطاعات']] },
@@ -734,9 +733,9 @@ client.on('interactionCreate', async interaction => {
       if (command === 'personnel' || command === 'requests') {
         return interaction.reply({ephemeral:false, ...groupedDashboardPayload(command)});
       }
-      const key = ({trips:'trips', sectors:'sectors', bank:'bank', transfer:'bank', budget:'budget', licenses:'licenses', laws:'laws'})[command];
-      const titles = {trips:'الرحلات والتقارير', identity:'الهويات والبطاقات', tickets:'التذاكر', activation:'التفعيل', staff:'التوظيف والترقيات', sectors:'القطاعات', bank:command==='transfer'?'التحويلات المالية':'البنك والأرصدة', budget:'الميزانية', licenses:'الرخص', laws:'القوانين العامة وقوانين القطاعات'};
-      const descriptions = {trips:'إدارة الرحلات الحالية وإنهاؤها وكتابة التقارير ومراجعة السجل وإعداد قنوات الرحلات.', identity:'إدارة الهويات والبطاقات وطلبات الإصدار والمراجعة.', tickets:'نشر لوحة التذاكر وفتح تذاكر الدعم وإدارتها.', activation:'نشر لوحة التفعيل ومراجعة طلبات الأعضاء.', staff:'استقبال طلبات الانضمام وتسجيل الموظفين وتعديل ملفاتهم وترقياتهم وإنهاء الخدمة.', sectors:'إضافة القطاعات واستعراضها.', bank:'عرض الأرصدة والتحويل والإضافة والخصم.', budget:'عرض الميزانية والإيداعات والمصروفات.', licenses:'طلب الرخص وإصدارها وعرض الرخص المعتمدة.', laws:'عرض القوانين العامة وقوانين القطاعات وإضافتها وتعديلها ونشرها.'};
+      const key = ({trips:'trips', sectors:'sectors', bank:'bank', transfer:'bank', budget:'budget', licenses:'identity', laws:'laws'})[command];
+      const titles = {trips:'الرحلات والتقارير', identity:'الهويات والبطاقات', tickets:'التذاكر', activation:'التفعيل', staff:'التوظيف والترقيات', sectors:'القطاعات', bank:command==='transfer'?'التحويلات المالية':'البنك والأرصدة', budget:'الميزانية', licenses:'الوثائق الرسمية', laws:'القوانين العامة وقوانين القطاعات'};
+      const descriptions = {trips:'إدارة الرحلات الحالية وإنهاؤها وكتابة التقارير ومراجعة السجل وإعداد قنوات الرحلات.', identity:'إدارة الهويات والبطاقات وطلبات الإصدار والمراجعة.', tickets:'نشر لوحة التذاكر وفتح تذاكر الدعم وإدارتها.', activation:'نشر لوحة التفعيل ومراجعة طلبات الأعضاء.', staff:'استقبال طلبات الانضمام وتسجيل الموظفين وتعديل ملفاتهم وترقياتهم وإنهاء الخدمة.', sectors:'إضافة القطاعات واستعراضها.', bank:'عرض الأرصدة والتحويل والإضافة والخصم.', budget:'عرض الميزانية والإيداعات والمصروفات.', licenses:'إدارة الهوية والرخص والبطاقات الوظيفية وطلبات إصدارها ومراجعتها.', laws:'عرض القوانين العامة وقوانين القطاعات وإضافتها وتعديلها ونشرها.'};
       let actionRows = directSectionActionRows(key);
       if (command === 'bank') {
         const actions = PUBLISH_ACTIONS.bank.actions.filter(([id]) => id !== 'bank_transfer_btn');
