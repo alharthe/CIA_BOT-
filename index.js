@@ -12,6 +12,7 @@ const { createCIAEmbed } = require('./cia-theme');
 const TOKEN = process.env.DISCORD_TOKEN;
 const CLIENT_ID = process.env.CLIENT_ID;
 const GUILD_ID = process.env.GUILD_ID;
+const GUILD_IDS = [...new Set((process.env.GUILD_IDS || GUILD_ID || '').split(',').map(id => id.trim()).filter(Boolean))];
 const DATA_FILE = process.env.DATA_FILE || path.join(process.env.RAILWAY_PROJECT_ID ? '/data' : path.join(__dirname, 'data'), 'cia-data.json');
 
 if (!TOKEN || !CLIENT_ID) {
@@ -486,13 +487,20 @@ const commands = [
 const rest = new REST({ version: '10' }).setToken(TOKEN);
 
 async function registerCommands() {
-  const route = process.env.GUILD_ID
-    ? Routes.applicationGuildCommands(CLIENT_ID, process.env.GUILD_ID)
-    : Routes.applicationCommands(CLIENT_ID);
-  const registered = await rest.put(route, { body: commands.map(c => c.toJSON()) });
-  const returnedNames = Array.isArray(registered) ? registered.map(command => '/' + command.name) : [];
-  console.log((process.env.GUILD_ID ? 'Registered guild commands for ' + process.env.GUILD_ID + ': ' : 'Registered global commands: ') + commands.map(c => '/' + c.name).join(', '));
-  console.log('[command-sync] Discord API returned ' + returnedNames.length + ' commands: ' + returnedNames.join(', '));
+  const body = commands.map(c => c.toJSON());
+  if (GUILD_IDS.length) {
+    for (const guildId of GUILD_IDS) {
+      const registered = await rest.put(Routes.applicationGuildCommands(CLIENT_ID, guildId), { body });
+      const returnedNames = Array.isArray(registered) ? registered.map(command => '/' + command.name) : [];
+      console.log('Registered guild commands for ' + guildId + ': ' + commands.map(c => '/' + c.name).join(', '));
+      console.log('[command-sync] Discord API returned ' + returnedNames.length + ' commands for guild ' + guildId + ': ' + returnedNames.join(', '));
+    }
+  } else {
+    const registered = await rest.put(Routes.applicationCommands(CLIENT_ID), { body });
+    const returnedNames = Array.isArray(registered) ? registered.map(command => '/' + command.name) : [];
+    console.log('Registered global commands: ' + commands.map(c => '/' + c.name).join(', '));
+    console.log('[command-sync] Discord API returned ' + returnedNames.length + ' global commands: ' + returnedNames.join(', '));
+  }
 }
 
 client.once('clientReady', () => console.log('C.I.A BOT online as ' + client.user.tag));
