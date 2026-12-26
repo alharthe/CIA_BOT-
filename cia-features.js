@@ -820,8 +820,7 @@ module.exports = function registerCIAFeatures(client) {
             worldRow(worldInput('identity_number','اسم الشخصية / رقم الهوية',TextInputStyle.Short,true,80)),
             worldRow(worldInput('agency','الجهة: C.I.A أو وزارة الداخلية',TextInputStyle.Short,true,40)),
             worldRow(worldInput('department','القطاع أو القسم',TextInputStyle.Short,true,60)),
-            worldRow(worldInput('rank','الرتبة',TextInputStyle.Short,true,60)),
-            worldRow(worldInput('equipment','بيانات RP إضافية / السلاح',TextInputStyle.Short,false,80))
+            worldRow(worldInput('rank','الرتبة',TextInputStyle.Short,true,60))
           );
           else m.addComponents(
             worldRow(worldInput('member_id','معرّف العضو',TextInputStyle.Short,true,22)),
@@ -1108,7 +1107,7 @@ if (i.isModalSubmit()) {
           if (!identity) return i.editReply({content:'لم يتم العثور على هوية معتمدة بهذه الشخصية. أدخل اسم الشخصية كما يظهر في سجل الهويات.'});
           const key='CARD-'+Date.now().toString().slice(-8);
           const card={key,memberId:uid,agency:i.fields.getTextInputValue('agency').trim(),department:i.fields.getTextInputValue('department').trim(),
-            rank:i.fields.getTextInputValue('rank').trim(),equipment:i.fields.getTextInputValue('equipment').trim(),identityNumber:identity.number,issuedBy:i.user.id,issuedAt:new Date().toISOString()};
+            rank:i.fields.getTextInputValue('rank').trim(),equipment:'',identityNumber:identity.number,issuedBy:i.user.id,issuedAt:new Date().toISOString()};
           world.cards[key]=card; worldSave(); worldLog(i.user.id,'إصدار بطاقة وظيفية',key+' — '+uid);
           try {
             const response=await fetch(identity.portraitUrl);
