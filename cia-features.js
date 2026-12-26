@@ -307,7 +307,7 @@ module.exports = function registerCIAFeatures(client) {
         if (i.customId === 'world_identity_more') {
           if (i.values[0] === 'create') {
             const m = new ModalBuilder().setCustomId('world_identity_modal').setTitle('طلب إصدار هوية');
-            m.addComponents(worldRow(worldInput('full_name','الاسم الكامل (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter your full name in English')),worldRow(worldInput('age','AGE OR DATE OF BIRTH',TextInputStyle.Short,true,10,'14 or 15/08/2000')),worldRow(worldInput('family','بيانات العائلة (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter family details in English')),worldRow(worldInput('birth_city','City of Birth (optional)',TextInputStyle.Short,false,50)),worldRow(worldInput('portrait_url','Portrait Image URL (Discord CDN)',TextInputStyle.Short,true,200,'https://cdn.discordapp.com/...')));
+            m.addComponents(worldRow(worldInput('full_name','الاسم الكامل (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter your full name in English')),worldRow(worldInput('age','AGE OR DATE OF BIRTH',TextInputStyle.Short,true,10,'14 or 15/08/2000')),worldRow(worldInput('family','بيانات العائلة (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter family details in English')),worldRow(worldInput('birth_city','City of Birth (optional)',TextInputStyle.Short,false,50)),worldRow(worldInput('portrait_url','Portrait Image URL (Discord CDN)',TextInputStyle.Short,true,200,'Paste a direct Discord image URL')));
             return i.showModal(m);
           }
           if (i.values[0] === 'view') {
@@ -733,7 +733,7 @@ module.exports = function registerCIAFeatures(client) {
         }
         if (id === 'world_identity_create') {
           const m = new ModalBuilder().setCustomId('world_identity_modal').setTitle('طلب إصدار هوية');
-          m.addComponents(worldRow(worldInput('full_name','الاسم الكامل (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter your full name in English')),worldRow(worldInput('age','AGE OR DATE OF BIRTH',TextInputStyle.Short,true,10,'14 or 15/08/2000')),worldRow(worldInput('family','بيانات العائلة (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter family details in English')),worldRow(worldInput('birth_city','City of Birth (optional)',TextInputStyle.Short,false,50)),worldRow(worldInput('portrait_url','Portrait Image URL (Discord CDN)',TextInputStyle.Short,true,200,'https://cdn.discordapp.com/...')));
+          m.addComponents(worldRow(worldInput('full_name','الاسم الكامل (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter your full name in English')),worldRow(worldInput('age','AGE OR DATE OF BIRTH',TextInputStyle.Short,true,10,'14 or 15/08/2000')),worldRow(worldInput('family','بيانات العائلة (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter family details in English')),worldRow(worldInput('birth_city','City of Birth (optional)',TextInputStyle.Short,false,50)),worldRow(worldInput('portrait_url','Portrait Image URL (Discord CDN)',TextInputStyle.Short,true,200,'Paste a direct Discord image URL')));
           return i.showModal(m);
         }
         if (id === 'world_identity_view' || id === 'world_staff_card_view') {
@@ -759,7 +759,7 @@ module.exports = function registerCIAFeatures(client) {
           const list = worldIdentityList(i.user.id).filter(x => x.active && x.portraitUrl);
           if (!list.length) return i.reply({content:'An approved identity with a portrait is required before applying for a license.',ephemeral:true});
           const m = new ModalBuilder().setCustomId('world_license_request_modal').setTitle('C.I.A LICENSE APPLICATION');
-          m.addComponents(worldRow(worldInput('identity_number','IDENTITY NUMBER (NC-000001)',TextInputStyle.Short,true,20)),worldRow(worldInput('license_type','LICENSE TYPE',TextInputStyle.Short,true,50)),worldRow(worldInput('license_note','NOTES OR VALIDITY PERIOD',TextInputStyle.Short,false,100)));
+          m.addComponents(worldRow(worldInput('identity_number','IDENTITY NUMBER (NC-000001)',TextInputStyle.Short,true,20)),worldRow(worldInput('license_type','LICENSE TYPE',TextInputStyle.Short,true,50)),worldRow(worldInput('license_note','NOTES OR VALIDITY PERIOD',TextInputStyle.Short,false,100)),worldRow(worldInput('license_portrait_url','LICENSE IMAGE URL (Discord CDN)',TextInputStyle.Short,true,200,'Paste a direct Discord image URL')));
           return i.showModal(m);
         }
         if (id === 'world_identity_search') {
@@ -884,7 +884,7 @@ module.exports = function registerCIAFeatures(client) {
         const choice=i.values[0];
         if (choice==='identity_create') {
           const m=new ModalBuilder().setCustomId('world_identity_modal').setTitle('طلب إصدار هوية');
-          m.addComponents(worldRow(worldInput('full_name','الاسم الكامل (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter your full name in English')),worldRow(worldInput('age','AGE OR DATE OF BIRTH',TextInputStyle.Short,true,10,'14 or 15/08/2000')),worldRow(worldInput('family','بيانات العائلة (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter family details in English')),worldRow(worldInput('birth_city','City of Birth (optional)',TextInputStyle.Short,false,50)),worldRow(worldInput('portrait_url','Portrait Image URL (Discord CDN)',TextInputStyle.Short,true,200,'https://cdn.discordapp.com/...')));
+          m.addComponents(worldRow(worldInput('full_name','الاسم الكامل (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter your full name in English')),worldRow(worldInput('age','AGE OR DATE OF BIRTH',TextInputStyle.Short,true,10,'14 or 15/08/2000')),worldRow(worldInput('family','بيانات العائلة (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter family details in English')),worldRow(worldInput('birth_city','City of Birth (optional)',TextInputStyle.Short,false,50)),worldRow(worldInput('portrait_url','Portrait Image URL (Discord CDN)',TextInputStyle.Short,true,200,'Paste a direct Discord image URL')));
           return i.showModal(m);
         }
         if (choice==='identity_view' || choice==='license_view') {
@@ -896,7 +896,7 @@ module.exports = function registerCIAFeatures(client) {
           const list=worldIdentityList(i.user.id).filter(x=>x.active && x.portraitUrl);
           if (!list.length) return i.reply({content:'يجب اعتماد هويتك أولاً قبل طلب الرخصة.',ephemeral:true});
           const m=new ModalBuilder().setCustomId('world_license_request_modal').setTitle('C.I.A LICENSE APPLICATION');
-          m.addComponents(worldRow(worldInput('identity_number','IDENTITY NUMBER (NC-000001)',TextInputStyle.Short,true,20)),worldRow(worldInput('license_type','LICENSE TYPE',TextInputStyle.Short,true,50)),worldRow(worldInput('license_note','NOTES OR VALIDITY PERIOD',TextInputStyle.Short,false,100)));
+          m.addComponents(worldRow(worldInput('identity_number','IDENTITY NUMBER (NC-000001)',TextInputStyle.Short,true,20)),worldRow(worldInput('license_type','LICENSE TYPE',TextInputStyle.Short,true,50)),worldRow(worldInput('license_note','NOTES OR VALIDITY PERIOD',TextInputStyle.Short,false,100)),worldRow(worldInput('license_portrait_url','LICENSE IMAGE URL (Discord CDN)',TextInputStyle.Short,true,200,'Paste a direct Discord image URL')));
           return i.showModal(m);
         }
       }
@@ -974,9 +974,8 @@ module.exports = function registerCIAFeatures(client) {
 if (i.isModalSubmit()) {
         const id=i.customId;
         if (id==='world_identity_modal') {
-          const name=i.fields.getTextInputValue('full_name').trim(), birthInput=i.fields.getTextInputValue('age').trim(), family=i.fields.getTextInputValue('family').trim(), birthCity=i.fields.getTextInputValue('birth_date').trim();
-          const uploadedPortrait=i.fields.getUploadedFiles('portrait_file')?.first();
-          const portraitUrl=uploadedPortrait?.url || '';
+          const name=i.fields.getTextInputValue('full_name').trim(), birthInput=i.fields.getTextInputValue('age').trim(), family=i.fields.getTextInputValue('family').trim(), birthCity=i.fields.getTextInputValue('birth_city').trim();
+          const portraitUrl=i.fields.getTextInputValue('portrait_url').trim();
           let age, birthDate='';
           const dateMatch=birthInput.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
           if (dateMatch) {
@@ -992,8 +991,7 @@ if (i.isModalSubmit()) {
           const latinOnly = /^[\p{Script=Latin}\p{N}\p{P}\p{Zs}]+$/u;
           if (!latinOnly.test(name) || !latinOnly.test(family) || (birthCity && !latinOnly.test(birthCity))) return i.reply({content:'اكتب الاسم وبيانات العائلة ومدينة الميلاد باللغة الإنجليزية فقط حتى تظهر البطاقة بالإنجليزية بالكامل.',ephemeral:true});
 
-          if (!uploadedPortrait || !worldPortraitUrl(portraitUrl)) return i.reply({content:'ارفع صورة الهوية من ألبوم الصور قبل إرسال الطلب.',ephemeral:true});
-          if (uploadedPortrait.size>8*1024*1024 || (uploadedPortrait.contentType && !['image/png','image/jpeg','image/webp'].includes(uploadedPortrait.contentType.toLowerCase()))) return i.reply({content:'الصورة يجب أن تكون PNG أو JPG أو WEBP وبحجم أقل من 8MB.',ephemeral:true});
+          if (!portraitUrl || !worldPortraitUrl(portraitUrl)) return i.reply({content:'رابط صورة الهوية مطلوب. أضف رابط صورة مباشر من Discord بصيغة HTTPS ثم أعد إرسال الطلب.',ephemeral:true});
           await i.deferReply({ephemeral:true});
           const reviewChannel=await worldReviewChannel(i.guild);
           if (!reviewChannel) return i.editReply({content:'The review channel is not configured. Please contact an administrator.'});
@@ -1002,10 +1000,10 @@ if (i.isModalSubmit()) {
           try { response=await fetch(portraitUrl,{signal:controller.signal}); } finally { clearTimeout(timeout); }
           if (!response.ok) return i.editReply({content:'تعذر تحميل الصورة من Discord. حاول رفعها مرة أخرى.'});
           const contentType=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
-          const declaredSize=Number(response.headers.get('content-length')||uploadedPortrait.size||0);
-          if (!['image/png','image/jpeg','image/webp'].includes(contentType) || (declaredSize && declaredSize>8*1024*1024)) return i.editReply({content:'الصورة يجب أن تكون PNG أو JPG أو WEBP وبحجم أقل من 8MB.'});
+          const declaredSize=Number(response.headers.get('content-length')||0);
+          if (!['image/png','image/jpeg','image/webp'].includes(contentType) || (declaredSize && declaredSize>8*1024*1024)) return i.editReply({content:'الرابط لا يشير إلى صورة PNG أو JPG أو WEBP صالحة، أو أن حجمها يتجاوز 8MB. عدّل الرابط وأعد الطلب.'});
           const buffer=Buffer.from(await response.arrayBuffer());
-          if (!buffer.length || buffer.length>8*1024*1024) return i.editReply({content:'Image is too large. Maximum file size is 8 MB.'});
+          if (!buffer.length || buffer.length>8*1024*1024) return i.editReply({content:'الصورة غير صالحة أو يتجاوز حجمها 8MB. عدّل الرابط وأعد الطلب.'});
           const sharp=require('sharp'), meta=await sharp(buffer).metadata();
           if (!['jpeg','png','webp'].includes(meta.format)) return i.editReply({content:'Supported image formats: PNG, JPG, and WEBP only.'});
           const number=worldId('NC-','identity',6), crypto=require('node:crypto'), fingerprint='FP-'+crypto.randomBytes(5).toString('hex').toUpperCase(), requestId=worldId('REQ-','request',6);
@@ -1025,15 +1023,24 @@ if (i.isModalSubmit()) {
           return i.editReply({content:dmSent?'Your identity card has been created and sent to your DMs. A copy was sent to the review team. It becomes valid after approval.':'Your card was sent to the review team, but I could not DM you. Enable server DMs and contact an administrator.'});
         }
         if (id==='world_license_request_modal') {
-          const identityNumber=i.fields.getTextInputValue('identity_number').trim().toUpperCase(), type=i.fields.getTextInputValue('license_type').trim(), note=i.fields.getTextInputValue('license_note').trim();
-          const identity=worldIdentityList(i.user.id).find(x=>x.number===identityNumber && x.active && x.portraitUrl);
-          if (!identity) return i.reply({content:'Invalid identity number or no approved portrait was found.',ephemeral:true});
+          const identityNumber=i.fields.getTextInputValue('identity_number').trim().toUpperCase(), type=i.fields.getTextInputValue('license_type').trim(), note=i.fields.getTextInputValue('license_note').trim(), portraitUrl=i.fields.getTextInputValue('license_portrait_url').trim();
+          const identity=worldIdentityList(i.user.id).find(x=>x.number===identityNumber && x.active);
+          if (!identity) return i.reply({content:'رقم الهوية غير صحيح أو لا توجد هوية معتمدة.',ephemeral:true});
+          if (!portraitUrl || !worldPortraitUrl(portraitUrl)) return i.reply({content:'رابط صورة الرخصة مطلوب. أضف رابط صورة مباشر من Discord بصيغة HTTPS ثم أعد إرسال الطلب.',ephemeral:true});
           await i.deferReply({ephemeral:true});
           const reviewChannel=await worldReviewChannel(i.guild);
           if (!reviewChannel) return i.editReply({content:'The review channel is not configured. Please contact an administrator.'});
+          const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),12000);
+          let photoResponse;
+          try { photoResponse=await fetch(portraitUrl,{signal:controller.signal}); } catch { return i.editReply({content:'تعذر فتح رابط صورة الرخصة. تأكد من الرابط ثم أعد تقديم الطلب.'}); } finally { clearTimeout(timeout); }
+          if (!photoResponse.ok) return i.editReply({content:'رابط صورة الرخصة لا يعمل. عدّل الرابط وأعد تقديم الطلب.'});
+          const photoType=(photoResponse.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
+          if (!['image/png','image/jpeg','image/webp'].includes(photoType)) return i.editReply({content:'الرابط يجب أن يفتح صورة PNG أو JPG أو WEBP مباشرة. عدّل الرابط وأعد الطلب.'});
+          const photoBuffer=Buffer.from(await photoResponse.arrayBuffer());
+          if (!photoBuffer.length || photoBuffer.length>8*1024*1024) return i.editReply({content:'صورة الرخصة فارغة أو تتجاوز 8MB. اختر صورة أصغر وأعد الطلب.'});
           const requestId=worldId('REQ-','request',6);
-          world.requests[requestId]={id:requestId,type:'license',userId:i.user.id,guildId:i.guildId,status:'بانتظار المراجعة',identityNumber:identity.number,identityName:identity.name,portraitUrl:identity.portraitUrl,license:{type,note},createdAt:new Date().toISOString()};
-          const review=await reviewChannel.send({embeds:[worldEmbed('NEW LICENSE APPLICATION','**APPLICANT:** <@'+i.user.id+'>\n**REQUEST ID:** '+requestId+'\n**IDENTITY NUMBER:** '+identity.number+'\n**FULL NAME:** '+identity.name+'\n**LICENSE TYPE:** '+type+'\n**NOTES:** '+(note||'None')+'\n**STATUS:** PENDING REVIEW',0xC9A227,identity.portraitUrl)],components:[worldReviewButtons(requestId)]});
+          world.requests[requestId]={id:requestId,type:'license',userId:i.user.id,guildId:i.guildId,status:'بانتظار المراجعة',identityNumber:identity.number,identityName:identity.name,portraitUrl,license:{type,note},createdAt:new Date().toISOString()};
+          const review=await reviewChannel.send({embeds:[worldEmbed('NEW LICENSE APPLICATION','**APPLICANT:** <@'+i.user.id+'>\n**REQUEST ID:** '+requestId+'\n**IDENTITY NUMBER:** '+identity.number+'\n**FULL NAME:** '+identity.name+'\n**LICENSE TYPE:** '+type+'\n**NOTES:** '+(note||'None')+'\n**STATUS:** PENDING REVIEW',0xC9A227,portraitUrl)],files:[{attachment:photoBuffer,name:'license-portrait.'+(photoType==='image/jpeg'?'jpg':photoType.split('/')[1])}],components:[worldReviewButtons(requestId)]});
           world.requests[requestId].reviewMessageId=review.id; world.requests[requestId].reviewChannelId=reviewChannel.id; worldSave(); worldLog(i.user.id,'تقديم طلب رخصة',requestId+' — '+type);
           return i.editReply({content:'Your license application has been sent to the review team.'});
         }
