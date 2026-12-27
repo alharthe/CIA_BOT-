@@ -31,7 +31,7 @@ module.exports = function attachBotManager(client, { isAdmin, logAction }) {
         const embed = new EmbedBuilder()
           .setColor(0xC9A227)
           .setTitle('BOT MANAGER — إدارة البوتات')
-          .setDescription('اختر بوتًا من القائمة لتغيير اسمه المستعار داخل هذا السيرفر.\n\n**الصلاحيات:** الإدارة فقط.\n**تنبيه الصورة:** Discord لا يتيح لبوت NIGHT CITY تغيير صورة الحساب لبوت آخر؛ رابط الصورة سيظهر للمعاينة فقط.')
+          .setDescription('اختر بوتًا من القائمة لتغيير اسمه المستعار داخل هذا السيرفر.\n\n**الصلاحيات:** الإدارة فقط.\n**تنبيه الصورة:** Discord لا يتيح لبوت NIGHT CITY تغيير صورة الحساب لبوت آخر؛ رابط الصورة سيظهر في بطاقة عامة داخل السيرفر، لكنه لا يغيّر أيقونة حساب البوت الأصلية.')
           .addFields({ name: 'البوتات الموجودة', value: String(bots.length) + ' بوت' + (bots.length > 25 ? '\nتظهر أول 25 نتيجة في القائمة.' : '') });
         return interaction.editReply({ embeds: [embed], components: [new ActionRowBuilder().addComponents(menu)] });
       }
@@ -56,7 +56,7 @@ module.exports = function attachBotManager(client, { isAdmin, logAction }) {
           .setValue(member.nickname || member.user.username);
         const image = new TextInputBuilder()
           .setCustomId('bot_image_url')
-          .setLabel('رابط صورة للمعاينة فقط (اختياري)')
+          .setLabel('رابط صورة تظهر في بطاقة البوت داخل السيرفر (اختياري)')
           .setStyle(TextInputStyle.Short)
           .setRequired(false)
           .setMaxLength(500)
@@ -94,11 +94,11 @@ module.exports = function attachBotManager(client, { isAdmin, logAction }) {
           .setColor(0xC9A227)
           .setTitle('تم تحديث الاسم داخل السيرفر')
           .setDescription('**البوت:** ' + member.user.tag + '\n**الاسم الجديد:** ' + nickname + '\n\n' + (imageUrl
-            ? 'الصورة أدناه **للمعاينة فقط** ولم تتغير صورة حساب البوت.'
+            ? 'الصورة أدناه تظهر في بطاقة البوت داخل السيرفر؛ صورة حساب Discord الأصلية لم تتغير.'
             : 'لم يتم إرفاق صورة للمعاينة.'))
           .setFooter({ text: 'NIGHT CITY • BOT MANAGER' });
-        if (imageUrl) embed.setThumbnail(imageUrl);
-        return interaction.reply({ embeds: [embed], ephemeral: true });
+        if (imageUrl) embed.setImage(imageUrl);
+        return interaction.reply({ embeds: [embed], ephemeral: false });
       }
     } catch (error) {
       console.error('[bot-manager] interaction failed:', error);
