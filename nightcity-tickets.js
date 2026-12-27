@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const sharp = require('sharp');
 const {
   EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder,
   RoleSelectMenuBuilder, ChannelSelectMenuBuilder, ModalBuilder, TextInputBuilder, TextInputStyle,
@@ -127,6 +128,7 @@ module.exports = function registerNightCityTickets(client) {
     if(state.type==='activation'){
       const welcome=embed('𓆩 NIGHT CITY RP • بوابة التفعيل 𓆪','**رقم الطلب:** '+ticket.id+'\n\nأهلًا بك في طلب التفعيل الرسمي.\n\nأجب عن الأسئلة داخل هذه القناة الخاصة، سؤالًا واحدًا في كل مرة. اكتب بأسلوبك المعتاد أو باختصار؛ المهم أن يكون المعنى صحيحًا. إذا كانت الإجابة غير واضحة فسيُطلب منك توضيحها.\n\nاضغط «بدء الأسئلة» عندما تكون مستعدًا.',0x8B0000);
       await channel.send({content:'<@'+state.userId+'>',embeds:[welcome],components:[row(button('nc_activation_begin:'+channel.id,'بدء الأسئلة',ButtonStyle.Danger)),row(...controls.slice(0,4))]});
+      await sendActivationGeneralRules(channel);
       log({embeds:[embed('تم فتح طلب تفعيل','**العضو:** <@'+state.userId+'>\n**رقم التذكرة:** '+ticket.id+'\n**القناة:** <#'+channel.id+'>',0x8B0000)]});
       return channel;
     }
@@ -264,11 +266,94 @@ module.exports = function registerNightCityTickets(client) {
     }
     return 'unclear';
   }
+  function getGeneralRules() {
+    const defaults = [
+      'الالتزام بالتسلسل الإداري واحترام الرتب والمسؤوليات.',
+      'تنفيذ التعليمات الإدارية الواضحة، وطلب التوضيح عند وجود تعارض.',
+      'يمنع استغلال الصلاحيات أو الرتبة لتحقيق مصالح شخصية.',
+      'المحافظة على سرية معلومات القطاع وعدم نشر بيانات الأعضاء أو السجلات خارج القنوات المصرح بها.',
+      'يمنع انتحال صفة مسؤول أو استخدام اسم القطاع دون تصريح.',
+      'الالتزام بالأدب والاحترام ومنع الإساءة أو التمييز أو إثارة النزاعات.',
+      'استخدام قنوات القطاع للغرض المخصص لها، وعدم إغراقها بالرسائل.',
+      'توثيق القرارات الإدارية المهمة ورفع الملاحظات عبر القنوات المعتمدة.',
+      'المحافظة على ممتلكات وموارد القطاع وعدم استخدامها دون إذن.',
+      'الالتزام بالحضور والاجتماعات والمواعيد المعلنة، أو تقديم عذر عند التعذر.',
+      'يمنع نشر الشائعات أو المعلومات غير المؤكدة باسم القطاع.',
+      'عند وقوع خلاف، يُرفع للمسؤول المختص ويُمنع التصعيد أو رد الخطأ بالخطأ.',
+      'تخضع المخالفات للمراجعة العادلة، ويحق للعضو توضيح موقفه قبل اعتماد الإجراء الإداري.'
+    ];
+    try {
+      const rulesFile = path.join(path.dirname(FILE), 'cia-sector-rules.json');
+      if (fs.existsSync(rulesFile)) {
+        const stored = JSON.parse(fs.readFileSync(rulesFile, 'utf8'));
+        const list = stored && stored['القوانين العامة لجميع القطاعات'];
+        if (Array.isArray(list) && list.length) {
+          return list.slice(0, 30).map((item, index) =>
+            '**' + (index + 1) + '. ' + String(item.title || ('القانون ' + (index + 1))) + '**\n' +
+            String(item.body || '').trim()
+          ).filter(Boolean);
+        }
+      }
+    } catch (error) {
+      console.error('Night City activation general rules load failed:', error);
+    }
+    return defaults.map((law, index) => '**' + (index + 1) + '. القانون ' + (index + 1) + '**\n' + law);
+  }
+  async function sendActivationGeneralRules(channel) {
+    const rules = getGeneralRules();
+    const pages = [];
+    let page = '';
+    for (const rule of rules) {
+      const next = page ? page + '\n\n' + rule : rule;
+      if (next.length > 3700 && page) { pages.push(page); page = rule; }
+      else page = next;
+    }
+    if (page) pages.push(page);
+    for (let index = 0; index < pages.length; index++) {
+      const card = embed(
+        index === 0 ? '𓆩 NIGHT CITY RP • القوانين العامة 𓆪' : '𓆩 القوانين العامة • متابعة 𓆪',
+        (index === 0 ? 'اقرأ القوانين التالية قبل البدء بأسئلة التفعيل. استمرارك يعني اطلاعك عليها والتزامك بها.\n\n' : '') +
+          pages[index] + '\n\n' + (index === pages.length - 1 ? '**المبدأ الأساسي: عدم رد الخطأ بالخطأ.**\nبعد قراءة القوانين اضغط «بدء الأسئلة» في رسالة التفعيل.' : 'يتبع في الرسالة التالية.'),
+        0xC9A227
+      );
+      await channel.send({ embeds: [card] });
+    }
+  }
+  function escapeSvg(value) {
+    return String(value || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+  }
+  async function buildActivationQuestionImage(ticket, number) {
+    const question = escapeSvg(activationQuestions[number] || '');
+    const serial = escapeSvg(ticket.id || 'NIGHT CITY');
+    const svg = [
+      '<svg width="1200" height="675" viewBox="0 0 1200 675" xmlns="http://www.w3.org/2000/svg">',
+      '<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#101116"/><stop offset="1" stop-color="#242428"/></linearGradient><linearGradient id="gold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8D6A1D"/><stop offset=".5" stop-color="#E4C16A"/><stop offset="1" stop-color="#8D6A1D"/></linearGradient></defs>',
+      '<rect width="1200" height="675" rx="34" fill="url(#bg)"/><rect x="22" y="22" width="1156" height="631" rx="25" fill="none" stroke="url(#gold)" stroke-width="3"/>',
+      '<path d="M70 150 H1130" stroke="#C9A227" stroke-opacity=".45" stroke-width="2"/>',
+      '<text x="600" y="105" text-anchor="middle" fill="#E4C16A" font-family="Arial, Tahoma, sans-serif" font-size="34" font-weight="700" letter-spacing="5">NIGHT CITY RP</text>',
+      '<text x="600" y="205" text-anchor="middle" fill="#C9A227" font-family="Arial, Tahoma, sans-serif" font-size="28">ACTIVATION • QUESTION ' + (number + 1) + ' / ' + activationQuestions.length + '</text>',
+      '<rect x="90" y="250" width="1020" height="250" rx="22" fill="#191A20" stroke="#49402B" stroke-width="2"/>',
+      '<text x="600" y="385" text-anchor="middle" direction="rtl" unicode-bidi="plaintext" fill="#F4F1E8" font-family="Arial, Tahoma, sans-serif" font-size="54" font-weight="700">' + question + '</text>',
+      '<text x="600" y="565" text-anchor="middle" fill="#B9B5AA" font-family="Arial, Tahoma, sans-serif" font-size="24">اكتب إجابتك برسالة نصية داخل هذه التذكرة</text>',
+      '<text x="600" y="615" text-anchor="middle" fill="#8F8B80" font-family="Arial, Tahoma, sans-serif" font-size="18">' + serial + ' • SECURE ACTIVATION</text>',
+      '</svg>'
+    ].join('');
+    return sharp(Buffer.from(svg)).png().toBuffer();
+  }
   async function sendActivationQuestion(channel, ticket) {
-    const n=ticket.activationIndex;
-    const card=embed('𓆩 NIGHT CITY • سؤال التفعيل '+(n+1)+' / '+activationQuestions.length+' 𓆪',
-      '**'+activationQuestions[n]+'**\n\nاكتب إجابتك برسالة نصية هنا داخل نفس التذكرة.',0x8B0000);
-    await channel.send({embeds:[card]});
+    const n = ticket.activationIndex;
+    const card = embed('𓆩 NIGHT CITY • سؤال التفعيل ' + (n + 1) + ' / ' + activationQuestions.length + ' 𓆪',
+      'أجب عن السؤال الظاهر في الصورة برسالة نصية هنا داخل نفس التذكرة.', 0xC9A227);
+    try {
+      const image = await buildActivationQuestionImage(ticket, n);
+      card.setImage('attachment://night-city-activation-question.png');
+      await channel.send({ embeds: [card], files: [{ attachment: image, name: 'night-city-activation-question.png' }] });
+    } catch (error) {
+      console.error('Activation question image generation failed:', error);
+      card.setDescription('**' + activationQuestions[n] + '**\n\nاكتب إجابتك برسالة نصية هنا داخل نفس التذكرة.');
+      await channel.send({ embeds: [card] });
+    }
   }
   async function finishActivation(channel, ticket) {
     ticket.activationStage='review';
