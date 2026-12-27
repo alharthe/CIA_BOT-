@@ -25,6 +25,7 @@ require('./cia-features')(client);
 require('./nightcity-tickets')(client);
 require('./cia-rules')(client);
 require('./cia-trips')(client);
+require('./nightcity-polls')(client);
 const blankDb = () => ({ gangs: ['العصابات الأولى', 'العصابات الثانية', 'العصابات الثالثة'], tripReports: [], sectors: ['الإدارة المركزية', 'العمليات', 'التحليل'], ranks: ['AGENT RECRUIT', 'TRAINEE AGENT', 'JUNIOR AGENT', 'SPECIAL AGENT'], rankGroups: [], staff: {}, attendance: {}, applications: [], logs: [], budgetBalance: 0, budgetTransactions: [], bankAccounts: {}, fleet: [], warehouse: [], settings: { panelImage: '', panelColor: '#C9A227', rankHeaderColor: '#D6A642', glow: true, publishChannels: {}, publishMessages: {}, buttonLabels: {} }, roleGroups: [] });
 let db = blankDb();
 const BUTTON_LABEL_DEFAULTS = {
@@ -432,6 +433,7 @@ require('./cia-bank')(client, { getDb: () => db, saveDb, logAction, isAdmin });
 require('./cia-payroll')(client, { getDb: () => db, saveDb, logAction, isAdmin });
 
 const commands = [
+  new SlashCommandBuilder().setName('poll').setDescription('إنشاء لوحة تصويت متعددة الخيارات').setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   new SlashCommandBuilder().setName('button-labels').setDescription('تخصيص أسماء أزرار اللوحات والطلبات')
     .addSubcommand(x => x.setName('tickets').setDescription('تغيير أزرار التذاكر وطلب التفعيل'))
     .addSubcommand(x => x.setName('sectors').setDescription('تغيير أزرار القطاعات'))
@@ -518,6 +520,7 @@ client.on('interactionCreate', async interaction => {
     });
   }
   if (interaction.isChatInputCommand() && ['bank', 'bank-settings', 'accounts', 'transfer'].includes(interaction.commandName)) return;
+  if (interaction.isChatInputCommand() && interaction.commandName === 'poll') return;
   if (interaction.isStringSelectMenu() && interaction.customId.startsWith('addmoney:')) {
     const [, requesterId, targetId] = interaction.customId.split(':');
     if (interaction.user.id !== requesterId || !isAdmin(interaction.member)) {
@@ -554,7 +557,8 @@ client.on('interactionCreate', async interaction => {
       delegatedId.startsWith('identity_') ||
       delegatedId.startsWith('summons_') ||
       delegatedId.startsWith('welcome_') ||
-      delegatedId.startsWith('bank_');
+      delegatedId.startsWith('bank_') ||
+      delegatedId.startsWith('poll_');
     if (delegated) return;
   }
   // Identity dashboard uses a select menu, while the identity feature module
