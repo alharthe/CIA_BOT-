@@ -45,6 +45,7 @@ module.exports = function registerNightCityPolls(client) {
 
   function pollEmbed(poll) {
     const counts = poll.options.map((_, index) =>
+      Number(poll.baseCounts?.[index] || 0) +
       Object.values(poll.votes || {}).filter(value => Number(value) === index).length
     );
     const total = counts.reduce((sum, value) => sum + value, 0);
@@ -166,7 +167,43 @@ module.exports = function registerNightCityPolls(client) {
 
       if (interaction.isStringSelectMenu() && interaction.customId.startsWith('poll_vote:')) {
         const pollId = interaction.customId.slice('poll_vote:'.length);
-        const poll = polls.find(item => item.id === pollId && item.guildId === interaction.guildId);
+        let poll = polls.find(item => item.id === pollId &&
+          item.guildId === interaction.guildId &&
+          item.messageId === interaction.message.id &&
+          item.channelId === interaction.channelId);
+
+        // Recover an already-published poll if its JSON record was lost during a redeploy.
+        // Keep the original Discord message and its displayed vote totals.
+        if (!poll) {
+          const menu = interaction.message.components
+            ?.flatMap(row => row.components || [])
+            .find(component => component.customId === interaction.customId);
+          const embed = interaction.message.embeds?.[0];
+          const options = (menu?.options || []).map(option => option.label).filter(Boolean);
+          if (embed?.title?.startsWith('🗳️ ') && options.length >= 2) {
+            const description = embed.description || '';
+            const baseCounts = options.map((_, index) => {
+              const escapedIndex = index + 1;
+              const match = description.match(new RegExp('\\*\\*' + escapedIndex + '\\\\.[^\\n]*\\*\\*\\s*\\n(\\d+)\\s+صوت'));
+              return match ? Number(match[1]) || 0 : 0;
+            });
+            poll = {
+              id: pollId,
+              title: embed.title.replace(/^🗳️\\s*/, ''),
+              options,
+              baseCounts,
+              votes: {},
+              guildId: interaction.guildId,
+              channelId: interaction.channelId,
+              messageId: interaction.message.id,
+              createdAt: interaction.message.createdAt?.toISOString?.() || new Date().toISOString(),
+              closed: false
+            };
+            polls.unshift(poll);
+            await save();
+            console.warn('[polls] Recovered existing poll from its Discord message:', pollId);
+          }
+        }
         if (!poll || poll.closed) return interaction.reply({ content: 'هذا التصويت غير متاح حالياً.', ephemeral: true });
         const choice = Number(interaction.values[0]);
         if (!Number.isInteger(choice) || choice < 0 || choice >= poll.options.length) {
