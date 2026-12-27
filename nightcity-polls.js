@@ -182,14 +182,16 @@ module.exports = function registerNightCityPolls(client) {
           const options = (menu?.options || []).map(option => option.label).filter(Boolean);
           if (embed?.title?.startsWith('🗳️ ') && options.length >= 2) {
             const description = embed.description || '';
+            const descriptionLines = description.split(/\\r?\\n/);
             const baseCounts = options.map((_, index) => {
-              const escapedIndex = index + 1;
-              const match = description.match(new RegExp('\\*\\*' + escapedIndex + '\\\\.[^\\n]*\\*\\*\\s*\\n(\\d+)\\s+صوت'));
+              const header = descriptionLines.findIndex(line => line.startsWith('**' + (index + 1) + '. '));
+              const countLine = header >= 0 ? descriptionLines[header + 1] || '' : '';
+              const match = countLine.match(/^(\\d+)\\s+صوت/);
               return match ? Number(match[1]) || 0 : 0;
             });
             poll = {
               id: pollId,
-              title: embed.title.replace(/^🗳️\\s*/, ''),
+              title: embed.title.replace(/^🗳️\s*/, ''),
               options,
               baseCounts,
               votes: {},
