@@ -307,7 +307,7 @@ module.exports = function registerCIAFeatures(client) {
         if (i.customId === 'world_identity_more') {
           if (i.values[0] === 'create') {
             const m = new ModalBuilder().setCustomId('world_identity_modal').setTitle('طلب إصدار هوية');
-            m.addComponents(worldRow(worldInput('full_name','الاسم الكامل (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter your full name in English')),worldRow(worldInput('age','AGE OR DATE OF BIRTH',TextInputStyle.Short,true,10,'14 or 15/08/2000')),worldRow(worldInput('family','بيانات العائلة (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter family details in English')),worldRow(worldInput('birth_city','City of Birth (optional)',TextInputStyle.Short,false,50)),worldRow(worldInput('portrait_url','Portrait Image URL (HTTPS image link)',TextInputStyle.Short,true,200,'Paste a direct HTTPS image URL')));
+            m.addComponents(worldRow(worldInput('full_name','الاسم الكامل (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter your full name in English')),worldRow(worldInput('age','AGE OR DATE OF BIRTH',TextInputStyle.Short,true,10,'14 or 15/08/2000')),worldRow(worldInput('family','بيانات العائلة (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter family details in English')),worldRow(worldInput('birth_city','City of Birth (optional)',TextInputStyle.Short,false,50))); m.addLabelComponents(new LabelBuilder().setLabel('صورة الهوية').setDescription('ارفع الصورة مباشرة من جهازك — JPG أو PNG أو WEBP أو أي صيغة صورة يدعمها النظام، بحد أقصى 8MB.').setFileUploadComponent(new FileUploadBuilder().setCustomId('portrait_file').setMinValues(1).setMaxValues(1).setRequired(true)));
             return i.showModal(m);
           }
           if (i.values[0] === 'view') {
