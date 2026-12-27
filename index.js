@@ -431,8 +431,10 @@ function adminOnly(interaction) {
 
 require('./cia-bank')(client, { getDb: () => db, saveDb, logAction, isAdmin });
 require('./cia-payroll')(client, { getDb: () => db, saveDb, logAction, isAdmin });
+const botManagerCommand = require('./nightcity-bot-manager')(client, { isAdmin, logAction });
 
 const commands = [
+  botManagerCommand,
   new SlashCommandBuilder().setName('poll').setDescription('إنشاء لوحة تصويت متعددة الخيارات').setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   new SlashCommandBuilder().setName('button-labels').setDescription('تخصيص أسماء أزرار اللوحات والطلبات')
     .addSubcommand(x => x.setName('tickets').setDescription('تغيير أزرار التذاكر وطلب التفعيل'))
