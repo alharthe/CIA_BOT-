@@ -58,14 +58,24 @@ function categoryName(c) {
   const old = clean(c.name);
   const key = old.toLowerCase().replace(/[-_]/g, ' ');
   const mapped = CATEGORY_NAMES[old] || CATEGORY_NAMES[key];
-  return (mapped || old.replace(/[-_]/g, ' ')).toUpperCase().replace(/[^A-Z0-9 &'\-]/g, '').trim().slice(0, 90) || 'NIGHT CITY';
+  const fallback = 'NIGHT CITY ' + String(c.id || '').slice(-4);
+  const english = (mapped || (/[ء-ي]/.test(old) ? fallback : old.replace(/[-_]/g, ' ')))
+    .toUpperCase().replace(/[^A-Z0-9 &'\-]/g, '').trim().slice(0, 90) || fallback;
+  return boldLatin(english);
 }
 function channelName(c) {
   const old = clean(c.name);
   const mapped = CHANNEL_NAMES[old.toLowerCase()] || CHANNEL_NAMES[old.toLowerCase().replace(/\s+/g, '-')];
   const arabic = mapped || (/[ء-ي]/.test(old) ? old : 'قناة ' + old.replace(/[-_]/g, ' '));
   const voice = [ChannelType.GuildVoice, ChannelType.GuildStageVoice].includes(c.type);
-  const prefix = (voice ? '◖' : '') + CHANNEL_FRAME;\n  const suffix = CHANNEL_END;\n  const fullBrand = ' ・' + NIGHT;\n  const shortBrand = ' ・𝗡𝗖';\n  const room = 100 - prefix.length - suffix.length - fullBrand.length;\n  const brand = String(arabic).length <= room ? fullBrand : shortBrand;\n  const maxLabel = 100 - prefix.length - suffix.length - brand.length;\n  return prefix + Array.from(String(arabic)).slice(0, maxLabel).join('') + suffix + brand;
+  const prefix = (voice ? '◖' : '') + CHANNEL_FRAME;
+  const suffix = CHANNEL_END;
+  const fullBrand = ' ・' + NIGHT;
+  const shortBrand = ' ・𝗡𝗖';
+  const room = 100 - prefix.length - suffix.length - fullBrand.length;
+  const brand = String(arabic).length <= room ? fullBrand : shortBrand;
+  const maxLabel = 100 - prefix.length - suffix.length - brand.length;
+  return prefix + Array.from(String(arabic)).slice(0, maxLabel).join('') + suffix + brand;
 }
 function decoratedName(c) {
   return c.type === ChannelType.GuildCategory ? CATEGORY_PREFIX + categoryName(c) + CATEGORY_SUFFIX : channelName(c);
