@@ -33,17 +33,17 @@ client.on('interactionCreate', async interaction => {
     const id = String(interaction.customId || '');
     if (id === 'nc_back_docs' || id === 'nc_back_main') return false;
     const docActions = new Set([
-      'world_identity_create','world_identity_view','world_identity_search',
+      'identity_panel','world_identity_create','world_identity_view','world_identity_search',
       'world_license_request','world_license_issue','world_license_view',
-      'world_card_issue','world_staff_card_view'
+      'world_card_issue','world_staff_card_view','world_review_channel'
     ]);
-    if (docActions.has(id) || id === 'world_identity_modal' || id === 'world_license_request_modal' ||
-        id === 'world_card_modal' || id === 'world_license_modal') return true;
+    if (docActions.has(id) || /^(world_identity|world_license|world_card|world_staff_card|world_review_channel)/.test(id)) return true;
     if (id === 'cia_action_select' && docActions.has(String(interaction.values?.[0] || ''))) return true;
     return false;
   };
   const addBack = payload => {
-    if (interaction.customId === 'nc_back_main') return payload;
+    // The documents dashboard is the parent page: it must never receive a back button.
+    if (interaction.customId === 'nc_back_docs' || interaction.customId === 'nc_back_main') return payload;
     if (!payload || typeof payload !== 'object' || Array.isArray(payload) || payload.custom_id) return payload;
     if (!payload.embeds?.length && !payload.components?.length && !payload.content) return payload;
     const components = [...(payload.components || [])];
