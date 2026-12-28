@@ -89,12 +89,12 @@ function panel() {
       .setColor(0x171717)
       .setTitle('NIGHT CITY // SERVER ROLES')
       .setDescription(
-        '**لوحة إدارة الرتب**\\n' +
-        'اكتب أسماء الرتب التي تريد إضافتها بنفسك، كل رتبة في سطر مستقل، ثم اختر لونًا موحدًا لها.\\n\\n' +
-        '• إضافة حتى 20 رتبة في العملية الواحدة\\n' +
-        '• اختيار اللون بصيغة HEX\\n' +
-        '• تجاوز الرتب الموجودة مسبقًا\\n' +
-        '• لا يتم حذف أو تعديل أي رتبة موجودة\\n' +
+        '**لوحة إدارة الرتب**\n' +
+        'اكتب أسماء الرتب التي تريد إضافتها بنفسك، كل رتبة في سطر مستقل، ثم اختر لونًا موحدًا لها.\n\n' +
+        '• إضافة حتى 20 رتبة في العملية الواحدة\n' +
+        '• اختيار اللون بصيغة HEX\n' +
+        '• تجاوز الرتب الموجودة مسبقًا\n' +
+        '• لا يتم حذف أو تعديل أي رتبة موجودة\n' +
         '• الرتب الجديدة بدون صلاحيات إدارية'
       )
       .setFooter({ text: 'NIGHT CITY RP • ROLE SYSTEM' })],
@@ -117,7 +117,7 @@ function bulkRoleModal() {
           .setCustomId('nc_role_names')
           .setLabel('أسماء الرتب — كل رتبة في سطر')
           .setStyle(TextInputStyle.Paragraph)
-          .setPlaceholder('『 ✦ OWNER ✦ 』\\n『 ✦ CO-OWNER ✦ 』')
+          .setPlaceholder('『 ✦ OWNER ✦ 』\n『 ✦ CO-OWNER ✦ 』')
           .setRequired(true)
           .setMaxLength(4000)
       ),
@@ -134,7 +134,7 @@ function bulkRoleModal() {
 }
 async function createCustomRoles(i) {
   const names = [...new Set(i.fields.getTextInputValue('nc_role_names')
-    .split(/\\r?\\n/)
+    .split(/\r?\n/)
     .map(name => name.trim())
     .filter(Boolean))];
   let color = i.fields.getTextInputValue('nc_role_color').trim();
