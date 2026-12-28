@@ -27,7 +27,8 @@ function panel(i){ const s=sess(i), roles=data(i.guildId)[s.group].map(id=>i.gui
  new ActionRowBuilder().addComponents(
  new ButtonBuilder().setCustomId('ncrm_add').setLabel('إضافة').setEmoji('➕').setStyle(ButtonStyle.Success),
  new ButtonBuilder().setCustomId('ncrm_del').setLabel('حذف').setEmoji('🗑️').setStyle(ButtonStyle.Danger),
- new ButtonBuilder().setCustomId('ncrm_perms').setLabel('صلاحيات').setEmoji('⚙️').setStyle(ButtonStyle.Secondary)),\n new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('ncrm_bulk').setLabel('إضافة كل الرتب').setEmoji('📋').setStyle(ButtonStyle.Primary))
+ new ButtonBuilder().setCustomId('ncrm_perms').setLabel('صلاحيات').setEmoji('⚙️').setStyle(ButtonStyle.Secondary)),
+ new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('ncrm_bulk').setLabel('إضافة كل الرتب').setEmoji('📋').setStyle(ButtonStyle.Primary))
  ]}; }
 function opts(i){return data(i.guildId)[sess(i).group].map(id=>i.guild.roles.cache.get(id)).filter(Boolean).slice(0,25).map(r=>({label:r.name.slice(0,100),value:r.id}));}
 function command(){return new SlashCommandBuilder().setName('server-roles').setDescription('لوحة إضافة وحذف وإدارة صلاحيات الرتب').setDefaultMemberPermissions(PermissionFlagsBits.Administrator);}
