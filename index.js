@@ -1812,44 +1812,67 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.isStringSelectMenu() && interaction.customId === 'role_create_color_pick') {
       if (!adminOnly(interaction)) return;
-      const pending = pendingRoleCreations.get(interaction.user.id);
-      if (!pending || !Array.isArray(pending.names) || pending.index >= pending.names.length) {
-        return interaction.reply({ content: 'انتهت صلاحية الطلب. أعد إنشاء الرتب.', ephemeral: true });
+      const stored = pendingRoleCreations.get(interaction.user.id);
+      const pending = Array.isArray(stored) ? { names: stored, created: [], skippedDuplicates: [] } : stored;
+      if (!pending || !Array.isArray(pending.names) || !pending.names.length) {
+        return interaction.reply({ content: 'انتهت صلاحية الطلب. أعد إدخال الرتب من خيار «إضافة أكثر من رتبة».', ephemeral: true });
       }
-      const entry = pending.names[pending.index];
-      const color = interaction.values[0] || entry.defaultColor || rankDefaultColor(entry.groupTitle);
-      const name = typeof entry === 'string' ? entry : entry.name;
-      const role = await interaction.guild.roles.create({ name, color, reason: 'C.I.A bot admin panel — subordinate rank color' });
-      pending.created.push({ name: role.name, color });
-      if (typeof entry === 'object' && pending.groups?.[entry.groupIndex]) {
-        const group = pending.groups[entry.groupIndex];
-        const savedGroup = db.rankGroups.find(g => g.roleId === group.roleId);
-        if (savedGroup) savedGroup.ranks.push({ name: role.name, roleId: role.id });
-        db.ranks.push(role.name);
-        saveDb();
+      const color = interaction.values[0];
+      if (!/^#[0-9A-Fa-f]{6}$/.test(color)) {
+        return interaction.reply({ content: 'اللون المختار غير صالح. أعد اختيار لون HEX صحيح.', ephemeral: true });
       }
-      pending.index += 1;
-      if (pending.index < pending.names.length) {
-        pendingRoleCreations.set(interaction.user.id, pending);
-        const nextEntry = pending.names[pending.index];
-        const nextDefault = nextEntry.defaultColor || rankDefaultColor(nextEntry.groupTitle);
-        const nextMenu = new StringSelectMenuBuilder()
-          .setCustomId('role_create_color_pick')
-          .setPlaceholder('اختر لون الرتبة التالية')
-          .addOptions(roleColorPalette().map(([label, value]) => ({ label, value, description: value, default: value.toLowerCase() === nextDefault.toLowerCase() })));
-        return interaction.update({
-          content: 'تم إنشاء **' + role.name + '** بلون ' + color + '.\nاختر لون الرتبة التالية **' + (typeof pending.names[pending.index] === 'string' ? pending.names[pending.index] : pending.names[pending.index].name) + '** (' + (pending.index + 1) + '/' + pending.names.length + ').',
-          components: [row(nextMenu)]
-        });
+
+      // Acknowledge immediately, then create EVERY role in this batch sequentially.
+      // This avoids the old one-role-per-click behavior and prevents the 3-second interaction timeout.
+      await interaction.deferUpdate();
+      const created = [];
+      const failed = [];
+      const existing = new Set(interaction.guild.roles.cache.map(role => role.name.trim().toLowerCase()));
+
+      for (const item of pending.names) {
+        const name = (typeof item === 'string' ? item : item?.name || '').trim();
+        if (!name) continue;
+        if (existing.has(name.toLowerCase())) {
+          (pending.skippedDuplicates ||= []).push(name);
+          continue;
+        }
+        try {
+          const role = await interaction.guild.roles.create({
+            name,
+            color,
+            reason: 'C.I.A bot admin panel — bulk role creation'
+          });
+          created.push({ name: role.name, roleId: role.id, color });
+          existing.add(name.toLowerCase());
+
+          if (typeof item === 'object' && item) {
+            const group = pending.groups?.[item.groupIndex];
+            const savedGroup = group && db.rankGroups.find(g => g.roleId === group.roleId || g.title === group.title);
+            if (savedGroup) savedGroup.ranks.push({ name: role.name, roleId: role.id });
+          }
+          if (!db.ranks.some(rank => String(rank).toLowerCase() === role.name.toLowerCase())) db.ranks.push(role.name);
+        } catch (error) {
+          console.error('Bulk role creation failed for "' + name + '":', error);
+          failed.push({ name, reason: String(error?.message || error).slice(0, 180) });
+        }
       }
+
       pendingRoleCreations.delete(interaction.user.id);
-      logAction(interaction.user.id, 'إنشاء عدة رتب بألوان مستقلة', pending.created.map(r => r.name + ' ' + r.color).join('، '));
-      return interaction.update({
-        content: 'اكتمل إنشاء **' + pending.created.length + '** رتب مستقلة، ولكل رتبة لونها الخاص.\nتم استبعاد الأسماء المكررة أو الموجودة مسبقًا: **' + (pending.skippedDuplicates || []).length + '**.\n' +
-          pending.created.map(r => '• ' + r.name + ' — ' + r.color).join('\n') +
-          ((pending.skippedDuplicates || []).length ? '\n\nالمستبعد: ' + pending.skippedDuplicates.join('، ') : ''),
-        components: []
-      });
+      if (created.length) {
+        saveDb();
+        logAction(interaction.user.id, 'إنشاء عدة رتب دفعة واحدة', color + ' — نجح: ' + created.length + ' — فشل: ' + failed.length);
+      }
+
+      const lines = [
+        'انتهت عملية إضافة الرتب باللون **' + color + '**.',
+        '✅ تم إنشاء: **' + created.length + '**',
+        '❌ تعذر إنشاء: **' + failed.length + '**',
+        '↪️ تم تجاوز المكرر: **' + (pending.skippedDuplicates || []).length + '**'
+      ];
+      if (failed.length) lines.push('**الرتب التي تعذر إنشاؤها:**\\n' + failed.map(item => '• ' + item.name + ' — ' + item.reason).join('\\n'));
+      if ((pending.skippedDuplicates || []).length) lines.push('**الرتب المكررة:**\\n' + pending.skippedDuplicates.join('، '));
+      const summary = lines.join('\\n');
+      return interaction.editReply({ content: summary.slice(0, 1950), components: [] });
     }
 
     if (interaction.isRoleSelectMenu() && interaction.customId === 'role_color_existing_pick') {
