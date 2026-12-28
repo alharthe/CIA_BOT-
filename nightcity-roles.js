@@ -135,7 +135,7 @@ async function rebuildRoles(guild) {
     try {
       const role = await guild.roles.create({
         name: styledName(item.name),
-        color: item.color,
+        colors: { primaryColor: Number.parseInt(item.color.replace('#', ''), 16) },
         permissions: [],
         hoist: item.isHeader,
         mentionable: false,
