@@ -24,6 +24,9 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBit
 
 const NC_BACK_PATCH = Symbol('ncBackPatch');
 client.on('interactionCreate', async interaction => {
+  // Autocomplete interactions are not repliable and do not expose editReply().
+  // Do not let this UI patch throw before other interactionCreate handlers run.
+  if (!interaction.isRepliable?.() || typeof interaction.reply !== 'function' || typeof interaction.editReply !== 'function') return;
   if (interaction[NC_BACK_PATCH]) return;
   interaction[NC_BACK_PATCH] = true;
   const originalReply = interaction.reply.bind(interaction);
