@@ -150,16 +150,27 @@ async function rebuildRoles(guild) {
   }
   try {
     const refreshedMe = guild.members.me || await guild.members.fetchMe();
-    // ROLE_GROUPS are authored strongest-to-weakest. Place the full hierarchy in one API update
-    // so Discord cannot invert the order through sequential position shifts.
-    const strongestFirst = [...createdRoles].reverse()
+    // Roles are created in weakest-to-strongest order (definitions are reversed above).
+    // Assign ascending Discord positions in that same order: weakest gets the lowest,
+    // strongest gets the highest slot immediately below the bot's top role.
+    const weakestFirst = createdRoles
       .filter(role => role.editable && role.position < refreshedMe.roles.highest.position);
-    const topPosition = refreshedMe.roles.highest.position - 1;
-    const positions = strongestFirst.map((role, index) => ({
+    const highestAllowed = refreshedMe.roles.highest.position - 1;
+    const lowestPosition = Math.max(1, highestAllowed - weakestFirst.length + 1);
+    const positions = weakestFirst.map((role, index) => ({
       role: role.id,
-      position: Math.max(1, topPosition - index)
+      position: lowestPosition + index
     }));
-    if (positions.length) await guild.roles.setPositions(positions);
+    if (positions.length) {
+      await guild.roles.setPositions(positions);
+      await guild.roles.fetch();
+      const ordered = weakestFirst.map(role => guild.roles.cache.get(role.id)).filter(Boolean);
+      const verified = ordered.every((role, index) =>
+        index === 0 || role.position > ordered[index - 1].position
+      );
+      if (!verified) throw new Error('Discord لم يؤكد ترتيب الرتب من الأضعف إلى الأقوى.');
+      console.log('[roles-nc] hierarchy verified: weakest at bottom, strongest at top; roles:', ordered.length);
+    }
   } catch (error) {
     console.error('[roles-nc] reorder failed', error.message);
   }
