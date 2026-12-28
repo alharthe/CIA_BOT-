@@ -90,8 +90,8 @@ function channelName(c) {
 function decoratedName(c) {
   return c.type === ChannelType.GuildCategory ? CATEGORY_PREFIX + categoryName(c) + CATEGORY_SUFFIX : channelName(c);
 }
-function command(name = 'roles-nc') {
-  return new SlashCommandBuilder().setName(name)
+function command() {
+  return new SlashCommandBuilder().setName('dicored')
     .setDescription('تنسيق أقسام وقنوات NIGHT CITY')
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .addSubcommand(s => s.setName('preview').setDescription('معاينة التنسيق قبل تطبيقه'))
@@ -111,32 +111,16 @@ async function apply(g, r) {
   const me = g.members.me || await g.members.fetchMe();
   if (!me.permissions.has(PermissionFlagsBits.ManageChannels)) throw new Error('البوت يحتاج صلاحية Manage Channels.');
   if (r.roles.length && !me.permissions.has(PermissionFlagsBits.ManageRoles)) throw new Error('البوت يحتاج صلاحية Manage Roles.');
-  let renamed = 0, recolored = 0, decoratedRoles = 0;
+  let renamed = 0;
   for (const c of r.changed) {
     await c.setName(decoratedName(c), 'NIGHT CITY Arabic channel and uppercase category naming')
       .then(() => renamed++).catch(e => console.error('[dicored] rename failed', c.id, e.message));
   }
-  for (let index = 0; index < r.orderedRoles.length; index++) {
-    const role = r.orderedRoles[index];
-    const nextName = roleName(role);
-    if (role.name !== nextName) await role.setName(nextName, 'NIGHT CITY decorative rank styling')
-      .then(() => decoratedRoles++).catch(e => console.error('[dicored] role name failed', role.id, e.message));
-    const nextColor = ROLE_PALETTE[index % ROLE_PALETTE.length];
-    if (role.hexColor.toUpperCase() !== nextColor) await role.setColor(nextColor, 'NIGHT CITY vivid rank color palette')
-      .then(() => recolored++).catch(e => console.error('[dicored] role color failed', role.id, e.message));
-  }
-  for (const role of r.ciaRoles) {
-    const nextName = roleName(role);
-    if (role.name !== nextName) await role.setName(nextName, 'C.I.A monochrome rank styling')
-      .then(() => decoratedRoles++).catch(e => console.error('[dicored] CIA role name failed', role.id, e.message));
-    if (role.hexColor.toUpperCase() !== CIA_COLOR) await role.setColor(CIA_COLOR, 'C.I.A monochrome identity')
-      .then(() => recolored++).catch(e => console.error('[dicored] CIA role color failed', role.id, e.message));
-  }
-  return { renamed, recolored, decoratedRoles };
+  return { renamed };
 }
 function install(client) {
   client.on('interactionCreate', async i => {
-    if (!i.isChatInputCommand() || !['roles-nc', 'dicored'].includes(i.commandName)) return;
+    if (!i.isChatInputCommand() || i.commandName !== 'dicored') return;
     if (!isAdmin(i)) return i.reply({ content: 'هذا الأمر مخصص للإدارة فقط.', ephemeral: true });
     await i.deferReply({ ephemeral: true });
     try {
@@ -146,7 +130,7 @@ function install(client) {
         const e = new EmbedBuilder().setColor(CIA_COLOR).setTitle('NIGHT CITY | معاينة التنسيق')
           .setDescription('الأقسام: إنجليزية كبيرة مزخرفة وبأحرف كبيرة.\nالقنوات: بزخرفة عربية بارزة وإطار كبير، وتنتهي بعبارة ' + NIGHT +
             '.\n\nإجمالي القنوات والأقسام: ' + r.channels.length +
-            '\nالأسماء التي ستتغير: ' + r.changed.length + '\nرتب C.I.A المكتشفة: ' + r.ciaRoles.length +
+            '\nالأسماء التي ستتغير: ' + r.changed.length + '' +
             '\n\nنماذج:\n' + (sample || 'الأسماء منسقة بالفعل.') +
             '\n\nلن يتم حذف أي قناة أو قسم، وستبقى الصلاحيات والرسائل كما هي.')
           .setFooter({ text: 'NIGHT CITY RP • DESIGN PREVIEW' });
@@ -173,7 +157,7 @@ if (!Client.prototype.__nightCityDesignHooked) {
       this.__nightCityDesignInstalled = true;
       install(this);
       this.once('ready', async () => {
-        const definitions = [command('roles-nc').toJSON(), command('dicored').toJSON()];
+        const definitions = [command().toJSON()];
         for (const g of this.guilds.cache.values()) {
           try {
             const existing = await g.commands.fetch();
