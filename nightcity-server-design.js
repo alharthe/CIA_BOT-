@@ -45,14 +45,14 @@ function boldLatin(value) {
 function isAdmin(i) { return Boolean(i.memberPermissions?.has(PermissionFlagsBits.Administrator)); }
 function isCiaRole(r) { return /\bC\.?I\.?A\b|cia|الاستخبارات/i.test(r.name || ''); }
 function clean(n) {
-  return String(n || '')
+  let value = String(n || '')
     .replace(/^╭━━〔|〕━━╮$/g, '')
     .replace(/^『✦・|・✦』$/g, '')
     .replace(/^(?:━━・|◖・|◖|・)/, '')
-    .replace(/\s*・\s*𝗡𝗜𝗚𝗛𝗧 𝗖𝗜𝗧𝗬$/i, '')
-    .replace(/^[╭╮『』〔〕✦・\s]+|[╭╮『』〔〕✦・\s]+$/g, '')
+    .replace(/\\s*・\\s*𝗡𝗜𝗚𝗛𝗧 𝗖𝗜𝗧𝗬$/i, '')
+    .replace(/^[╭╮『』〔〕✦・\\s]+|[╭╮『』〔〕✦・\\s]+$/g, '')
     .trim();
-  return normalLatin(String(n || '').replace(/^╭━━〔|〕━━╮$/g, '').replace(/^『✦・|・✦』$/g, '').replace(/^(?:━━・|◖・|◖|・)/, '').replace(/\s*・\s*𝗡𝗜𝗚𝗛𝗧 𝗖𝗜𝗧𝗬$/i, '').replace(/^[╭╮『』〔〕✦・\s]+|[╭╮『』〔〕✦・\s]+$/g, '').trim());
+  return normalLatin(value);
 }
 function categoryName(c) {
   const old = clean(c.name);
