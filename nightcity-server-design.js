@@ -90,8 +90,8 @@ function channelName(c) {
 function decoratedName(c) {
   return c.type === ChannelType.GuildCategory ? CATEGORY_PREFIX + categoryName(c) + CATEGORY_SUFFIX : channelName(c);
 }
-function command() {
-  return new SlashCommandBuilder().setName('dicored')
+function command(name = 'roles-nc') {
+  return new SlashCommandBuilder().setName(name)
     .setDescription('تنسيق أقسام وقنوات NIGHT CITY')
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .addSubcommand(s => s.setName('preview').setDescription('معاينة التنسيق قبل تطبيقه'))
@@ -136,7 +136,7 @@ async function apply(g, r) {
 }
 function install(client) {
   client.on('interactionCreate', async i => {
-    if (!i.isChatInputCommand() || i.commandName !== 'dicored') return;
+    if (!i.isChatInputCommand() || !['roles-nc', 'dicored'].includes(i.commandName)) return;
     if (!isAdmin(i)) return i.reply({ content: 'هذا الأمر مخصص للإدارة فقط.', ephemeral: true });
     await i.deferReply({ ephemeral: true });
     try {
@@ -173,14 +173,16 @@ if (!Client.prototype.__nightCityDesignHooked) {
       this.__nightCityDesignInstalled = true;
       install(this);
       this.once('ready', async () => {
-        const data = command().toJSON();
+        const definitions = [command('roles-nc').toJSON(), command('dicored').toJSON()];
         for (const g of this.guilds.cache.values()) {
           try {
             const existing = await g.commands.fetch();
-            const found = existing.find(c => c.name === data.name);
-            if (found) await g.commands.edit(found.id, data);
-            else await g.commands.create(data);
-          } catch (e) { console.error('[dicored] registration failed:', g.id, e); }
+            for (const data of definitions) {
+              const found = existing.find(c => c.name === data.name);
+              if (found) await g.commands.edit(found.id, data);
+              else await g.commands.create(data);
+            }
+          } catch (e) { console.error('[roles-nc] registration failed:', g.id, e); }
         }
       });
     }
