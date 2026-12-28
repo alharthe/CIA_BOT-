@@ -4,8 +4,8 @@
   "description": "C.I.A roleplay administration bot",
   "main": "index.js",
   "scripts": {
-    "start": "npm run check && node -r ./nightcity-server-design.js -r ./nightcity-roles.js -r ./nightcity-access-control.js -r ./nightcity-permission-panel.js index.js",
-    "check": "node --check cia-theme.js && node --check index.js && node --check cia-features.js && node --check nightcity-tickets.js && node --check cia-rules.js && node --check cia-trips.js && node --check cia-bank.js && node --check cia-payroll.js && node --check nightcity-polls.js && node --check nightcity-bot-manager.js && node --check nightcity-server-design.js && node --check nightcity-roles.js && node --check nightcity-access-control.js && node --check nightcity-permission-panel.js"
+    "start": "npm run check && node -r ./nightcity-global-theme.js -r ./nightcity-server-design.js -r ./nightcity-roles.js -r ./nightcity-access-control.js -r ./nightcity-permission-panel.js index.js",
+    "check": "node --check nightcity-global-theme.js && node --check cia-theme.js && node --check index.js && node --check cia-features.js && node --check nightcity-tickets.js && node --check cia-rules.js && node --check cia-trips.js && node --check cia-bank.js && node --check cia-payroll.js && node --check nightcity-polls.js && node --check nightcity-bot-manager.js && node --check nightcity-server-design.js && node --check nightcity-roles.js && node --check nightcity-access-control.js && node --check nightcity-permission-panel.js"
   },
   "engines": {
     "node": ">=20"
