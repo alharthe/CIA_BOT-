@@ -542,7 +542,8 @@ client.on('interactionCreate', async interaction => {
     }
     const colorFor = name => {
       const n=String(name||'').toLowerCase();
-      if (/cia|استخبارات|قيادة|رئيس|مالك|owner|leader|management|مدير/.test(n)) return 0xC9A227;
+      if (/cia|استخبارات/.test(n)) return 0x292929;
+      if (/قيادة|رئيس|مالك|owner|leader|management|مدير/.test(n)) return 0xC9A227;
       if (/عصابة|مافيا|gang|mafia|خاص|سري|special|security/.test(n)) return 0x8D171D;
       if (/داخلية|شرطة|أمن|police|interior/.test(n)) return 0x183653;
       if (/طبي|إسعاف|مستشفى|medical|hospital/.test(n)) return 0x276343;
@@ -575,12 +576,13 @@ client.on('interactionCreate', async interaction => {
     if (!isAdmin(interaction.member)) return interaction.reply({content:'هذا الأمر مخصص لمدير السيرفر فقط.',ephemeral:true});
     const guild = interaction.guild;
     if (!guild) return interaction.reply({content:'استخدم الأمر داخل السيرفر.',ephemeral:true});
+    await interaction.deferReply({ephemeral:true});
     await guild.channels.fetch();
     await guild.roles.fetch();
     const channels = guild.channels.cache.filter(ch => ch.type !== ChannelType.GuildCategory && ch.name);
     const categories = guild.channels.cache.filter(ch => ch.type === ChannelType.GuildCategory);
     const roles = guild.roles.cache.filter(role => !role.managed && role.id !== guild.id);
-    return interaction.reply({
+    return interaction.editReply({
       ephemeral:true,
       embeds:[panelEmbed('NIGHT CITY // DICORED','**SYSTEM PREVIEW**\nسيتم تنسيق أسماء جميع القنوات والأقسام وإعادة توزيع ألوان الرتب حسب الجهة.\n\n**CHANNELS:** '+channels.size+'\n**CATEGORIES:** '+categories.size+'\n**ROLES:** '+roles.size+'\n\nلن يتم حذف أي قناة أو رتبة، ولن تتغير الصلاحيات أو ترتيب الرتب أو محتوى القنوات. ستبقى جميع الرسائل كما هي.')],
       components:[row(button('dicored_apply','تطبيق التنسيق الكامل',ButtonStyle.Success,'⚙️'),button('dicored_cancel','إلغاء',ButtonStyle.Secondary,'✖️'))]
