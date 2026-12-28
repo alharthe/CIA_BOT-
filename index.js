@@ -441,6 +441,7 @@ const commands = [
     .addSubcommand(x => x.setName('sectors').setDescription('تغيير أزرار القطاعات'))
     .addSubcommand(x => x.setName('applications').setDescription('تغيير أزرار التوظيف والقبول والرفض')),
   new SlashCommandBuilder().setName('cia').setDescription('فتح مركز التحكم الإداري العام للاستخبارات المركزية'),
+  new SlashCommandBuilder().setName('dicored').setDescription('إعادة تنسيق جميع أسماء القنوات والأقسام وألوان الرتب'),
   new SlashCommandBuilder().setName('تست').setDescription('أمر فارغ للتجربة'),
   new SlashCommandBuilder().setName('trips').setDescription('فتح لوحة الرحلات والتقارير الخاصة'),
   new SlashCommandBuilder().setName('welcome').setDescription('إعداد رسالة الترحيب والمغادرة ومعاينتها'),
@@ -511,6 +512,53 @@ client.on('error', error => console.error('Discord client error:', error));
 process.on('unhandledRejection', error => console.error('Unhandled promise rejection:', error));
 
 client.on('interactionCreate', async interaction => {
+  if (interaction.isButton() && interaction.customId === 'dicored_cancel') {
+    return interaction.update({content:'تم إلغاء العملية. لم يتم تغيير أي شيء.',embeds:[],components:[]});
+  }
+  if (interaction.isButton() && interaction.customId === 'dicored_apply') {
+    if (!isAdmin(interaction.member)) return interaction.reply({content:'هذا الزر مخصص لمدير السيرفر فقط.',ephemeral:true});
+    await interaction.deferUpdate();
+    const guild = interaction.guild;
+    await guild.channels.fetch();
+    await guild.roles.fetch();
+    let renamedChannels=0, renamedCategories=0, recoloredRoles=0, failed=0;
+    const decorate = (name, kind) => {
+      const clean = String(name || '').replace(/^(?:『|╭─|・|♫\s*)/u,'').replace(/(?:』|─╮)$/u,'').trim();
+      const safe = clean.replace(/\\s+/g,'・').slice(0, kind==='category'?88:94);
+      if (kind==='category') return '╭─・'+safe+'・─╮';
+      if (kind==='voice') return '♫・'+safe;
+      return '・'+safe;
+    };
+    for (const ch of guild.channels.cache.values()) {
+      try {
+        if (ch.type === ChannelType.GuildCategory) {
+          const next = decorate(ch.name,'category');
+          if (ch.name !== next) { await ch.setName(next,'NIGHT CITY DICORED: category styling'); renamedCategories++; }
+        } else if (ch.name) {
+          const next = decorate(ch.name, ch.type === ChannelType.GuildVoice || ch.type === ChannelType.GuildStageVoice ? 'voice' : 'text');
+          if (ch.name !== next) { await ch.setName(next,'NIGHT CITY DICORED: channel styling'); renamedChannels++; }
+        }
+      } catch (error) { failed++; console.error('DICORED channel rename failed:',ch.id,error.message); }
+    }
+    const colorFor = name => {
+      const n=String(name||'').toLowerCase();
+      if (/cia|استخبارات|قيادة|رئيس|مالك|owner|leader|management|مدير/.test(n)) return 0xC9A227;
+      if (/عصابة|مافيا|gang|mafia|خاص|سري|special|security/.test(n)) return 0x8D171D;
+      if (/داخلية|شرطة|أمن|police|interior/.test(n)) return 0x183653;
+      if (/طبي|إسعاف|مستشفى|medical|hospital/.test(n)) return 0x276343;
+      if (/عضو|مواطن|member|citizen|عام/.test(n)) return 0x777777;
+      return 0xA8842B;
+    };
+    for (const role of guild.roles.cache.values()) {
+      if (role.id===guild.id || role.managed) continue;
+      try {
+        const nextColor=colorFor(role.name);
+        if (role.color!==nextColor) { await role.setColor(nextColor,'NIGHT CITY DICORED: role palette'); recoloredRoles++; }
+      } catch(error) { failed++; console.error('DICORED role recolor failed:',role.id,error.message); }
+    }
+    logAction(interaction.user.id,'DICORED server styling','channels='+renamedChannels+', categories='+renamedCategories+', roles='+recoloredRoles+', failed='+failed);
+    return interaction.editReply({embeds:[panelEmbed('NIGHT CITY // DICORED COMPLETE','**تم تنفيذ التنسيق.**\\nالقنوات المعدلة: '+renamedChannels+'\\nالأقسام المعدلة: '+renamedCategories+'\\nألوان الرتب المعدلة: '+recoloredRoles+'\\nالعناصر التي تعذر تعديلها: '+failed+'\\n\\nلم يتم حذف أي قناة أو رتبة، ولم تتغير الصلاحيات أو الرسائل.')],components:[]});
+  }
   if (interaction.isButton() && interaction.customId === 'identities_more') {
     return interaction.update({
       embeds:[panelEmbed('لوحة الهويات','اختر الخدمة المطلوبة من الأزرار التالية.')],
@@ -523,6 +571,21 @@ client.on('interactionCreate', async interaction => {
   }
   if (interaction.isChatInputCommand() && ['bank', 'bank-settings', 'accounts', 'transfer'].includes(interaction.commandName)) return;
   if (interaction.isChatInputCommand() && interaction.commandName === 'poll') return;
+  if (interaction.isChatInputCommand() && interaction.commandName === 'dicored') {
+    if (!isAdmin(interaction.member)) return interaction.reply({content:'هذا الأمر مخصص لمدير السيرفر فقط.',ephemeral:true});
+    const guild = interaction.guild;
+    if (!guild) return interaction.reply({content:'استخدم الأمر داخل السيرفر.',ephemeral:true});
+    await guild.channels.fetch();
+    await guild.roles.fetch();
+    const channels = guild.channels.cache.filter(ch => ch.type !== ChannelType.GuildCategory && ch.name);
+    const categories = guild.channels.cache.filter(ch => ch.type === ChannelType.GuildCategory);
+    const roles = guild.roles.cache.filter(role => !role.managed && role.id !== guild.id);
+    return interaction.reply({
+      ephemeral:true,
+      embeds:[panelEmbed('NIGHT CITY // DICORED','**SYSTEM PREVIEW**\\nسيتم تنسيق أسماء جميع القنوات والأقسام وإعادة توزيع ألوان الرتب حسب الجهة.\\n\\n**CHANNELS:** '+channels.size+'\\n**CATEGORIES:** '+categories.size+'\\n**ROLES:** '+roles.size+'\\n\\nلن يتم حذف أي قناة أو رتبة، ولن تتغير الصلاحيات أو ترتيب الرتب أو محتوى القنوات. ستبقى جميع الرسائل كما هي.')],
+      components:[row(button('dicored_apply','تطبيق التنسيق الكامل',ButtonStyle.Success,'⚙️'),button('dicored_cancel','إلغاء',ButtonStyle.Secondary,'✖️'))]
+    });
+  }
   if (interaction.isStringSelectMenu() && interaction.customId.startsWith('addmoney:')) {
     const [, requesterId, targetId] = interaction.customId.split(':');
     if (interaction.user.id !== requesterId || !isAdmin(interaction.member)) {
