@@ -49,8 +49,8 @@ function clean(n) {
     .replace(/^╭━━〔|〕━━╮$/g, '')
     .replace(/^『✦・|・✦』$/g, '')
     .replace(/^(?:━━・|◖・|◖|・)/, '')
-    .replace(/\\s*・\\s*(?:𝗡𝗜𝗚𝗛𝗧 𝗖𝗜𝗧𝗬|𝗡𝗖|NIGHT CITY|NC)$/i, '')
-    .replace(/^[╭╮『』〔〕✦・\\s]+|[╭╮『』〔〕✦・\\s]+$/g, '')
+    .replace(/\s*・\s*(?:𝗡𝗜𝗚𝗛𝗧 𝗖𝗜𝗧𝗬|𝗡𝗖|NIGHT CITY|NC)$/i, '')
+    .replace(/^[╭╮『』〔〕✦・\s]+|[╭╮『』〔〕✦・\s]+$/g, '')
     .trim();
   return normalLatin(value);
 }
