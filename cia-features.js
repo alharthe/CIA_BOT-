@@ -643,6 +643,21 @@ module.exports = function registerCIAFeatures(client) {
     world.counters[key] = (world.counters[key] || 0) + 1;
     return prefix + String(world.counters[key]).padStart(digits, '0');
   }
+  function nextIdentityNumber() {
+    let highest = 9;
+    const readNumber = value => {
+      const match = String(value || '').match(/^NC-(\\d+)$/i) || String(value || '').match(/^(\\d+)$/);
+      return match ? Number(match[1]) : 0;
+    };
+    for (const list of Object.values(world.identities || {})) {
+      for (const identity of (Array.isArray(list) ? list : [list])) highest = Math.max(highest, readNumber(identity?.number));
+    }
+    for (const request of Object.values(world.requests || {})) {
+      if (request?.type === 'identity') highest = Math.max(highest, readNumber(request.identity?.number));
+    }
+    world.counters.identity = Math.max(Number(world.counters.identity) || 0, highest);
+    return worldId('NC-', 'identity', 6);
+  }
   function worldEmbed(title, body, color = 0xC9A227, imageUrl) {
     const e = createCIAEmbed(title, body, null, 'C.I.A • السجل المركزي والأنظمة');
     if (imageUrl && /^https:\/\//i.test(imageUrl)) e.setThumbnail(imageUrl);
@@ -797,7 +812,7 @@ module.exports = function registerCIAFeatures(client) {
           const list = worldIdentityList(i.user.id).filter(x => x.active && x.portraitUrl);
           if (!list.length) return i.reply({content:'An approved identity with a portrait is required before applying for a license.',ephemeral:true});
           const m = new ModalBuilder().setCustomId('world_license_request_modal').setTitle('C.I.A LICENSE APPLICATION');
-          m.addComponents(worldRow(worldInput('identity_number','IDENTITY NUMBER (NC-000001)',TextInputStyle.Short,true,20)),worldRow(worldInput('license_type','LICENSE TYPE',TextInputStyle.Short,true,50)),worldRow(worldInput('license_note','NOTES OR VALIDITY PERIOD',TextInputStyle.Short,false,100)),worldRow(worldInput('license_portrait_url','LICENSE IMAGE URL (HTTPS image link)',TextInputStyle.Short,true,200,'Paste a direct Discord image URL')));
+          m.addComponents(worldRow(worldInput('identity_number','IDENTITY NUMBER (NC-000010)',TextInputStyle.Short,true,20)),worldRow(worldInput('license_type','LICENSE TYPE',TextInputStyle.Short,true,50)),worldRow(worldInput('license_note','NOTES OR VALIDITY PERIOD',TextInputStyle.Short,false,100)),worldRow(worldInput('license_portrait_url','LICENSE IMAGE URL (HTTPS image link)',TextInputStyle.Short,true,200,'Paste a direct Discord image URL')));
           return i.showModal(m);
         }
         if (id === 'world_identity_search') {
@@ -935,7 +950,7 @@ module.exports = function registerCIAFeatures(client) {
           const list=worldIdentityList(i.user.id).filter(x=>x.active && x.portraitUrl);
           if (!list.length) return i.reply({content:'يجب اعتماد هويتك أولاً قبل طلب الرخصة.',ephemeral:true});
           const m=new ModalBuilder().setCustomId('world_license_request_modal').setTitle('C.I.A LICENSE APPLICATION');
-          m.addComponents(worldRow(worldInput('identity_number','IDENTITY NUMBER (NC-000001)',TextInputStyle.Short,true,20)),worldRow(worldInput('license_type','LICENSE TYPE',TextInputStyle.Short,true,50)),worldRow(worldInput('license_note','NOTES OR VALIDITY PERIOD',TextInputStyle.Short,false,100)),worldRow(worldInput('license_portrait_url','LICENSE IMAGE URL (Discord CDN)',TextInputStyle.Short,true,200,'Paste a direct Discord image URL')));
+          m.addComponents(worldRow(worldInput('identity_number','IDENTITY NUMBER (NC-000010)',TextInputStyle.Short,true,20)),worldRow(worldInput('license_type','LICENSE TYPE',TextInputStyle.Short,true,50)),worldRow(worldInput('license_note','NOTES OR VALIDITY PERIOD',TextInputStyle.Short,false,100)),worldRow(worldInput('license_portrait_url','LICENSE IMAGE URL (Discord CDN)',TextInputStyle.Short,true,200,'Paste a direct Discord image URL')));
           return i.showModal(m);
         }
       }
@@ -1038,7 +1053,7 @@ if (i.isModalSubmit()) {
           try { downloaded=await worldDownloadImage(portraitUrl); }
           catch(error) { console.error('Identity image download failed:',error); return i.editReply({content:'تعذر تحميل الصورة. تأكد أن الرابط عام ويفتح الصورة نفسها (وليس صفحة موقع)، وأن الملف صورة صالحة وأقل من 8MB. لا يشترط امتداد معين للرابط.'}); }
           const {buffer,format}=downloaded, meta={format};
-          const number=name, crypto=require('node:crypto'), fingerprint='FP-'+crypto.randomBytes(5).toString('hex').toUpperCase(), requestId=worldId('REQ-','request',6);
+          const number=nextIdentityNumber(), crypto=require('node:crypto'), fingerprint='FP-'+crypto.randomBytes(5).toString('hex').toUpperCase(), requestId=worldId('REQ-','request',6);
           const identity={number,fingerprint,name,age,family,birthDate,birthCity,portraitUrl,active:true,createdAt:new Date().toISOString()};
           const png=await renderCIACard(buffer,identity,'identity');
           const reviewEmbed=worldEmbed('طلب هوية جديد — السجل المدني','**مقدم الطلب:** <@'+i.user.id+'>\n**رقم الطلب:** '+requestId+'\n**الاسم الكامل:** '+name+'\n**رقم الهوية:** '+number+'\n**العمر:** '+age+'\n**بيانات العائلة:** '+family+'\n**تاريخ الميلاد:** '+birthDate+'\n**الحالة:** قيد المراجعة',0xC9A227);
