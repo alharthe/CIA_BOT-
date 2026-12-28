@@ -30,7 +30,7 @@ client.on('interactionCreate', async interaction => {
   if (interaction[NC_BACK_PATCH]) return;
   interaction[NC_BACK_PATCH] = true;
   const originalReply = interaction.reply.bind(interaction);
-  const originalUpdate = interaction.update.bind(interaction);
+  const originalUpdate = typeof interaction.update === 'function' ? interaction.update.bind(interaction) : null;
   const originalEditReply = interaction.editReply.bind(interaction);
   const isDocsFlow = () => {
     const id = String(interaction.customId || '');
@@ -60,7 +60,7 @@ client.on('interactionCreate', async interaction => {
     return { ...payload, components };
   };
   interaction.reply = payload => originalReply(addBack(payload));
-  interaction.update = payload => originalUpdate(addBack(payload));
+  if (originalUpdate) interaction.update = payload => originalUpdate(addBack(payload));
   interaction.editReply = payload => originalEditReply(addBack(payload));
   if (interaction.isButton() && interaction.customId === 'nc_back_docs') {
     return interaction.update(identityDashboardPayload());
