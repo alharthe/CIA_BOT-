@@ -784,6 +784,16 @@ module.exports = function registerCIAFeatures(client) {
               worldRow(worldBtn('world_activity_add','موقع نشاط RP'),worldBtn('world_audit','سجل العمليات'),worldBtn('world_publish','نشر لوحة الأعضاء'))
             ]});
         }
+        if (id === 'world_documents_back') {
+          return i.update({
+            embeds:[worldEmbed('لوحة الهويات','اختر الخدمة المطلوبة من الأزرار التالية.')],
+            components:[
+              worldRow(worldBtn('world_identity_create','إنشاء هوية',ButtonStyle.Success),worldBtn('world_identity_view','هوياتي',ButtonStyle.Primary)),
+              worldRow(worldBtn('world_license_request','طلب رخصة',ButtonStyle.Primary),worldBtn('world_license_view','رخصي',ButtonStyle.Secondary)),
+              worldRow(worldBtn('world_card_issue','إصدار بطاقة وظيفية',ButtonStyle.Success),worldBtn('world_staff_card_view','بطاقتي الوظيفية',ButtonStyle.Secondary))
+            ]
+          });
+        }
         if (id === 'world_identity_create') {
           const m = new ModalBuilder().setCustomId('world_identity_modal').setTitle('طلب إصدار هوية');
           m.addComponents(worldRow(worldInput('full_name','الاسم الكامل (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter your full name in English')),worldRow(worldInput('age','AGE OR DATE OF BIRTH',TextInputStyle.Short,true,10,'14 or 15/08/2000')),worldRow(worldInput('family','بيانات العائلة (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter family details in English')),worldRow(worldInput('birth_city','City of Birth (optional)',TextInputStyle.Short,false,50)),worldRow(worldInput('portrait_url','رابط صورة الهوية',TextInputStyle.Short,true,400,'ألصق رابط الصورة هنا')));
@@ -1067,7 +1077,7 @@ if (i.isModalSubmit()) {
           let dmSent=true;
           try { await i.user.send({content:'هذه معاينة بطاقة هويتك. الطلب بانتظار اعتماد الإدارة.',embeds:[worldEmbed('معاينة بطاقة الهوية','**رقم الطلب:** '+requestId+'\n**رقم الهوية:** '+number+'\n**الاسم الكامل:** '+name+'\n**الحالة:** قيد المراجعة',0xC9A227)],files:[{attachment:png,name:'cia-identity-preview.png'}]}); }
           catch { dmSent=false; }
-          return i.editReply({content:dmSent?'Your identity card has been created and sent to your DMs. A copy was sent to the review team. It becomes valid after approval.':'Your card was sent to the review team, but I could not DM you. Enable server DMs and contact an administrator.'});
+          return i.editReply({content:dmSent?'Your identity card has been created and sent to your DMs. A copy was sent to the review team. It becomes valid after approval.':'Your card was sent to the review team, but I could not DM you. Enable server DMs and contact an administrator.',components:[worldRow(worldBtn('world_documents_back','رجوع إلى لوحة الوثائق',ButtonStyle.Secondary))]});
         }
         if (id==='world_license_request_modal') {
           const identityNumber=i.fields.getTextInputValue('identity_number').trim().toUpperCase(), type=i.fields.getTextInputValue('license_type').trim(), note=i.fields.getTextInputValue('license_note').trim(); let portraitUrl=i.fields.getTextInputValue('license_portrait_url').trim();
