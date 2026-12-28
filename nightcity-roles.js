@@ -1,4 +1,10 @@
 const { Client, SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits } = require('discord.js');
+const { framed, boldLatin } = require('./nightcity-global-theme');
+
+function decoratedRoleName(value) {
+  const raw = String(value || '').replace(/^『✦・|・✦』$/g, '');
+  return framed(raw.toUpperCase(), 100);
+}
 
 const COLORS = [
   0xD4AF37, 0xF1C40F, 0x8B4513, 0x111111,
@@ -111,7 +117,8 @@ async function createAll(i) {
   const uniqueNames = [...new Set(allNames)];
   const available = 250 - i.guild.roles.cache.size;
   const existingNames = new Set(i.guild.roles.cache.map(r => r.name));
-  const missing = uniqueNames.filter(n => !existingNames.has(n));
+  const decoratedNames = new Set([...existingNames].map(n => n.toLowerCase()));
+  const missing = uniqueNames.filter(n => !existingNames.has(n) && !decoratedNames.has(decoratedRoleName(n).toLowerCase()));
   if (missing.length > available) {
     return i.editReply('لا يمكن إنشاء الهيكل كاملًا: المتبقي في حد Discord هو ' +
       Math.max(0, available) + ' رتبة، والمطلوب ' + missing.length +
@@ -123,10 +130,10 @@ async function createAll(i) {
   let colorIndex = 0;
   for (const section of ROLE_SECTIONS) {
     for (const name of section.roles) {
-      if (existingNames.has(name)) continue;
+      if (existingNames.has(name) || existingNames.has(decoratedRoleName(name))) { colorIndex++; continue; }
       try {
         const role = await i.guild.roles.create({
-          name: name.slice(0, 100),
+          name: decoratedRoleName(name),
           color: COLORS[colorIndex % COLORS.length],
           permissions: [],
           mentionable: false,
@@ -135,6 +142,7 @@ async function createAll(i) {
         });
         made.set(name, role);
         existingNames.add(name);
+        existingNames.add(decoratedRoleName(name));
       } catch (e) {
         failed.push(name + ' — ' + (e.message || 'تعذر الإنشاء'));
       }
