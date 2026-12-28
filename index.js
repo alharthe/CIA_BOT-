@@ -524,7 +524,7 @@ client.on('interactionCreate', async interaction => {
     let renamedChannels=0, renamedCategories=0, recoloredRoles=0, failed=0;
     const decorate = (name, kind) => {
       const clean = String(name || '').replace(/^(?:『|╭─|・|♫\s*)/u,'').replace(/(?:』|─╮)$/u,'').trim();
-      const safe = clean.replace(/\\s+/g,'・').slice(0, kind==='category'?88:94);
+      const safe = clean.replace(/\s+/g,'・').slice(0, kind==='category'?88:94);
       if (kind==='category') return '╭─・'+safe+'・─╮';
       if (kind==='voice') return '♫・'+safe;
       return '・'+safe;
@@ -557,7 +557,7 @@ client.on('interactionCreate', async interaction => {
       } catch(error) { failed++; console.error('DICORED role recolor failed:',role.id,error.message); }
     }
     logAction(interaction.user.id,'DICORED server styling','channels='+renamedChannels+', categories='+renamedCategories+', roles='+recoloredRoles+', failed='+failed);
-    return interaction.editReply({embeds:[panelEmbed('NIGHT CITY // DICORED COMPLETE','**تم تنفيذ التنسيق.**\\nالقنوات المعدلة: '+renamedChannels+'\\nالأقسام المعدلة: '+renamedCategories+'\\nألوان الرتب المعدلة: '+recoloredRoles+'\\nالعناصر التي تعذر تعديلها: '+failed+'\\n\\nلم يتم حذف أي قناة أو رتبة، ولم تتغير الصلاحيات أو الرسائل.')],components:[]});
+    return interaction.editReply({embeds:[panelEmbed('NIGHT CITY // DICORED COMPLETE','**تم تنفيذ التنسيق.**\nالقنوات المعدلة: '+renamedChannels+'\nالأقسام المعدلة: '+renamedCategories+'\nألوان الرتب المعدلة: '+recoloredRoles+'\nالعناصر التي تعذر تعديلها: '+failed+'\n\nلم يتم حذف أي قناة أو رتبة، ولم تتغير الصلاحيات أو الرسائل.')],components:[]});
   }
   if (interaction.isButton() && interaction.customId === 'identities_more') {
     return interaction.update({
@@ -582,7 +582,7 @@ client.on('interactionCreate', async interaction => {
     const roles = guild.roles.cache.filter(role => !role.managed && role.id !== guild.id);
     return interaction.reply({
       ephemeral:true,
-      embeds:[panelEmbed('NIGHT CITY // DICORED','**SYSTEM PREVIEW**\\nسيتم تنسيق أسماء جميع القنوات والأقسام وإعادة توزيع ألوان الرتب حسب الجهة.\\n\\n**CHANNELS:** '+channels.size+'\\n**CATEGORIES:** '+categories.size+'\\n**ROLES:** '+roles.size+'\\n\\nلن يتم حذف أي قناة أو رتبة، ولن تتغير الصلاحيات أو ترتيب الرتب أو محتوى القنوات. ستبقى جميع الرسائل كما هي.')],
+      embeds:[panelEmbed('NIGHT CITY // DICORED','**SYSTEM PREVIEW**\nسيتم تنسيق أسماء جميع القنوات والأقسام وإعادة توزيع ألوان الرتب حسب الجهة.\n\n**CHANNELS:** '+channels.size+'\n**CATEGORIES:** '+categories.size+'\n**ROLES:** '+roles.size+'\n\nلن يتم حذف أي قناة أو رتبة، ولن تتغير الصلاحيات أو ترتيب الرتب أو محتوى القنوات. ستبقى جميع الرسائل كما هي.')],
       components:[row(button('dicored_apply','تطبيق التنسيق الكامل',ButtonStyle.Success,'⚙️'),button('dicored_cancel','إلغاء',ButtonStyle.Secondary,'✖️'))]
     });
   }
