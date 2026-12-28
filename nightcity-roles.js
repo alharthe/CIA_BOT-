@@ -119,7 +119,7 @@ async function createAll(i) {
   const orderedRoles = [];
   for (const section of ROLE_SECTIONS) {
     for (const name of section.roles) {
-      const role = made.get(name) || i.guild.roles.cache.find(r => r.name === name);
+      const role = made.get(name);
       if (role) orderedRoles.push(role);
     }
   }
