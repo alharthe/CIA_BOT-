@@ -176,7 +176,6 @@ async function rebuildRoles(guild) {
     }
     if (!correct) throw new Error('فشل التحقق من ترتيب الرتب بعد محاولتي التصحيح.');
     console.log('[roles-nc] hierarchy order verified; strongest role is above weakest role');
-  }
   } catch (error) {
     console.error('[roles-nc] reorder failed', error.message);
   }
