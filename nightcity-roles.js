@@ -175,21 +175,33 @@ function install(client) {
       const me = i.guild.members.me || await i.guild.members.fetchMe();
       const oldRoles = getOldRoles(i.guild, me);
       if (i.options.getSubcommand() === 'preview') {
-        const lines = ROLE_GROUPS.map(group => {
-          const names = group.roles.map(name => styledName(name)).join('\n');
-          return '**' + styledName(group.title) + '**\n' + names;
-        }).join('\n\n');
-        const embed = new EmbedBuilder().setColor('#171717').setTitle('NIGHT CITY // NEW ROLE STRUCTURE')
+        const summary = new EmbedBuilder().setColor('#171717').setTitle('NIGHT CITY // NEW ROLE STRUCTURE')
           .setDescription('**الرتب القديمة القابلة للحذف:** ' + oldRoles.length +
             '\n**مجموعات الرتب الجديدة:** ' + ROLE_GROUPS.length +
             '\n**إجمالي الرتب الجديدة:** ' + ROLE_GROUPS.reduce((sum, group) => sum + group.roles.length + 1, 0) +
-            '\n\n' + lines +
-            '\n\n**تنبيه:** حذف الرتب القديمة يزيلها من الأعضاء، ولا يحذف @everyone أو رتب البوتات المدارة من Discord.')
-          .setFooter({ text: 'NIGHT CITY RP • ROLE SYSTEM' });
+            '\n\n**تنبيه:** حذف الرتب القديمة يزيلها من الأعضاء، ولا يحذف @everyone أو رتب البوتات المدارة من Discord.');
+        const pages = [];
+        let pageText = '';
+        for (const group of ROLE_GROUPS) {
+          const block = '**' + styledName(group.title) + '**\n' +
+            group.roles.map(name => styledName(name)).join('\n') + '\n\n';
+          if (pageText.length + block.length > 3500 && pageText) {
+            pages.push(pageText);
+            pageText = '';
+          }
+          pageText += block;
+        }
+        if (pageText) pages.push(pageText);
+        const embeds = [summary, ...pages.map((description, index) =>
+          new EmbedBuilder().setColor('#171717')
+            .setTitle('ROLE LIST // PAGE ' + (index + 1) + ' OF ' + pages.length)
+            .setDescription(description)
+            .setFooter({ text: 'NIGHT CITY RP • ROLE SYSTEM' })
+        )];
         const row = new ActionRowBuilder().addComponents(
           new ButtonBuilder().setCustomId('roles_nc_rebuild_confirm').setLabel('DELETE OLD & CREATE NEW').setEmoji('♻️').setStyle(ButtonStyle.Danger)
         );
-        return i.editReply({ embeds: [embed], components: [row] });
+        return i.editReply({ embeds, components: [row] });
       }
       const result = await rebuildRoles(i.guild);
       const embed = new EmbedBuilder().setColor('#171717').setTitle('NIGHT CITY // ROLE REBUILD RESULT')
