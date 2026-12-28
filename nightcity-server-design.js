@@ -33,6 +33,16 @@ const CATEGORY_PREFIX = '╭━━〔';
 const CATEGORY_SUFFIX = '〕━━╮';
 const CHANNEL_FRAME = '『✦・';
 const CHANNEL_END = '・✦』';
+
+const ROLE_FRAME = '『✦・';
+const ROLE_END = '・✦』';
+const ROLE_PALETTE = ['#FF1744','#FF6D00','#FFAB00','#C6FF00','#76FF03','#00E676','#1DE9B6','#00E5FF','#00B0FF','#2979FF','#3D5AFE','#651FFF','#D500F9','#F50057','#FF4081','#FF9100','#AEEA00','#64DD17','#00BFA5','#00B8D4','#0091EA','#304FFE','#7C4DFF','#E040FB','#FF5252','#FFAB40','#EEFF41','#B2FF59','#69F0AE','#84FFFF','#80D8FF','#8C9EFF','#B388FF','#EA80FC','#FF80AB'];
+function roleName(r) {
+  const raw = clean(r.name).replace(/^『✦・|・✦』$/g, '').trim();
+  const label = boldLatin(raw.toUpperCase());
+  return ROLE_FRAME + Array.from(label).slice(0, 100 - ROLE_FRAME.length - ROLE_END.length).join('') + ROLE_END;
+}
+
 function normalLatin(value) {
   return Array.from(value, ch => {
     const cp = ch.codePointAt(0);
@@ -92,24 +102,37 @@ async function inspect(g) {
   const channels = [...g.channels.cache.values()].filter(c =>
     c.type === ChannelType.GuildCategory || c.isTextBased() ||
     [ChannelType.GuildVoice, ChannelType.GuildStageVoice].includes(c.type));
-  return { channels, changed: channels.filter(c => c.name !== decoratedName(c)),
-    ciaRoles: [...g.roles.cache.values()].filter(isCiaRole) };
+  const roles = [...g.roles.cache.values()].filter(r => r.id !== g.id && !r.managed);
+  const orderedRoles = roles.filter(r => !isCiaRole(r)).sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
+  const ciaRoles = roles.filter(isCiaRole);
+  return { channels, changed: channels.filter(c => c.name !== decoratedName(c)), roles, orderedRoles, ciaRoles };
 }
 async function apply(g, r) {
   const me = g.members.me || await g.members.fetchMe();
   if (!me.permissions.has(PermissionFlagsBits.ManageChannels)) throw new Error('البوت يحتاج صلاحية Manage Channels.');
-  if (r.ciaRoles.length && !me.permissions.has(PermissionFlagsBits.ManageRoles)) throw new Error('البوت يحتاج صلاحية Manage Roles.');
-  let renamed = 0, recolored = 0;
+  if (r.roles.length && !me.permissions.has(PermissionFlagsBits.ManageRoles)) throw new Error('البوت يحتاج صلاحية Manage Roles.');
+  let renamed = 0, recolored = 0, decoratedRoles = 0;
   for (const c of r.changed) {
     await c.setName(decoratedName(c), 'NIGHT CITY Arabic channel and uppercase category naming')
       .then(() => renamed++).catch(e => console.error('[dicored] rename failed', c.id, e.message));
   }
-  for (const role of r.ciaRoles) {
-    if (role.id === g.id || role.managed || role.color === CIA_COLOR) continue;
-    await role.setColor(CIA_COLOR, 'C.I.A monochrome identity')
+  for (let index = 0; index < r.orderedRoles.length; index++) {
+    const role = r.orderedRoles[index];
+    const nextName = roleName(role);
+    if (role.name !== nextName) await role.setName(nextName, 'NIGHT CITY decorative rank styling')
+      .then(() => decoratedRoles++).catch(e => console.error('[dicored] role name failed', role.id, e.message));
+    const nextColor = ROLE_PALETTE[index % ROLE_PALETTE.length];
+    if (role.hexColor.toUpperCase() !== nextColor) await role.setColor(nextColor, 'NIGHT CITY vivid rank color palette')
       .then(() => recolored++).catch(e => console.error('[dicored] role color failed', role.id, e.message));
   }
-  return { renamed, recolored };
+  for (const role of r.ciaRoles) {
+    const nextName = roleName(role);
+    if (role.name !== nextName) await role.setName(nextName, 'C.I.A monochrome rank styling')
+      .then(() => decoratedRoles++).catch(e => console.error('[dicored] CIA role name failed', role.id, e.message));
+    if (role.hexColor.toUpperCase() !== CIA_COLOR) await role.setColor(CIA_COLOR, 'C.I.A monochrome identity')
+      .then(() => recolored++).catch(e => console.error('[dicored] CIA role color failed', role.id, e.message));
+  }
+  return { renamed, recolored, decoratedRoles };
 }
 function install(client) {
   client.on('interactionCreate', async i => {
