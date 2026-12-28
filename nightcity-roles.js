@@ -128,25 +128,55 @@ async function createAll(i) {
   const made = new Map();
   const failed = [];
   let colorIndex = 0;
+  let attempted = 0;
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   for (const section of ROLE_SECTIONS) {
     for (const name of section.roles) {
-      if (existingNames.has(name) || existingNames.has(decoratedRoleName(name))) { colorIndex++; continue; }
-      try {
-        const role = await i.guild.roles.create({
-          name: decoratedRoleName(name),
-          color: COLORS[colorIndex % COLORS.length],
-          permissions: [],
-          mentionable: false,
-          hoist: false,
-          reason: 'NIGHT CITY full role structure setup'
-        });
-        made.set(name, role);
+      const color = COLORS[colorIndex % COLORS.length];
+      colorIndex++;
+      if (existingNames.has(name) || existingNames.has(decoratedRoleName(name))) continue;
+
+      let created = null;
+      let lastError = null;
+      for (let attempt = 1; attempt <= 4 && !created; attempt++) {
+        try {
+          created = await i.guild.roles.create({
+            name: decoratedRoleName(name),
+            color,
+            permissions: [],
+            mentionable: false,
+            hoist: false,
+            reason: 'NIGHT CITY full role structure setup'
+          });
+        } catch (e) {
+          lastError = e;
+          const status = e.status || e.httpStatus || e.rawError?.code;
+          const retryable = status === 429 || (typeof status === 'number' && status >= 500) ||
+            /rate.?limit|timeout|temporar|server error/i.test(e.message || '');
+          if (!retryable || attempt === 4) break;
+          const wait = Math.min(10000, 1500 * attempt);
+          console.warn('[nightcity-roles] retrying role creation', name, 'attempt', attempt, 'wait', wait);
+          await sleep(wait);
+        }
+      }
+
+      if (created) {
+        made.set(name, created);
         existingNames.add(name);
         existingNames.add(decoratedRoleName(name));
-      } catch (e) {
-        failed.push(name + ' — ' + (e.message || 'تعذر الإنشاء'));
+      } else {
+        failed.push(name + ' — ' + (lastError?.message || 'تعذر الإنشاء بعد المحاولات'));
       }
-      colorIndex++;
+
+      attempted++;
+      // Leave room for Discord's guild-role API bucket and keep the interaction alive.
+      if (attempted % 3 === 0) {
+        await i.editReply({
+          content: '⏳ جارٍ إنشاء الرتب: **' + made.size + ' / ' + missing.length +
+            '**\nالقسم الحالي: **' + section.title + '**\nلن يتم حذف أي رتبة موجودة.'
+        }).catch(() => {});
+      }
+      await sleep(1200);
     }
   }
 
