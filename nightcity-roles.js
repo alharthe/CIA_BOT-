@@ -3,16 +3,84 @@ const { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, Butt
 const ROLE_FRAME = '『✦・';
 const ROLE_END = '・✦』';
 const ROLE_GROUPS = [
-  { title: 'ADMINISTRATION', color: '#D4AF37', roles: ['OWNER', 'FOUNDER', 'CO-OWNER', 'DIRECTOR', 'DEPUTY DIRECTOR', 'ADMINISTRATOR', 'SENIOR ADMIN', 'ADMIN'] },
-  { title: 'RESPONSIBILITIES', color: '#B8860B', roles: ['HEAD OF RESPONSIBILITIES', 'RESPONSIBILITIES MANAGER', 'SUPERVISOR', 'SECTION MANAGER'] },
-  { title: 'C.I.A LEADERSHIP', color: '#6B1025', roles: ['C.I.A COMMANDER', 'C.I.A DEPUTY COMMANDER', 'C.I.A HIGH COMMAND', 'C.I.A DIRECTOR'] },
-  { title: 'C.I.A', color: '#080808', roles: ['C.I.A', 'SENIOR AGENT', 'SPECIAL AGENT', 'AGENT', 'TRAINEE'] },
-  { title: 'POLICE LEADERSHIP', color: '#168BFF', roles: ['POLICE CHIEF', 'DEPUTY CHIEF', 'POLICE COMMANDER', 'POLICE SUPERVISOR'] },
-  { title: 'POLICE DEPARTMENT', color: '#101B3D', roles: ['POLICE', 'SENIOR OFFICER', 'OFFICER', 'RECRUIT'] },
-  { title: 'GANGS • BROWN', color: '#6B3F24', roles: ['BROWN GANG LEADER', 'BROWN GANG MEMBER'] },
-  { title: 'GANGS • PURPLE', color: '#5B2C83', roles: ['PURPLE GANG LEADER', 'PURPLE GANG MEMBER'] },
-  { title: 'ADMINISTRATIVE STATUS', color: '#858585', roles: ['ON DUTY', 'OFF DUTY', 'ON LEAVE', 'SUSPENDED', 'UNDER REVIEW'] },
-  { title: 'BOTS', color: '#3B0000', roles: ['BOT'] }
+  { title: 'ADMINISTRATION', color: '#D4AF37', roles: [
+    'OWNER', 'FOUNDER', 'CO-OWNER', 'PRESIDENT', 'VICE PRESIDENT',
+    'CHAIRMAN', 'DEPUTY CHAIRMAN', 'DIRECTOR GENERAL', 'DEPUTY DIRECTOR GENERAL',
+    'EXECUTIVE DIRECTOR', 'DIRECTOR', 'DEPUTY DIRECTOR', 'ASSISTANT DIRECTOR',
+    'HIGH ADMINISTRATION', 'SENIOR ADMINISTRATOR', 'ADMINISTRATOR', 'ADMIN',
+    'SENIOR MANAGEMENT', 'MANAGEMENT', 'SUPERVISOR'
+  ]},
+  { title: 'RESPONSIBILITIES', color: '#B8860B', roles: [
+    'HEAD OF RESPONSIBILITIES', 'DEPUTY HEAD OF RESPONSIBILITIES',
+    'RESPONSIBILITIES DIRECTOR', 'RESPONSIBILITIES MANAGER',
+    'SENIOR SUPERVISOR', 'SUPERVISOR', 'GENERAL SUPERVISOR',
+    'SECTION MANAGER', 'ASSISTANT MANAGER', 'TEAM LEADER'
+  ]},
+  { title: 'C.I.A LEADERSHIP', color: '#6B1025', roles: [
+    'P-1', 'P-2', 'P-3', 'C.I.A PRESIDENT', 'C.I.A VICE PRESIDENT',
+    'C.I.A DIRECTOR', 'C.I.A DEPUTY DIRECTOR', 'C.I.A ASSISTANT DIRECTOR',
+    'C.I.A COMMANDER', 'C.I.A DEPUTY COMMANDER'
+  ]},
+  { title: 'C.I.A MANAGEMENT', color: '#080808', roles: [
+    'MANAGEMENT', 'M-1', 'M-2', 'M-3', 'SENIOR MANAGER',
+    'DEPUTY MANAGER', 'UNIT MANAGER', 'SECTION MANAGER',
+    'OPERATIONS MANAGER', 'INTELLIGENCE MANAGER'
+  ]},
+  { title: 'C.I.A OFFICERS', color: '#080808', roles: [
+    'O-1', 'O-2', 'O-3', 'CHIEF OFFICER', 'DEPUTY CHIEF OFFICER',
+    'SENIOR OFFICER', 'SPECIAL OFFICER', 'FIELD OFFICER',
+    'INTELLIGENCE OFFICER', 'OPERATIONS OFFICER', 'OFFICER'
+  ]},
+  { title: 'C.I.A PERSONNEL', color: '#080808', roles: [
+    'A-1', 'A-2', 'A-3', 'SENIOR AGENT', 'SPECIAL AGENT',
+    'FIELD AGENT', 'INTELLIGENCE AGENT', 'OPERATIVE',
+    'AGENT', 'JUNIOR AGENT', 'TRAINEE'
+  ]},
+  { title: 'C.I.A INVESTIGATIONS', color: '#080808', roles: [
+    'I-1', 'I-2', 'I-3', 'CHIEF INVESTIGATOR',
+    'DEPUTY CHIEF INVESTIGATOR', 'SENIOR INVESTIGATOR',
+    'SPECIAL INVESTIGATOR', 'FIELD INVESTIGATOR',
+    'INTELLIGENCE ANALYST', 'INVESTIGATOR', 'INVESTIGATION TRAINEE'
+  ]},
+  { title: 'دورة الضباط', color: '#080808', roles: [
+    'متدرب دورة الضباط', 'خريج دورة الضباط'
+  ]},
+  { title: 'دورة الأفراد', color: '#080808', roles: [
+    'متدرب دورة الأفراد', 'خريج دورة الأفراد'
+  ]},
+  { title: 'POLICE LEADERSHIP', color: '#168BFF', roles: [
+    'مدير الشرطة', 'نائب مدير الشرطة', 'مساعد مدير الشرطة',
+    'قائد الشرطة', 'نائب قائد الشرطة', 'رئيس الضباط',
+    'نائب رئيس الضباط', 'مشرف الشرطة'
+  ]},
+  { title: 'POLICE DEPARTMENT', color: '#101B3D', roles: [
+    'ضابط أول', 'ضابط', 'رقيب أول', 'رقيب', 'وكيل رقيب',
+    'عريف', 'جندي أول', 'جندي', 'متدرب الشرطة'
+  ]},
+  { title: 'MAFIA', color: '#3B2020', roles: [
+    'MAFIA BOSS', 'MAFIA UNDERBOSS', 'MAFIA CONSIGLIERE',
+    'MAFIA CAPTAIN', 'MAFIA MEMBER'
+  ]},
+  { title: 'GANGS • BROWN', color: '#6B3F24', roles: [
+    'BROWN GANG LEADER', 'BROWN GANG UNDERBOSS',
+    'BROWN GANG CAPTAIN', 'BROWN GANG MEMBER', 'BROWN GANG RECRUIT'
+  ]},
+  { title: 'GANGS • PURPLE', color: '#5B2C83', roles: [
+    'PURPLE GANG LEADER', 'PURPLE GANG UNDERBOSS',
+    'PURPLE GANG CAPTAIN', 'PURPLE GANG MEMBER', 'PURPLE GANG RECRUIT'
+  ]},
+  { title: 'GANGS • THIRD', color: '#7A2020', roles: [
+    'THIRD GANG LEADER', 'THIRD GANG UNDERBOSS',
+    'THIRD GANG CAPTAIN', 'THIRD GANG MEMBER', 'THIRD GANG RECRUIT'
+  ]},
+  { title: 'ADMINISTRATIVE STATUS', color: '#858585', roles: [
+    'غير مفعّل', 'مفعّل', 'على رأس العمل', 'خارج الدوام',
+    'إجازة', 'إيقاف', 'تحت المراجعة', 'تحت التحقيق',
+    'مفصول', 'مستقيل'
+  ]},
+  { title: 'BOTS', color: '#3B0000', roles: [
+    'BOT', 'SYSTEM BOT', 'MANAGEMENT BOT', 'SECURITY BOT'
+  ]}
 ];
 
 function boldLatin(value) {
