@@ -1,24 +1,69 @@
 const { SlashCommandBuilder, EmbedBuilder, PermissionFlagsBits, ChannelType } = require('discord.js');
 const CIA_COLOR = '#212121';
-const PREFIX = '・', CATEGORY_PREFIX = '━━・', VOICE_PREFIX = '◖・';
+const NIGHT = '𝗡𝗜𝗚𝗛𝗧 𝗖𝗜𝗧𝗬';
+const CATEGORY_NAMES = {
+  'المعلومات': 'INFORMATION', 'المعلومات العامة': 'INFORMATION', 'الإعلانات': 'ANNOUNCEMENTS',
+  'الترحيب': 'WELCOME', 'القوانين': 'RULES', 'القوانين العامة': 'GENERAL RULES',
+  'التفعيل': 'ACTIVATION', 'الدعم': 'SUPPORT', 'الشكاوى': 'COMPLAINTS',
+  'الدعم والشكاوى': 'SUPPORT & COMPLAINTS', 'الإدارة': 'ADMINISTRATION',
+  'الإدارة العليا': 'EXECUTIVE MANAGEMENT', 'القيادة': 'LEADERSHIP',
+  'الموظفين': 'STAFF', 'القطاعات': 'SECTORS', 'الرحلات': 'OPERATIONS',
+  'التقارير': 'REPORTS', 'البروتوكولات': 'PROTOCOLS',
+  'وزارة الداخلية': 'MINISTRY OF INTERIOR', 'العصابات': 'GANGS',
+  'المستشفى': 'HOSPITAL', 'المركبات': 'VEHICLES', 'الهوية': 'IDENTIFICATION',
+  'الوثائق الرسمية': 'OFFICIAL DOCUMENTS', 'المالية': 'FINANCE', 'البنك': 'BANKING',
+  'المستودعات': 'WAREHOUSE', 'القنوات الصوتية': 'VOICE CHANNELS',
+  'الرومات الصوتية': 'VOICE CHANNELS', 'السجلات': 'LOGS', 'الأرشيف': 'ARCHIVES'
+};
+const CHANNEL_NAMES = {
+  'announcements': 'الإعلانات', 'announcement': 'الإعلانات',
+  'welcome': 'الترحيب بأعضاء NIGHT CITY', 'rules': 'القوانين العامة',
+  'general': 'الدردشة العامة', 'chat': 'الدردشة العامة', 'news': 'أخبار المدينة',
+  'updates': 'آخر التحديثات', 'staff-chat': 'دردشة الموظفين', 'staff': 'الموظفين',
+  'reports': 'التقارير', 'applications': 'طلبات التوظيف', 'apply': 'التقديم على الوظائف',
+  'support': 'الدعم الفني', 'complaints': 'الشكاوى', 'tickets': 'التذاكر',
+  'activation': 'طلبات التفعيل', 'logs': 'سجل العمليات', 'protocols': 'البروتوكولات',
+  'laws': 'القوانين', 'government': 'الجهات الحكومية', 'police': 'وزارة الداخلية',
+  'cia': 'C.I.A', 'trips': 'الرحلات والتقارير', 'trip-reports': 'تقارير الرحلات',
+  'voice': 'اجتماع صوتي', 'general-voice': 'الصالة الصوتية العامة',
+  'media': 'الوسائط', 'images': 'الصور والمرفقات', 'suggestions': 'الاقتراحات',
+  'polls': 'التصويتات', 'bot-commands': 'أوامر البوت', 'commands': 'أوامر البوت'
+};
+const CATEGORY_PREFIX = '━━・';
 function isAdmin(i) { return Boolean(i.memberPermissions?.has(PermissionFlagsBits.Administrator)); }
 function isCiaRole(r) { return /\bC\.?I\.?A\b|cia|الاستخبارات/i.test(r.name || ''); }
+function clean(n) {
+  return String(n || '').replace(/^(?:━━・|◖・|・)/, '')
+    .replace(/\s*・\s*𝗡𝗜𝗚𝗛𝗧 𝗖𝗜𝗧𝗬$/i, '').trim();
+}
+function categoryName(c) {
+  const old = clean(c.name);
+  const key = old.toLowerCase().replace(/[-_]/g, ' ');
+  const mapped = CATEGORY_NAMES[old] || CATEGORY_NAMES[key];
+  return (mapped || old.replace(/[-_]/g, ' ')).toUpperCase().replace(/[^A-Z0-9 &'\-]/g, '').trim().slice(0, 90) || 'NIGHT CITY';
+}
+function channelName(c) {
+  const old = clean(c.name);
+  const mapped = CHANNEL_NAMES[old.toLowerCase()] || CHANNEL_NAMES[old.toLowerCase().replace(/\s+/g, '-')];
+  const arabic = mapped || (/[ء-ي]/.test(old) ? old : 'قناة ' + old.replace(/[-_]/g, ' '));
+  const voice = [ChannelType.GuildVoice, ChannelType.GuildStageVoice].includes(c.type);
+  return ((voice ? '◖・' : '・') + arabic + ' ・' + NIGHT).slice(0, 100);
+}
 function decoratedName(c) {
-  const n = String(c.name || '').replace(/^(?:━━・|◖・|・)/, '');
-  const p = c.type === ChannelType.GuildCategory ? CATEGORY_PREFIX :
-    [ChannelType.GuildVoice, ChannelType.GuildStageVoice].includes(c.type) ? VOICE_PREFIX : PREFIX;
-  return (p + n).slice(0, 100);
+  return c.type === ChannelType.GuildCategory ? CATEGORY_PREFIX + categoryName(c) : channelName(c);
 }
 function command() {
   return new SlashCommandBuilder().setName('dicored')
-    .setDescription('معاينة وتنسيق قنوات NIGHT CITY وألوان رتب C.I.A')
+    .setDescription('تنسيق أقسام وقنوات NIGHT CITY')
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
-    .addSubcommand(s => s.setName('preview').setDescription('معاينة التعديلات دون تغيير السيرفر'))
-    .addSubcommand(s => s.setName('apply').setDescription('تطبيق الزخرفة وتوحيد لون رتب C.I.A'));
+    .addSubcommand(s => s.setName('preview').setDescription('معاينة التنسيق قبل تطبيقه'))
+    .addSubcommand(s => s.setName('apply').setDescription('تطبيق أسماء الأقسام والقنوات الجديدة'));
 }
 async function inspect(g) {
   await g.channels.fetch(); await g.roles.fetch();
-  const channels = [...g.channels.cache.values()];
+  const channels = [...g.channels.cache.values()].filter(c =>
+    c.type === ChannelType.GuildCategory || c.isTextBased() ||
+    [ChannelType.GuildVoice, ChannelType.GuildStageVoice].includes(c.type));
   return { channels, changed: channels.filter(c => c.name !== decoratedName(c)),
     ciaRoles: [...g.roles.cache.values()].filter(isCiaRole) };
 }
@@ -28,14 +73,13 @@ async function apply(g, r) {
   if (r.ciaRoles.length && !me.permissions.has(PermissionFlagsBits.ManageRoles)) throw new Error('البوت يحتاج صلاحية Manage Roles.');
   let renamed = 0, recolored = 0;
   for (const c of r.changed) {
-    const next = decoratedName(c);
-    await c.setName(next, 'NIGHT CITY visual refresh').then(() => renamed++)
-      .catch(e => console.error('[dicored] rename failed', c.id, e.message));
+    await c.setName(decoratedName(c), 'NIGHT CITY Arabic channel and uppercase category naming')
+      .then(() => renamed++).catch(e => console.error('[dicored] rename failed', c.id, e.message));
   }
   for (const role of r.ciaRoles) {
     if (role.id === g.id || role.managed || role.color === CIA_COLOR) continue;
-    await role.setColor(CIA_COLOR, 'C.I.A monochrome identity').then(() => recolored++)
-      .catch(e => console.error('[dicored] role color failed', role.id, e.message));
+    await role.setColor(CIA_COLOR, 'C.I.A monochrome identity')
+      .then(() => recolored++).catch(e => console.error('[dicored] role color failed', role.id, e.message));
   }
   return { renamed, recolored };
 }
@@ -47,21 +91,21 @@ function install(client) {
     try {
       const r = await inspect(i.guild);
       if (i.options.getSubcommand() === 'preview') {
-        const sample = r.changed.slice(0, 12).map(c => '• ' + c.name + ' ← ' + decoratedName(c)).join('\n');
-        const e = new EmbedBuilder().setColor(CIA_COLOR).setTitle('NIGHT CITY | معاينة إعادة التصميم')
-          .setDescription('القنوات والتصنيفات: ' + r.channels.length +
-            '\nالأسماء التي ستتغير: ' + r.changed.length +
-            '\nرتب C.I.A المكتشفة: ' + r.ciaRoles.length +
-            '\nلون C.I.A: ' + CIA_COLOR + '\n\nنماذج:\n' + (sample || 'لا توجد أسماء تحتاج إلى تعديل.') +
-            '\n\nلن يتم حذف أي قناة أو تصنيف، وستبقى الصلاحيات والرسائل كما هي.')
-          .setFooter({ text: 'NIGHT CITY RP • SYSTEM PREVIEW' });
+        const sample = r.changed.slice(0, 18).map(c => '• ' + c.name + ' ← ' + decoratedName(c)).join('\n');
+        const e = new EmbedBuilder().setColor(CIA_COLOR).setTitle('NIGHT CITY | معاينة التنسيق')
+          .setDescription('الأقسام: إنجليزية بالكامل وبأحرف كبيرة.\nالقنوات: عربية، وتنتهي بعبارة ' + NIGHT +
+            '.\n\nإجمالي القنوات والأقسام: ' + r.channels.length +
+            '\nالأسماء التي ستتغير: ' + r.changed.length + '\nرتب C.I.A المكتشفة: ' + r.ciaRoles.length +
+            '\n\nنماذج:\n' + (sample || 'الأسماء منسقة بالفعل.') +
+            '\n\nلن يتم حذف أي قناة أو قسم، وستبقى الصلاحيات والرسائل كما هي.')
+          .setFooter({ text: 'NIGHT CITY RP • DESIGN PREVIEW' });
         return i.editReply({ embeds: [e] });
       }
       const out = await apply(i.guild, r);
-      const e = new EmbedBuilder().setColor(CIA_COLOR).setTitle('NIGHT CITY | اكتمل تطبيق التنسيق')
-        .setDescription('تمت إعادة تسمية ' + out.renamed + ' قناة/تصنيف.' +
-          '\nتم توحيد لون ' + out.recolored + ' رتبة C.I.A إلى ' + CIA_COLOR +
-          '\n\nلم تُحذف أي قناة أو تصنيف، ولم تتغير الصلاحيات.')
+      const e = new EmbedBuilder().setColor(CIA_COLOR).setTitle('NIGHT CITY | تم تطبيق التنسيق')
+        .setDescription('تمت إعادة تسمية ' + out.renamed + ' قناة/قسم.\nتم توحيد لون ' + out.recolored +
+          ' رتبة C.I.A إلى ' + CIA_COLOR + '\n\nالأقسام بالإنجليزية الكبيرة، والقنوات بالعربية مع ' +
+          NIGHT + ' في نهاية الاسم.\nلم يتم حذف أي قناة أو قسم.')
         .setFooter({ text: 'NIGHT CITY RP • SYSTEM' });
       return i.editReply({ embeds: [e] });
     } catch (e) {
