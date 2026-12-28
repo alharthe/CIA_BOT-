@@ -100,8 +100,8 @@ function isAdmin(i) {
   return Boolean(i.memberPermissions?.has(PermissionFlagsBits.Administrator));
 }
 function command() {
-  return new SlashCommandBuilder().setName('roles-nc')
-    .setDescription('إدارة رتب NIGHT CITY وإعادة بنائها')
+  return new SlashCommandBuilder().setName('server-roles')
+    .setDescription('رتب السيرفر المتكاملة - إنشاء وترتيب وتلوين جميع الرتب')
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .addSubcommand(s => s.setName('preview').setDescription('معاينة الرتب الجديدة قبل الحذف والإنشاء'))
     .addSubcommand(s => s.setName('rebuild').setDescription('حذف الرتب القديمة وإنشاء نظام الرتب الجديد'));
@@ -150,27 +150,33 @@ async function rebuildRoles(guild) {
   }
   try {
     const refreshedMe = guild.members.me || await guild.members.fetchMe();
-    // Roles are created in weakest-to-strongest order (definitions are reversed above).
-    // Assign ascending Discord positions in that same order: weakest gets the lowest,
-    // strongest gets the highest slot immediately below the bot's top role.
-    const weakestFirst = createdRoles
+    const strongestFirst = [...createdRoles].reverse()
       .filter(role => role.editable && role.position < refreshedMe.roles.highest.position);
     const highestAllowed = refreshedMe.roles.highest.position - 1;
-    const lowestPosition = Math.max(1, highestAllowed - weakestFirst.length + 1);
-    const positions = weakestFirst.map((role, index) => ({
-      role: role.id,
-      position: lowestPosition + index
-    }));
-    if (positions.length) {
+    if (strongestFirst.length > highestAllowed) {
+      throw new Error('عدد الرتب الجديدة يتجاوز المواقع المتاحة أسفل رتبة البوت.');
+    }
+    const applyAndCheck = async (ordered) => {
+      const top = refreshedMe.roles.highest.position - 1;
+      const positions = ordered.map((role, index) => ({
+        role: role.id,
+        position: top - index
+      }));
       await guild.roles.setPositions(positions);
       await guild.roles.fetch();
-      const ordered = weakestFirst.map(role => guild.roles.cache.get(role.id)).filter(Boolean);
-      const verified = ordered.every((role, index) =>
-        index === 0 || role.position > ordered[index - 1].position
+      const actual = ordered.map(role => guild.roles.cache.get(role.id)).filter(Boolean);
+      return actual.length === ordered.length && actual.every((role, index) =>
+        index === 0 || actual[index - 1].position > role.position
       );
-      if (!verified) throw new Error('Discord لم يؤكد ترتيب الرتب من الأضعف إلى الأقوى.');
-      console.log('[roles-nc] hierarchy verified: weakest at bottom, strongest at top; roles:', ordered.length);
+    };
+    let correct = await applyAndCheck(strongestFirst);
+    if (!correct) {
+      console.warn('[roles-nc] first hierarchy pass was inverted; applying reverse order');
+      correct = await applyAndCheck([...strongestFirst].reverse());
     }
+    if (!correct) throw new Error('فشل التحقق من ترتيب الرتب بعد محاولتي التصحيح.');
+    console.log('[roles-nc] hierarchy order verified; strongest role is above weakest role');
+  }
   } catch (error) {
     console.error('[roles-nc] reorder failed', error.message);
   }
@@ -178,7 +184,7 @@ async function rebuildRoles(guild) {
 }
 function install(client) {
   client.on('interactionCreate', async i => {
-    if (!i.isChatInputCommand() || i.commandName !== 'roles-nc') return;
+    if (!i.isChatInputCommand() || i.commandName !== 'server-roles') return;
     if (!isAdmin(i)) return i.reply({ content: 'هذا الأمر مخصص للإدارة فقط.', ephemeral: true });
     await i.deferReply({ ephemeral: true });
     try {
@@ -255,6 +261,8 @@ if (!Client.prototype.__nightCityRolesHooked) {
           try {
             const existing = await guild.commands.fetch();
             const data = command().toJSON();
+            const oldCommand = existing.find(c => c.name === 'roles-nc');
+            if (oldCommand) await guild.commands.delete(oldCommand.id);
             const found = existing.find(c => c.name === data.name);
             if (found) await guild.commands.edit(found.id, data);
             else await guild.commands.create(data);
