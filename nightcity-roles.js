@@ -1,278 +1,93 @@
-const { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits } = require('discord.js');
-
-const ROLE_FRAME = '『✦・';
-const ROLE_END = '・✦』';
-const ROLE_GROUPS = [
-  { title: 'ADMINISTRATION', color: '#D4AF37', roles: [
-    'OWNER', 'FOUNDER', 'CO-OWNER', 'PRESIDENT', 'VICE PRESIDENT',
-    'CHAIRMAN', 'DEPUTY CHAIRMAN', 'BOARD CHAIRMAN', 'BOARD MEMBER',
-    'DIRECTOR GENERAL', 'DEPUTY DIRECTOR GENERAL', 'CHIEF EXECUTIVE OFFICER',
-    'DEPUTY CHIEF EXECUTIVE OFFICER', 'EXECUTIVE DIRECTOR', 'DEPUTY EXECUTIVE DIRECTOR',
-    'GENERAL DIRECTOR', 'DEPUTY GENERAL DIRECTOR', 'OPERATIONS DIRECTOR',
-    'ADMINISTRATIVE DIRECTOR', 'DIRECTOR', 'DEPUTY DIRECTOR', 'ASSISTANT DIRECTOR',
-    'DEPARTMENT DIRECTOR', 'GENERAL MANAGER', 'DEPUTY GENERAL MANAGER',
-    'ASSISTANT GENERAL MANAGER', 'HIGH ADMINISTRATION', 'SENIOR ADMINISTRATOR',
-    'EXECUTIVE ADMINISTRATOR', 'ADMINISTRATOR', 'SENIOR ADMIN', 'ADMIN',
-    'SENIOR MANAGEMENT', 'MANAGEMENT', 'GENERAL SUPERVISOR', 'SUPERVISOR',
-    'ASSISTANT SUPERVISOR', 'ADMINISTRATIVE ASSISTANT'
-  ]},
-  { title: 'RESPONSIBILITIES', color: '#B8860B', roles: [
-    'HEAD OF RESPONSIBILITIES', 'DEPUTY HEAD OF RESPONSIBILITIES',
-    'RESPONSIBILITIES DIRECTOR', 'RESPONSIBILITIES MANAGER',
-    'SENIOR SUPERVISOR', 'SUPERVISOR', 'GENERAL SUPERVISOR',
-    'SECTION MANAGER', 'ASSISTANT MANAGER', 'TEAM LEADER'
-  ]},
-  { title: 'C.I.A LEADERSHIP', color: '#6B1025', roles: [
-    'P-1', 'P-2', 'P-3', 'C.I.A PRESIDENT', 'C.I.A VICE PRESIDENT',
-    'C.I.A DIRECTOR', 'C.I.A DEPUTY DIRECTOR', 'C.I.A ASSISTANT DIRECTOR',
-    'C.I.A COMMANDER', 'C.I.A DEPUTY COMMANDER'
-  ]},
-  { title: 'C.I.A MANAGEMENT', color: '#080808', roles: [
-    'MANAGEMENT', 'M-1', 'M-2', 'M-3', 'SENIOR MANAGER',
-    'DEPUTY MANAGER', 'UNIT MANAGER', 'SECTION MANAGER',
-    'OPERATIONS MANAGER', 'INTELLIGENCE MANAGER'
-  ]},
-  { title: 'C.I.A OFFICERS', color: '#080808', roles: [
-    'O-1', 'O-2', 'O-3', 'CHIEF OFFICER', 'DEPUTY CHIEF OFFICER',
-    'SENIOR OFFICER', 'SPECIAL OFFICER', 'FIELD OFFICER',
-    'INTELLIGENCE OFFICER', 'OPERATIONS OFFICER', 'OFFICER'
-  ]},
-  { title: 'C.I.A PERSONNEL', color: '#080808', roles: [
-    'A-1', 'A-2', 'A-3', 'SENIOR AGENT', 'SPECIAL AGENT',
-    'FIELD AGENT', 'INTELLIGENCE AGENT', 'OPERATIVE',
-    'AGENT', 'JUNIOR AGENT', 'TRAINEE'
-  ]},
-  { title: 'C.I.A INVESTIGATIONS', color: '#080808', roles: [
-    'I-1', 'I-2', 'I-3', 'CHIEF INVESTIGATOR',
-    'DEPUTY CHIEF INVESTIGATOR', 'SENIOR INVESTIGATOR',
-    'SPECIAL INVESTIGATOR', 'FIELD INVESTIGATOR',
-    'INTELLIGENCE ANALYST', 'INVESTIGATOR', 'INVESTIGATION TRAINEE'
-  ]},
-  { title: 'دورة الضباط', color: '#080808', roles: [
-    'متدرب دورة الضباط', 'خريج دورة الضباط'
-  ]},
-  { title: 'دورة الأفراد', color: '#080808', roles: [
-    'متدرب دورة الأفراد', 'خريج دورة الأفراد'
-  ]},
-  { title: 'POLICE LEADERSHIP', color: '#168BFF', roles: [
-    'مدير الشرطة', 'نائب مدير الشرطة', 'مساعد مدير الشرطة',
-    'قائد الشرطة', 'نائب قائد الشرطة', 'رئيس الضباط',
-    'نائب رئيس الضباط', 'مشرف الشرطة'
-  ]},
-  { title: 'POLICE DEPARTMENT', color: '#101B3D', roles: [
-    'ضابط أول', 'ضابط', 'رقيب أول', 'رقيب', 'وكيل رقيب',
-    'عريف', 'جندي أول', 'جندي', 'متدرب الشرطة'
-  ]},
-  { title: 'MAFIA', color: '#3B2020', roles: [
-    'MAFIA BOSS', 'MAFIA UNDERBOSS', 'MAFIA CONSIGLIERE',
-    'MAFIA CAPTAIN', 'MAFIA MEMBER'
-  ]},
-  { title: 'GANGS • BROWN', color: '#6B3F24', roles: [
-    'BROWN GANG LEADER', 'BROWN GANG UNDERBOSS',
-    'BROWN GANG CAPTAIN', 'BROWN GANG MEMBER', 'BROWN GANG RECRUIT'
-  ]},
-  { title: 'GANGS • PURPLE', color: '#5B2C83', roles: [
-    'PURPLE GANG LEADER', 'PURPLE GANG UNDERBOSS',
-    'PURPLE GANG CAPTAIN', 'PURPLE GANG MEMBER', 'PURPLE GANG RECRUIT'
-  ]},
-  { title: 'GANGS • THIRD', color: '#7A2020', roles: [
-    'THIRD GANG LEADER', 'THIRD GANG UNDERBOSS',
-    'THIRD GANG CAPTAIN', 'THIRD GANG MEMBER', 'THIRD GANG RECRUIT'
-  ]},
-  { title: 'ADMINISTRATIVE STATUS', color: '#858585', roles: [
-    'غير مفعّل', 'مفعّل', 'على رأس العمل', 'خارج الدوام',
-    'إجازة', 'إيقاف', 'تحت المراجعة', 'تحت التحقيق',
-    'مفصول', 'مستقيل'
-  ]},
-  { title: 'BOTS', color: '#3B0000', roles: [
-    'BOT', 'SYSTEM BOT', 'MANAGEMENT BOT', 'SECURITY BOT'
-  ]}
-];
-
-function boldLatin(value) {
-  return value.replace(/[A-Z]/g, ch => String.fromCodePoint(ch.charCodeAt(0) + 0x1D5D4 - 65));
-}
-function styledName(value) {
-  const text = boldLatin(String(value).toUpperCase());
-  return ROLE_FRAME + Array.from(text).slice(0, 100 - ROLE_FRAME.length - ROLE_END.length).join('') + ROLE_END;
-}
-function isAdmin(i) {
-  return Boolean(i.memberPermissions?.has(PermissionFlagsBits.Administrator));
-}
-function command() {
-  return new SlashCommandBuilder().setName('server-roles')
-    .setDescription('رتب السيرفر المتكاملة - إنشاء وترتيب وتلوين جميع الرتب')
-    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
-    .addSubcommand(s => s.setName('preview').setDescription('معاينة الرتب الجديدة قبل الحذف والإنشاء'))
-    .addSubcommand(s => s.setName('rebuild').setDescription('حذف الرتب القديمة وإنشاء نظام الرتب الجديد'));
-}
-function getOldRoles(guild, me) {
-  return [...guild.roles.cache.values()]
-    .filter(role => role.id !== guild.id && !role.managed && role.editable && role.position < me.roles.highest.position)
-    .sort((a, b) => a.position - b.position);
-}
-async function rebuildRoles(guild) {
-  await guild.roles.fetch();
-  const me = guild.members.me || await guild.members.fetchMe();
-  if (!me.permissions.has(PermissionFlagsBits.ManageRoles)) throw new Error('البوت يحتاج صلاحية Manage Roles.');
-  const oldRoles = getOldRoles(guild, me);
-  let deleted = 0, deleteFailed = 0, created = 0, createFailed = 0;
-  for (const role of oldRoles) {
-    try {
-      await role.delete('NIGHT CITY complete role system rebuild');
-      deleted++;
-    } catch (error) {
-      deleteFailed++;
-      console.error('[roles-nc] delete failed', role.id, error.message);
-    }
+const fs = require('node:fs');
+const path = require('node:path');
+const { Client, SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle, StringSelectMenuBuilder, PermissionFlagsBits, PermissionsBitField } = require('discord.js');
+const DATA_FILE = process.env.ROLE_MANAGER_DATA_FILE || path.join(process.env.RAILWAY_PROJECT_ID ? '/data' : __dirname, 'nightcity-role-manager.json');
+const GROUPS = ['A','B','C'];
+const sessions = new Map();
+const FLAGS = [
+ ['ViewChannels','عرض القنوات'],['ManageChannels','إدارة القنوات'],['ManageRoles','إدارة الرتب'],
+ ['ManageWebhooks','إدارة Webhooks'],['CreateInstantInvite','إنشاء دعوات'],['SendMessages','إرسال الرسائل'],
+ ['ManageMessages','إدارة الرسائل'],['EmbedLinks','إرفاق الروابط'],['AttachFiles','إرفاق الملفات'],
+ ['ReadMessageHistory','قراءة السجل'],['MentionEveryone','منشن الجميع'],['UseExternalEmojis','إيموجي خارجي'],
+ ['Connect','دخول الصوت'],['Speak','التحدث'],['MuteMembers','كتم الأعضاء'],['DeafenMembers','إخفاء صوت الأعضاء'],
+ ['MoveMembers','نقل الأعضاء'],['ChangeNickname','تغيير الاسم'],['ManageNicknames','إدارة الأسماء'],
+ ['KickMembers','طرد الأعضاء'],['BanMembers','حظر الأعضاء'],['ModerateMembers','إجراءات الإشراف']
+].filter(([k]) => PermissionFlagsBits[k] !== undefined);
+let db = { guilds: {} };
+function load(){ try { fs.mkdirSync(path.dirname(DATA_FILE),{recursive:true}); if(fs.existsSync(DATA_FILE)) db={...db,...JSON.parse(fs.readFileSync(DATA_FILE,'utf8'))}; } catch(e){console.error('[role-manager] load',e.message);} }
+function save(){ try { fs.mkdirSync(path.dirname(DATA_FILE),{recursive:true}); fs.writeFileSync(DATA_FILE,JSON.stringify(db,null,2)); } catch(e){console.error('[role-manager] save',e.message);} }
+function data(id){ db.guilds[id] ||= {A:[],B:[],C:[]}; for(const g of GROUPS) db.guilds[id][g] ||= []; return db.guilds[id]; }
+function sess(i){ const k=i.guildId+':'+i.user.id; if(!sessions.has(k)) sessions.set(k,{group:'A',roleId:null,flags:[]}); return sessions.get(k); }
+function admin(i){ return Boolean(i.memberPermissions?.has(PermissionFlagsBits.Administrator)); }
+function panel(i){ const s=sess(i), roles=data(i.guildId)[s.group].map(id=>i.guild.roles.cache.get(id)).filter(Boolean);
+ const list=roles.length?roles.map((r,n)=>(n+1)+'. <@&'+r.id+'>').join('\n'):'لا توجد رتب في هذا القسم.';
+ return {embeds:[new EmbedBuilder().setColor(0x171717).setTitle('NIGHT CITY // ROLE CONTROL').setDescription('**القسم: ROLES '+s.group+'**\n**عدد الرتب: '+roles.length+'**\n\n'+list).setFooter({text:'NIGHT CITY RP • ROLE MANAGEMENT'})],
+ components:[
+ new ActionRowBuilder().addComponents(...GROUPS.map(g=>new ButtonBuilder().setCustomId('ncrm_g_'+g).setLabel('ROLES '+g).setStyle(s.group===g?ButtonStyle.Primary:ButtonStyle.Secondary))),
+ new ActionRowBuilder().addComponents(
+ new ButtonBuilder().setCustomId('ncrm_add').setLabel('إضافة').setEmoji('➕').setStyle(ButtonStyle.Success),
+ new ButtonBuilder().setCustomId('ncrm_del').setLabel('حذف').setEmoji('🗑️').setStyle(ButtonStyle.Danger),
+ new ButtonBuilder().setCustomId('ncrm_perms').setLabel('صلاحيات').setEmoji('⚙️').setStyle(ButtonStyle.Secondary))
+ ]}; }
+function opts(i){return data(i.guildId)[sess(i).group].map(id=>i.guild.roles.cache.get(id)).filter(Boolean).slice(0,25).map(r=>({label:r.name.slice(0,100),value:r.id}));}
+function command(){return new SlashCommandBuilder().setName('server-roles').setDescription('لوحة إضافة وحذف وإدارة صلاحيات الرتب').setDefaultMemberPermissions(PermissionFlagsBits.Administrator);}
+function install(client){
+ client.on('interactionCreate',async i=>{try{
+  if(i.isChatInputCommand()&&i.commandName==='server-roles'){
+   if(!admin(i))return i.reply({content:'هذا الأمر للإدارة العليا فقط.',ephemeral:true});
+   await i.deferReply({ephemeral:true}); await i.guild.roles.fetch(); return i.editReply(panel(i));
   }
-  const createdRoles = [];
-  const definitions = ROLE_GROUPS.flatMap(group => [
-    { name: group.title, color: group.color, isHeader: true },
-    ...group.roles.map(name => ({ name, color: group.color, isHeader: false }))
-  ]);
-  for (const item of [...definitions].reverse()) {
-    try {
-      const role = await guild.roles.create({
-        name: styledName(item.name),
-        colors: { primaryColor: Number.parseInt(item.color.replace('#', ''), 16) },
-        permissions: [],
-        hoist: item.isHeader,
-        mentionable: false,
-        reason: 'NIGHT CITY new decorated role hierarchy'
-      });
-      createdRoles.push(role);
-      created++;
-    } catch (error) {
-      createFailed++;
-      console.error('[roles-nc] create failed', item.name, error.message);
-    }
+  if(i.isButton()&&i.customId.startsWith('ncrm_')){
+   if(!admin(i))return i.reply({content:'هذا الإجراء للإدارة العليا فقط.',ephemeral:true});
+   const s=sess(i);
+   if(i.customId==='ncrm_add'){
+    const m=new ModalBuilder().setCustomId('ncrm_add_modal').setTitle('إضافة رتبة إلى ROLES '+s.group);
+    m.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('role_name').setLabel('اسم الرتبة').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(100)));
+    return i.showModal(m);
+   }
+   await i.deferUpdate();
+   if(i.customId.startsWith('ncrm_g_')){s.group=i.customId.slice(7);return i.editReply(panel(i));}
+   if(i.customId==='ncrm_del'||i.customId==='ncrm_perms'){
+    const o=opts(i); if(!o.length)return i.followUp({content:'لا توجد رتب في ROLES '+s.group+'.',ephemeral:true});
+    const isDel=i.customId==='ncrm_del';
+    return i.followUp({content:isDel?'اختر الرتبة التي تريد حذفها:':'اختر الرتبة التي تريد تعديل صلاحياتها:',
+     components:[new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(isDel?'ncrm_delete_select':'ncrm_perm_role').setPlaceholder('اختر رتبة').addOptions(o))],ephemeral:true});
+   }
+   if(i.customId==='ncrm_grant'||i.customId==='ncrm_revoke'){
+    const role=await i.guild.roles.fetch(s.roleId).catch(()=>null); if(!role)return i.followUp({content:'الرتبة غير موجودة.',ephemeral:true});
+    const bits=s.flags.map(k=>PermissionFlagsBits[k]).filter(v=>v!==undefined); if(!bits.length)return i.followUp({content:'حدد الصلاحيات أولاً.',ephemeral:true});
+    const p=new PermissionsBitField(role.permissions.bitfield); const next=i.customId==='ncrm_grant'?p.add(...bits):p.remove(...bits);
+    await role.setPermissions(next,'NIGHT CITY role manager');
+    return i.followUp({content:'تم تحديث صلاحيات **'+role.name+'**.',ephemeral:true});
+   }
   }
-  try {
-    const refreshedMe = guild.members.me || await guild.members.fetchMe();
-    const strongestFirst = [...createdRoles].reverse()
-      .filter(role => role.editable && role.position < refreshedMe.roles.highest.position);
-    const highestAllowed = refreshedMe.roles.highest.position - 1;
-    if (strongestFirst.length > highestAllowed) {
-      throw new Error('عدد الرتب الجديدة يتجاوز المواقع المتاحة أسفل رتبة البوت.');
-    }
-    const applyAndCheck = async (ordered) => {
-      const top = refreshedMe.roles.highest.position - 1;
-      const positions = ordered.map((role, index) => ({
-        role: role.id,
-        position: top - index
-      }));
-      await guild.roles.setPositions(positions);
-      await guild.roles.fetch();
-      const actual = ordered.map(role => guild.roles.cache.get(role.id)).filter(Boolean);
-      return actual.length === ordered.length && actual.every((role, index) =>
-        index === 0 || actual[index - 1].position > role.position
-      );
-    };
-    let correct = await applyAndCheck(strongestFirst);
-    if (!correct) {
-      console.warn('[roles-nc] first hierarchy pass was inverted; applying reverse order');
-      correct = await applyAndCheck([...strongestFirst].reverse());
-    }
-    if (!correct) throw new Error('فشل التحقق من ترتيب الرتب بعد محاولتي التصحيح.');
-    console.log('[roles-nc] hierarchy order verified; strongest role is above weakest role');
-  } catch (error) {
-    console.error('[roles-nc] reorder failed', error.message);
+  if(i.isModalSubmit()&&i.customId==='ncrm_add_modal'){
+   if(!admin(i))return i.reply({content:'هذا الإجراء للإدارة العليا فقط.',ephemeral:true});
+   await i.deferReply({ephemeral:true}); const s=sess(i),name=i.fields.getTextInputValue('role_name').trim();
+   if(!name)return i.editReply('اكتب اسم الرتبة.'); const role=await i.guild.roles.create({name,permissions:[],reason:'NIGHT CITY role manager'});
+   data(i.guildId)[s.group].push(role.id); save(); return i.editReply({content:'تم إنشاء **'+role.name+'** داخل ROLES '+s.group+'.',...panel(i)});
   }
-  return { deleted, deleteFailed, created, createFailed };
+  if(i.isStringSelectMenu()&&i.customId==='ncrm_delete_select'){
+   if(!admin(i))return i.reply({content:'للإدارة العليا فقط.',ephemeral:true}); await i.deferUpdate();
+   const s=sess(i),id=i.values[0],d=data(i.guildId); if(!d[s.group].includes(id))return i.followUp({content:'الرتبة ليست ضمن هذا القسم.',ephemeral:true});
+   const role=await i.guild.roles.fetch(id).catch(()=>null); if(role)await role.delete('NIGHT CITY role manager selected deletion');
+   d[s.group]=d[s.group].filter(x=>x!==id); save(); return i.editReply({content:role?'تم حذف رتبة **'+role.name+'**.':'تم تنظيف الرتبة غير الموجودة من القائمة.',components:[]});
+  }
+  if(i.isStringSelectMenu()&&i.customId==='ncrm_perm_role'){
+   if(!admin(i))return i.reply({content:'للإدارة العليا فقط.',ephemeral:true}); await i.deferUpdate();
+   const s=sess(i); s.roleId=i.values[0]; s.flags=[]; const role=await i.guild.roles.fetch(s.roleId).catch(()=>null);
+   if(!role)return i.editReply({content:'الرتبة غير موجودة.',components:[]});
+   return i.editReply({content:'الرتبة: **'+role.name+'**\nحدد الصلاحيات ثم اضغط منح أو سحب.',
+    components:[
+     new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId('ncrm_flags').setPlaceholder('اختر الصلاحيات').setMinValues(1).setMaxValues(FLAGS.length).addOptions(FLAGS.map(([k,label])=>({label,value:k})))),
+     new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('ncrm_grant').setLabel('منح الصلاحيات').setStyle(ButtonStyle.Success),new ButtonBuilder().setCustomId('ncrm_revoke').setLabel('سحب الصلاحيات').setStyle(ButtonStyle.Danger))
+    ]});
+  }
+  if(i.isStringSelectMenu()&&i.customId==='ncrm_flags'){
+   if(!admin(i))return i.reply({content:'للإدارة العليا فقط.',ephemeral:true}); await i.deferUpdate(); sess(i).flags=i.values;
+   return i.followUp({content:'تم تحديد '+i.values.length+' صلاحية. اختر منح أو سحب.',ephemeral:true});
+  }
+ }catch(e){console.error('[role-manager] interaction error',e);const msg='تعذر تنفيذ العملية: '+(e.message||'خطأ');if(i.deferred||i.replied)await i.followUp({content:msg,ephemeral:true}).catch(()=>{});else await i.reply({content:msg,ephemeral:true}).catch(()=>{});}});
+ client.once('ready',async()=>{load();for(const guild of client.guilds.cache.values())try{const existing=await guild.commands.fetch();const d=command().toJSON();const found=existing.find(c=>c.name===d.name);if(found)await guild.commands.edit(found.id,d);else await guild.commands.create(d);console.log('[role-manager] registered /server-roles',guild.id);}catch(e){console.error('[role-manager] register',guild.id,e.message);}});
 }
-function install(client) {
-  client.on('interactionCreate', async i => {
-    if (!i.isChatInputCommand() || i.commandName !== 'server-roles') return;
-    if (!isAdmin(i)) return i.reply({ content: 'هذا الأمر مخصص للإدارة فقط.', ephemeral: true });
-    await i.deferReply({ ephemeral: true });
-    try {
-      await i.guild.roles.fetch();
-      const me = i.guild.members.me || await i.guild.members.fetchMe();
-      const oldRoles = getOldRoles(i.guild, me);
-      if (i.options.getSubcommand() === 'preview') {
-        const summary = new EmbedBuilder().setColor('#171717').setTitle('NIGHT CITY // NEW ROLE STRUCTURE')
-          .setDescription('**الرتب القديمة القابلة للحذف:** ' + oldRoles.length +
-            '\n**مجموعات الرتب الجديدة:** ' + ROLE_GROUPS.length +
-            '\n**إجمالي الرتب الجديدة:** ' + ROLE_GROUPS.reduce((sum, group) => sum + group.roles.length + 1, 0) +
-            '\n\n**تنبيه:** حذف الرتب القديمة يزيلها من الأعضاء، ولا يحذف @everyone أو رتب البوتات المدارة من Discord.');
-        const pages = [];
-        let pageText = '';
-        for (const group of ROLE_GROUPS) {
-          const block = '**' + styledName(group.title) + '**\n' +
-            group.roles.map(name => styledName(name)).join('\n') + '\n\n';
-          if (pageText.length + block.length > 3500 && pageText) {
-            pages.push(pageText);
-            pageText = '';
-          }
-          pageText += block;
-        }
-        if (pageText) pages.push(pageText);
-        const embeds = [summary, ...pages.map((description, index) =>
-          new EmbedBuilder().setColor('#171717')
-            .setTitle('ROLE LIST // PAGE ' + (index + 1) + ' OF ' + pages.length)
-            .setDescription(description)
-            .setFooter({ text: 'NIGHT CITY RP • ROLE SYSTEM' })
-        )];
-        const row = new ActionRowBuilder().addComponents(
-          new ButtonBuilder().setCustomId('roles_nc_rebuild_confirm').setLabel('DELETE OLD & CREATE NEW').setEmoji('♻️').setStyle(ButtonStyle.Danger)
-        );
-        return i.editReply({ embeds, components: [row] });
-      }
-      const result = await rebuildRoles(i.guild);
-      const embed = new EmbedBuilder().setColor('#171717').setTitle('NIGHT CITY // ROLE REBUILD RESULT')
-        .setDescription('تم تنفيذ إعادة بناء الرتب.\n\nالرتب القديمة المحذوفة: **' + result.deleted +
-          '**\nتعذر حذفها: **' + result.deleteFailed + '**\nالرتب الجديدة المنشأة: **' + result.created +
-          '**\nتعذر إنشاؤها: **' + result.createFailed + '**')
-        .setFooter({ text: 'NIGHT CITY RP • ROLE SYSTEM' });
-      return i.editReply({ embeds: [embed], components: [] });
-    } catch (error) {
-      console.error('[roles-nc] command failed:', error);
-      return i.editReply({ content: 'تعذر تنفيذ نظام الرتب: ' + error.message, components: [] });
-    }
-  });
-  client.on('interactionCreate', async i => {
-    if (!i.isButton() || i.customId !== 'roles_nc_rebuild_confirm') return;
-    if (!isAdmin(i)) return i.reply({ content: 'هذا الزر مخصص للإدارة فقط.', ephemeral: true });
-    await i.deferReply({ ephemeral: true });
-    try {
-      const result = await rebuildRoles(i.guild);
-      return i.editReply({
-        content: '**NIGHT CITY // ROLE REBUILD RESULT**\nتم حذف **' + result.deleted +
-          '** رتبة قديمة وإنشاء **' + result.created + '** رتبة جديدة.\nتعذر حذف: **' +
-          result.deleteFailed + '** • تعذر إنشاء: **' + result.createFailed + '**'
-      });
-    } catch (error) {
-      console.error('[roles-nc] rebuild button failed:', error);
-      return i.editReply({ content: 'تعذر تنفيذ إعادة البناء: ' + error.message });
-    }
-  });
-}
-const Client = require('discord.js').Client;
-if (!Client.prototype.__nightCityRolesHooked) {
-  const originalLogin = Client.prototype.login;
-  Client.prototype.login = function(...args) {
-    if (!this.__nightCityRolesInstalled) {
-      this.__nightCityRolesInstalled = true;
-      install(this);
-      this.once('ready', async () => {
-        for (const guild of this.guilds.cache.values()) {
-          try {
-            const existing = await guild.commands.fetch();
-            const data = command().toJSON();
-            const oldCommand = existing.find(c => c.name === 'roles-nc');
-            if (oldCommand) await guild.commands.delete(oldCommand.id);
-            const found = existing.find(c => c.name === data.name);
-            if (found) await guild.commands.edit(found.id, data);
-            else await guild.commands.create(data);
-            console.log('[roles-nc] registered role rebuild command in', guild.id);
-          } catch (error) {
-            console.error('[roles-nc] registration failed:', guild.id, error.message);
-          }
-        }
-      });
-    }
-    return originalLogin.apply(this, args);
-  };
-  Client.prototype.__nightCityRolesHooked = true;
-}
+if(!Client.prototype.__nightCityRoleManagerHooked){const original=Client.prototype.login;Client.prototype.login=function(...args){if(!this.__nightCityRoleManagerInstalled){this.__nightCityRoleManagerInstalled=true;install(this);}return original.apply(this,args);};Client.prototype.__nightCityRoleManagerHooked=true;}
