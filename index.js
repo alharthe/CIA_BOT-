@@ -31,11 +31,15 @@ client.on('interactionCreate', async interaction => {
   const originalEditReply = interaction.editReply.bind(interaction);
   const isDocsFlow = () => {
     const id = String(interaction.customId || '');
-    if (id === 'nc_back_docs') return false;
-    if (id === 'nc_back_main') return false;
-    if (interaction.commandName === 'licenses') return true;
-    if (id.startsWith('world_') || id === 'identities_more' || id === 'identity_panel') return true;
-    if (id === 'cia_action_select' && String(interaction.values?.[0] || '').startsWith('world_')) return true;
+    if (id === 'nc_back_docs' || id === 'nc_back_main') return false;
+    const docActions = new Set([
+      'world_identity_create','world_identity_view','world_identity_search',
+      'world_license_request','world_license_issue','world_license_view',
+      'world_card_issue','world_staff_card_view'
+    ]);
+    if (docActions.has(id) || id === 'world_identity_modal' || id === 'world_license_request_modal' ||
+        id === 'world_card_modal' || id === 'world_license_modal') return true;
+    if (id === 'cia_action_select' && docActions.has(String(interaction.values?.[0] || ''))) return true;
     return false;
   };
   const addBack = payload => {
