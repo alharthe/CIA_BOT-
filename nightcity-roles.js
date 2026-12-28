@@ -76,10 +76,13 @@ async function rebuildRoles(guild) {
   }
   try {
     const refreshedMe = guild.members.me || await guild.members.fetchMe();
+    // createdRoles is weakest-to-strongest; reverse it so the strongest roles are assigned the highest positions.
     const ordered = [...createdRoles].reverse().filter(role => role.editable && role.position < refreshedMe.roles.highest.position);
+    const topPosition = refreshedMe.roles.highest.position - 1;
     for (let index = 0; index < ordered.length; index++) {
       try {
-        await ordered[index].setPosition(Math.max(1, refreshedMe.roles.highest.position - ordered.length + index));
+        const targetPosition = Math.max(1, topPosition - index);
+        await ordered[index].setPosition(targetPosition);
       } catch (error) {
         console.error('[roles-nc] reorder skipped', ordered[index].id, error.message);
       }
