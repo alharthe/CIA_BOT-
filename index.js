@@ -39,6 +39,7 @@ client.on('interactionCreate', async interaction => {
     return false;
   };
   const addBack = payload => {
+    if (interaction.customId === 'nc_back_main') return payload;
     if (!payload || typeof payload !== 'object' || Array.isArray(payload) || payload.custom_id) return payload;
     if (!payload.embeds?.length && !payload.components?.length && !payload.content) return payload;
     const components = [...(payload.components || [])];
