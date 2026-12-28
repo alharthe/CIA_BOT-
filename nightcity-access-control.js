@@ -8,11 +8,11 @@ function normalize(value) {
 function key(value) { return normalize(value).replace(/[^A-Z0-9\u0600-\u06FF]/g, ''); }
 function roleType(name) {
   const n = key(name);
-  if (/OWNER|FOUNDER|COOWNER|DIRECTOR|ADMINISTRATOR|SENIORADMIN|ADMIN/.test(n)) return 'admin';
   if (/NOTACTIVATED|UNACTIVATED|INACTIVE|PENDING|UNDERREVIEW|غيرمفعل|غيرمفعّل/.test(n)) return 'pending';
   if (/POLICE|OFFICER|RECRUIT|وزارةالداخلية|الشرطة/.test(n)) return 'police';
   if (/CIA|INTELLIGENCE|AGENT|TRAINEE/.test(n)) return 'cia';
   if (/GANG|BROWN|PURPLE|MAFIA|عصابة|العصابات/.test(n)) return 'gang';
+  if (/OWNER|FOUNDER|COOWNER|DIRECTOR|ADMINISTRATOR|SENIORADMIN|ADMIN/.test(n)) return 'admin';
   return null;
 }
 function categoryType(name) {
