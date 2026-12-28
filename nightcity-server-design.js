@@ -29,12 +29,23 @@ const CHANNEL_NAMES = {
   'media': 'الوسائط', 'images': 'الصور والمرفقات', 'suggestions': 'الاقتراحات',
   'polls': 'التصويتات', 'bot-commands': 'أوامر البوت', 'commands': 'أوامر البوت'
 };
-const CATEGORY_PREFIX = '━━・';
+const CATEGORY_PREFIX = '╭━━〔';
+const CATEGORY_SUFFIX = '〕━━╮';
+const CHANNEL_FRAME = '『✦・';
+const CHANNEL_END = '・✦』';
+function boldLatin(value) {
+  return value.replace(/[A-Z]/g, ch => String.fromCodePoint(ch.charCodeAt(0) + 0x1D5D4 - 65));
+}
 function isAdmin(i) { return Boolean(i.memberPermissions?.has(PermissionFlagsBits.Administrator)); }
 function isCiaRole(r) { return /\bC\.?I\.?A\b|cia|الاستخبارات/i.test(r.name || ''); }
 function clean(n) {
-  return String(n || '').replace(/^(?:━━・|◖・|・)/, '')
-    .replace(/\s*・\s*𝗡𝗜𝗚𝗛𝗧 𝗖𝗜𝗧𝗬$/i, '').trim();
+  return String(n || '')
+    .replace(/^╭━━〔|〕━━╮$/g, '')
+    .replace(/^『✦・|・✦』$/g, '')
+    .replace(/^(?:━━・|◖・|・)/, '')
+    .replace(/\s*・\s*𝗡𝗜𝗚𝗛𝗧 𝗖𝗜𝗧𝗬$/i, '')
+    .replace(/^[╭╮『』〔〕✦・\s]+|[╭╮『』〔〕✦・\s]+$/g, '')
+    .trim();
 }
 function categoryName(c) {
   const old = clean(c.name);
@@ -47,10 +58,10 @@ function channelName(c) {
   const mapped = CHANNEL_NAMES[old.toLowerCase()] || CHANNEL_NAMES[old.toLowerCase().replace(/\s+/g, '-')];
   const arabic = mapped || (/[ء-ي]/.test(old) ? old : 'قناة ' + old.replace(/[-_]/g, ' '));
   const voice = [ChannelType.GuildVoice, ChannelType.GuildStageVoice].includes(c.type);
-  return ((voice ? '◖・' : '・') + arabic + ' ・' + NIGHT).slice(0, 100);
+  return ((voice ? '◖' : '') + CHANNEL_FRAME + arabic + CHANNEL_END + ' ・' + NIGHT).slice(0, 100);
 }
 function decoratedName(c) {
-  return c.type === ChannelType.GuildCategory ? CATEGORY_PREFIX + categoryName(c) : channelName(c);
+  return c.type === ChannelType.GuildCategory ? CATEGORY_PREFIX + categoryName(c) + CATEGORY_SUFFIX : channelName(c);
 }
 function command() {
   return new SlashCommandBuilder().setName('dicored')
@@ -93,7 +104,7 @@ function install(client) {
       if (i.options.getSubcommand() === 'preview') {
         const sample = r.changed.slice(0, 18).map(c => '• ' + c.name + ' ← ' + decoratedName(c)).join('\n');
         const e = new EmbedBuilder().setColor(CIA_COLOR).setTitle('NIGHT CITY | معاينة التنسيق')
-          .setDescription('الأقسام: إنجليزية بالكامل وبأحرف كبيرة.\nالقنوات: عربية، وتنتهي بعبارة ' + NIGHT +
+          .setDescription('الأقسام: إنجليزية كبيرة مزخرفة وبأحرف كبيرة.\nالقنوات: بزخرفة عربية بارزة وإطار كبير، وتنتهي بعبارة ' + NIGHT +
             '.\n\nإجمالي القنوات والأقسام: ' + r.channels.length +
             '\nالأسماء التي ستتغير: ' + r.changed.length + '\nرتب C.I.A المكتشفة: ' + r.ciaRoles.length +
             '\n\nنماذج:\n' + (sample || 'الأسماء منسقة بالفعل.') +
@@ -104,7 +115,7 @@ function install(client) {
       const out = await apply(i.guild, r);
       const e = new EmbedBuilder().setColor(CIA_COLOR).setTitle('NIGHT CITY | تم تطبيق التنسيق')
         .setDescription('تمت إعادة تسمية ' + out.renamed + ' قناة/قسم.\nتم توحيد لون ' + out.recolored +
-          ' رتبة C.I.A إلى ' + CIA_COLOR + '\n\nالأقسام بالإنجليزية الكبيرة، والقنوات بالعربية مع ' +
+          ' رتبة C.I.A إلى ' + CIA_COLOR + '\n\nالأقسام بالإنجليزية العريضة المزخرفة، والقنوات بالعربية بإطارات زخرفية مع ' +
           NIGHT + ' في نهاية الاسم.\nلم يتم حذف أي قناة أو قسم.')
         .setFooter({ text: 'NIGHT CITY RP • SYSTEM' });
       return i.editReply({ embeds: [e] });
