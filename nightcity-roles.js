@@ -1,4 +1,4 @@
-const { SlashCommandBuilder, EmbedBuilder, PermissionFlagsBits } = require('discord.js');
+const { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, AuditLogEvent, PermissionFlagsBits } = require('discord.js');
 const CIA_COLOR = '#212121';
 const ROLE_FRAME = '『✦・';
 const ROLE_END = '・✦』';
@@ -71,8 +71,54 @@ async function apply(guild, data) {
   }
   return {renamed,recolored,failed};
 }
+async function restorePreviousColors(guild, client) {
+  const me = guild.members.me || await guild.members.fetchMe();
+  if (!me.permissions.has(PermissionFlagsBits.ViewAuditLog)) {
+    throw new Error('البوت يحتاج صلاحية View Audit Log حتى يقرأ سجل الألوان القديمة.');
+  }
+  const audit = await guild.fetchAuditLogs({ type: AuditLogEvent.RoleUpdate, limit: 100 });
+  const changesByRole = new Map();
+  // Oldest matching bot color edit contains the pre-NIGHT-CITY color.
+  for (const entry of [...audit.entries.values()].reverse()) {
+    if (entry.executor?.id !== client.user.id) continue;
+    if (!/NIGHT CITY (premium vibrant role colors|C\\.I\\.A monochrome styling)/.test(entry.reason || '')) continue;
+    const colorChange = entry.changes?.find(change => change.key === 'color' && Object.prototype.hasOwnProperty.call(change, 'old'));
+    if (!colorChange || changesByRole.has(entry.targetId)) continue;
+    changesByRole.set(entry.targetId, colorChange.old);
+  }
+  let restored = 0, skipped = 0, failed = 0;
+  for (const [roleId, oldColor] of changesByRole) {
+    try {
+      const role = await guild.roles.fetch(roleId);
+      if (!role || role.managed || !role.editable || role.position >= me.roles.highest.position) { skipped++; continue; }
+      await role.edit({ color: oldColor }, { reason: 'NIGHT CITY restore previous role color' });
+      restored++;
+    } catch (error) {
+      failed++;
+      console.error('[roles-nc] color restore failed', roleId, error.message);
+    }
+  }
+  return { restored, skipped, failed, found: changesByRole.size };
+}
 function install(client) {
   client.on('interactionCreate', async i => {
+    if (i.isButton() && i.customId === 'roles_nc_restore_colors') {
+      if (!isAdmin(i)) return i.reply({ content: 'هذا الزر مخصص للإدارة فقط.', ephemeral: true });
+      await i.deferReply({ ephemeral: true });
+      try {
+        const out = await restorePreviousColors(i.guild, client);
+        return i.editReply({ content:
+          '**NIGHT CITY // OLD ROLE COLORS RESTORE**\\n' +
+          'تمت استعادة الألوان القديمة: **' + out.restored + '**\\n' +
+          'رتب تم تجاوزها لعدم إمكانية تعديلها: **' + out.skipped + '**\\n' +
+          'عمليات تعذر تنفيذها: **' + out.failed + '**\\n' +
+          (out.found ? '' : 'لم أجد تغييرات ألوان سابقة مسجلة من البوت في سجل Discord؛ لم أضع ألواناً تخمينية.')
+        });
+      } catch (e) {
+        console.error('[roles-nc] restore failed:', e);
+        return i.editReply({ content: 'تعذرت استعادة الألوان: ' + e.message });
+      }
+    }
     if (!i.isChatInputCommand() || i.commandName !== 'roles-nc') return;
     if (!isAdmin(i)) return i.reply({content:'هذا الأمر مخصص للإدارة فقط.',ephemeral:true});
     await i.deferReply({ephemeral:true});
@@ -83,7 +129,8 @@ function install(client) {
         const embed=new EmbedBuilder().setColor(CIA_COLOR).setTitle('NIGHT CITY // ROLES SYSTEM')
           .setDescription('هذا الأمر مخصص للرتب فقط.\n\n**الرتب القابلة للتعديل:** '+data.manageable.length+'\n**رتب ستحصل على ألوان متوهجة:** '+data.regular.length+'\n**رتب C.I.A (فحمي):** '+data.cia.length+'\n**رتب متجاوزة/مدارة/غير قابلة للتعديل:** '+data.skipped+'\n\n**معاينة الأسماء:**\n'+(examples||'لا توجد رتب قابلة للتعديل.')+'\n\nسيتم تنسيق أسماء الرتب وتلوين جميع الرتب العامة بألوان زاهية ومتنوعة حتى لو كان لها لون سابق. تبقى رتب C.I.A باللون الفحمي #212121. Discord لا يدعم تأثير توهج فعلي لألوان الرتب؛ سيتم استخدام ألوان قوية وواضحة مع زخرفة الأسماء. لا يتم تعديل القنوات أو الأقسام أو الصلاحيات أو ترتيب الرتب.')
           .setFooter({text:'NIGHT CITY RP • ROLES ONLY'});
-        return i.editReply({embeds:[embed]});
+        const restoreRow = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('roles_nc_restore_colors').setLabel('RESTORE OLD ROLE COLORS').setEmoji('♻️').setStyle(ButtonStyle.Success));
+        return i.editReply({embeds:[embed], components:[restoreRow]});
       }
       const out=await apply(i.guild,data);
       const embed=new EmbedBuilder().setColor(CIA_COLOR).setTitle('NIGHT CITY // ROLES UPDATED')
