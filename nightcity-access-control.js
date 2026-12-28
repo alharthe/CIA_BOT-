@@ -12,7 +12,7 @@ function roleType(name) {
   if (/POLICE|OFFICER|RECRUIT|وزارةالداخلية|الشرطة/.test(n)) return 'police';
   if (/CIA|INTELLIGENCE|AGENT|TRAINEE/.test(n)) return 'cia';
   if (/GANG|BROWN|PURPLE|MAFIA|عصابة|العصابات/.test(n)) return 'gang';
-  if (/OWNER|FOUNDER|COOWNER|DIRECTOR|ADMINISTRATOR|SENIORADMIN|ADMIN/.test(n)) return 'admin';
+  if (/ADMINISTRATION|OWNER|FOUNDER|COOWNER|DIRECTOR|ADMINISTRATOR|SENIORADMIN|ADMIN|المؤسس|المالك|الادارة|الإدارة|اداري|إداري/.test(n)) return 'admin';
   return null;
 }
 function categoryType(name) {
@@ -45,6 +45,21 @@ async function applyAccess(guild) {
   if (!groups.pending.length) {
     const created = await guild.roles.create({ name: '『✦・𝗡𝗢𝗧 𝗔𝗖𝗧𝗜𝗩𝗔𝗧𝗘𝗗・✦』', color: '#777777', permissions: [], hoist: true, reason: 'NIGHT CITY activation access role' });
     groups.pending.push(created);
+  }
+  // Give administration every Discord permission except Administrator and ManageMessages.
+  // Administrator would bypass the requested ManageMessages exclusion.
+  const adminPermissionBits = Object.entries(PermissionFlagsBits)
+    .filter(([name]) => name !== 'Administrator' && name !== 'ManageMessages')
+    .reduce((bits, [, value]) => bits | value, 0n);
+  let adminRolesUpdated = 0;
+  for (const role of groups.admin) {
+    if (!role.editable) continue;
+    try {
+      await role.setPermissions(adminPermissionBits, 'NIGHT CITY administration permissions excluding Manage Messages');
+      adminRolesUpdated++;
+    } catch (error) {
+      console.error('[nc-access] administration permissions failed', role.name, error.message);
+    }
   }
   const categories = [...guild.channels.cache.values()].filter(c => c.type === ChannelType.GuildCategory).sort((a,b) => a.rawPosition - b.rawPosition);
   if (categories.length < 2) throw new Error('يلزم وجود قسمين على الأقل في أعلى قائمة الأقسام.');
@@ -108,7 +123,7 @@ async function applyAccess(guild) {
     try { await role.setPosition(target, { reason: 'NIGHT CITY strongest roles above weakest roles' }); moved++; }
     catch (e) { console.error('[nc-access] role order skipped', role.name, e.message); }
   }
-  return { categories: managedCategories.length, channels: updated, moved, pending: groups.pending.length, police: groups.police.length, cia: groups.cia.length, gangs: groups.gang.length };
+  return { categories: managedCategories.length, channels: updated, moved, pending: groups.pending.length, police: groups.police.length, cia: groups.cia.length, gangs: groups.gang.length, adminRolesUpdated };
 }
 function install(client) {
   client.on('interactionCreate', async i => {
@@ -120,7 +135,7 @@ function install(client) {
       const embed = new EmbedBuilder().setColor('#171717').setTitle('NIGHT CITY // ACCESS CONTROL')
         .setDescription('تم تطبيق إعدادات الخصوصية على ' + result.categories + ' قسم و' + result.channels + ' قناة.\n' +
           'الرتب غير المفعّلة: ' + result.pending + '\nرتب الشرطة: ' + result.police + '\nرتب C.I.A: ' + result.cia +
-          '\nرتب العصابات: ' + result.gangs + '\nالرتب التي أُعيد ترتيبها: ' + result.moved +
+          '\nرتب العصابات: ' + result.gangs + '\nرتب الإدارة التي تم تحديث صلاحياتها: ' + result.adminRolesUpdated + '\nالرتب التي أُعيد ترتيبها: ' + result.moved +
           '\n\nغير المفعّل يرى أول قسمين وقسم التفعيل فقط. الشرطة وC.I.A والعصابات ترى أقسامها فقط. الإدارة العليا تحتفظ بالوصول الإداري.\n' +
           'ملاحظة: أول قسمين هما أول قسمين ظاهرين أعلى قائمة الأقسام في Discord.')
         .setFooter({ text: 'NIGHT CITY RP • SECURITY' });
