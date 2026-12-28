@@ -21,7 +21,6 @@ if (!TOKEN || !CLIENT_ID) {
 }
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent] });
-require('./nightcity-server-design')(client);
 require('./cia-features')(client);
 require('./nightcity-tickets')(client);
 require('./cia-rules')(client);
