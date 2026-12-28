@@ -157,15 +157,10 @@ module.exports = function registerCIAFeatures(client) {
           const m = new ModalBuilder().setCustomId('world_identity_modal').setTitle('طلب إصدار هوية');
           m.addComponents(
             worldRow(worldInput('full_name','الاسم الكامل (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter your full name in English')),
-            worldRow(worldInput('age','العمر',TextInputStyle.Short,true,3)),
+            worldRow(worldInput('age','العمر',TextInputStyle.Short,true,10,'14 or 15/08/2000')),
             worldRow(worldInput('family','بيانات العائلة (بالإنجليزية)',TextInputStyle.Short,true,80,'Enter family details in English')),
-            worldRow(worldInput('birth_city','City of Birth (optional)',TextInputStyle.Short,false,50))
-          );
-          m.addLabelComponents(
-            new LabelBuilder()
-              .setLabel('صورة الهوية')
-              .setDescription('اختر صورة مباشرة من ألبوم الصور — PNG أو JPG أو WEBP، بحد أقصى 8MB.')
-              .setFileUploadComponent(new FileUploadBuilder().setCustomId('portrait_file').setMinValues(1).setMaxValues(1).setRequired(true))
+            worldRow(worldInput('birth_city','City of Birth (optional)',TextInputStyle.Short,false,50)),
+            worldRow(worldInput('portrait_url','رابط صورة الهوية',TextInputStyle.Short,true,400,'ألصق رابط الصورة من أي موقع هنا'))
           );
           return i.showModal(m);
         }
@@ -661,9 +656,9 @@ module.exports = function registerCIAFeatures(client) {
     return x;
   }
   function worldUrl(s) { try { return ['http:','https:'].includes(new URL(s).protocol); } catch { return false; } }
-  function worldPortraitUrl(s) { try { const u=new URL(s), h=u.hostname.toLowerCase(); if (u.protocol!=='https:' || !h || u.username || u.password || h==='localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal')) return false; if (/^(\d{1,3}\.){3}\d{1,3}$/.test(h) && (/^(10\.|127\.|169\.254\.|192\.168\.)/.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h) || h==='0.0.0.0')) return false; if (h==='::1' || h.startsWith('fc') || h.startsWith('fd') || h.startsWith('fe80:')) return false; return true; } catch { return false; } }
+  function worldPortraitUrl(s) { try { const u=new URL(s), h=u.hostname.toLowerCase(); if (!['https:','http:'].includes(u.protocol) || !h || u.username || u.password || h==='localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal')) return false; if (/^(\d{1,3}\.){3}\d{1,3}$/.test(h) && (/^(10\.|127\.|169\.254\.|192\.168\.)/.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h) || h==='0.0.0.0')) return false; if (h==='::1' || h.startsWith('fc') || h.startsWith('fd') || h.startsWith('fe80:')) return false; return true; } catch { return false; } }
   async function worldDownloadImage(url) {
-    if (!worldPortraitUrl(url)) throw new Error('رابط الصورة يجب أن يكون HTTPS عاماً.');
+    if (!worldPortraitUrl(url)) throw new Error('رابط الصورة يجب أن يكون رابط HTTP أو HTTPS عاماً.');
     const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),15000);
     try {
       const response=await fetch(url,{signal:controller.signal,redirect:'follow',headers:{'Accept':'image/avif,image/webp,image/png,image/jpeg,*/*;q=0.8','User-Agent':'NIGHT-CITY-Discord-Bot/1.0'}});
@@ -1041,7 +1036,7 @@ if (i.isModalSubmit()) {
           if (!reviewChannel) return i.editReply({content:'The review channel is not configured. Please contact an administrator.'});
           let downloaded;
           try { downloaded=await worldDownloadImage(portraitUrl); }
-          catch(error) { console.error('Identity image download failed:',error); return i.editReply({content:'تعذر تحميل الصورة أو أن الملف ليس صورة صالحة. استخدم رابط HTTPS مباشر لصورة PNG أو JPG أو WEBP، وتأكد أن الرابط متاح للجميع وأعد الطلب.'}); }
+          catch(error) { console.error('Identity image download failed:',error); return i.editReply({content:'تعذر تحميل الصورة. تأكد أن الرابط عام ويفتح الصورة نفسها (وليس صفحة موقع)، وأن الملف صورة صالحة وأقل من 8MB. لا يشترط امتداد معين للرابط.'}); }
           const {buffer,format}=downloaded, meta={format};
           const number=name, crypto=require('node:crypto'), fingerprint='FP-'+crypto.randomBytes(5).toString('hex').toUpperCase(), requestId=worldId('REQ-','request',6);
           const identity={number,fingerprint,name,age,family,birthDate,birthCity,portraitUrl,active:true,createdAt:new Date().toISOString()};
