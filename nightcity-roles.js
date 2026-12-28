@@ -4,7 +4,10 @@ const ROLE_FRAME = '『✦・';
 const ROLE_END = '・✦』';
 const PALETTE = ['#FF1744','#FF6D00','#FFAB00','#C6FF00','#76FF03','#00E676','#1DE9B6','#00E5FF','#00B0FF','#2979FF','#3D5AFE','#651FFF','#D500F9','#F50057','#FF4081','#FF9100','#AEEA00','#64DD17','#00BFA5','#00B8D4','#0091EA','#304FFE','#7C4DFF','#E040FB','#FF5252','#FFAB40','#EEFF41','#B2FF59','#69F0AE','#84FFFF','#80D8FF','#8C9EFF','#B388FF','#EA80FC','#FF80AB'];
 function cleanName(name) {
-  return String(name || '').replace(/^『✦・|・✦』$/g, '').replace(/[𝗔-𝗭]/g, ch => String.fromCharCode(ch.codePointAt(0) - 0x1D5D4 + 65)).trim();
+  return Array.from(String(name || '').replace(/^『✦・|・✦』$/g, '')).map(ch => {
+    const cp = ch.codePointAt(0);
+    return cp >= 0x1D5D4 && cp <= 0x1D5ED ? String.fromCharCode(cp - 0x1D5D4 + 65) : ch;
+  }).join('').trim();
 }
 function boldLatin(value) { return value.replace(/[A-Z]/g, ch => String.fromCodePoint(ch.charCodeAt(0) + 0x1D5D4 - 65)); }
 function styledName(role) {
