@@ -21,6 +21,51 @@ if (!TOKEN || !CLIENT_ID) {
 }
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent] });
+
+const NC_BACK_PATCH = Symbol('ncBackPatch');
+client.on('interactionCreate', async interaction => {
+  if (interaction[NC_BACK_PATCH]) return;
+  interaction[NC_BACK_PATCH] = true;
+  const originalReply = interaction.reply.bind(interaction);
+  const originalUpdate = interaction.update.bind(interaction);
+  const originalEditReply = interaction.editReply.bind(interaction);
+  const isDocsFlow = () => {
+    const id = String(interaction.customId || '');
+    if (id === 'nc_back_docs') return false;
+    if (id === 'nc_back_main') return false;
+    if (interaction.commandName === 'licenses') return true;
+    if (id.startsWith('world_') || id === 'identities_more' || id === 'identity_panel') return true;
+    if (id === 'cia_action_select' && String(interaction.values?.[0] || '').startsWith('world_')) return true;
+    return false;
+  };
+  const addBack = payload => {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload) || payload.custom_id) return payload;
+    if (!payload.embeds?.length && !payload.components?.length && !payload.content) return payload;
+    const components = [...(payload.components || [])];
+    if (components.some(r => (r.components || []).some(c => ['nc_back_docs','nc_back_main'].includes(c.customId || c.data?.custom_id)))) return payload;
+    if (components.length >= 5) return payload;
+    const backId = isDocsFlow() ? 'nc_back_docs' : (interaction.customId === 'nc_back_docs' ? 'nc_back_main' : 'nc_back_main');
+    const label = backId === 'nc_back_docs' ? 'رجوع إلى لوحة الوثائق' : 'رجوع للقائمة الرئيسية';
+    components.push(new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId(backId).setLabel(label).setStyle(ButtonStyle.Secondary).setEmoji('↩️')
+    ));
+    return { ...payload, components };
+  };
+  interaction.reply = payload => originalReply(addBack(payload));
+  interaction.update = payload => originalUpdate(addBack(payload));
+  interaction.editReply = payload => originalEditReply(addBack(payload));
+  if (interaction.isButton() && interaction.customId === 'nc_back_docs') {
+    return interaction.update(identityDashboardPayload());
+  }
+  if (interaction.isButton() && interaction.customId === 'nc_back_main') {
+    const menu = new StringSelectMenuBuilder().setCustomId('cia_main_section_select')
+      .setPlaceholder('اختر القسم الذي تريد فتحه')
+      .addOptions(CONTROL_SECTIONS.map(section => ({
+        label: section.label, value: section.key, description: section.description.slice(0, 100)
+      })));
+    return interaction.update({ embeds: [panelEmbed('مركز القيادة والتحكم', '**C.I.A COMMAND CENTER**\\nاختر القسم الذي تريد الرجوع إليه.')], components: [row(menu)] });
+  }
+});
 require('./cia-features')(client);
 require('./nightcity-tickets')(client);
 require('./cia-rules')(client);
