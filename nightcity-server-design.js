@@ -49,7 +49,7 @@ function clean(n) {
     .replace(/^╭━━〔|〕━━╮$/g, '')
     .replace(/^『✦・|・✦』$/g, '')
     .replace(/^(?:━━・|◖・|◖|・)/, '')
-    .replace(/\\s*・\\s*𝗡𝗜𝗚𝗛𝗧 𝗖𝗜𝗧𝗬$/i, '')
+    .replace(/\\s*・\\s*(?:𝗡𝗜𝗚𝗛𝗧 𝗖𝗜𝗧𝗬|𝗡𝗖|NIGHT CITY|NC)$/i, '')
     .replace(/^[╭╮『』〔〕✦・\\s]+|[╭╮『』〔〕✦・\\s]+$/g, '')
     .trim();
   return normalLatin(value);
@@ -65,7 +65,7 @@ function channelName(c) {
   const mapped = CHANNEL_NAMES[old.toLowerCase()] || CHANNEL_NAMES[old.toLowerCase().replace(/\s+/g, '-')];
   const arabic = mapped || (/[ء-ي]/.test(old) ? old : 'قناة ' + old.replace(/[-_]/g, ' '));
   const voice = [ChannelType.GuildVoice, ChannelType.GuildStageVoice].includes(c.type);
-  return ((voice ? '◖' : '') + CHANNEL_FRAME + arabic + CHANNEL_END + ' ・' + NIGHT).slice(0, 100);
+  const prefix = (voice ? '◖' : '') + CHANNEL_FRAME;\n  const suffix = CHANNEL_END;\n  const fullBrand = ' ・' + NIGHT;\n  const shortBrand = ' ・𝗡𝗖';\n  const room = 100 - prefix.length - suffix.length - fullBrand.length;\n  const brand = String(arabic).length <= room ? fullBrand : shortBrand;\n  const maxLabel = 100 - prefix.length - suffix.length - brand.length;\n  return prefix + Array.from(String(arabic)).slice(0, maxLabel).join('') + suffix + brand;
 }
 function decoratedName(c) {
   return c.type === ChannelType.GuildCategory ? CATEGORY_PREFIX + categoryName(c) + CATEGORY_SUFFIX : channelName(c);
