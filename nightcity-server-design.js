@@ -33,6 +33,12 @@ const CATEGORY_PREFIX = '╭━━〔';
 const CATEGORY_SUFFIX = '〕━━╮';
 const CHANNEL_FRAME = '『✦・';
 const CHANNEL_END = '・✦』';
+function normalLatin(value) {
+  return Array.from(value, ch => {
+    const cp = ch.codePointAt(0);
+    return cp >= 0x1D5D4 && cp <= 0x1D5ED ? String.fromCharCode(cp - 0x1D5D4 + 65) : ch;
+  }).join('');
+}
 function boldLatin(value) {
   return value.replace(/[A-Z]/g, ch => String.fromCodePoint(ch.charCodeAt(0) + 0x1D5D4 - 65));
 }
@@ -42,10 +48,11 @@ function clean(n) {
   return String(n || '')
     .replace(/^╭━━〔|〕━━╮$/g, '')
     .replace(/^『✦・|・✦』$/g, '')
-    .replace(/^(?:━━・|◖・|・)/, '')
+    .replace(/^(?:━━・|◖・|◖|・)/, '')
     .replace(/\s*・\s*𝗡𝗜𝗚𝗛𝗧 𝗖𝗜𝗧𝗬$/i, '')
     .replace(/^[╭╮『』〔〕✦・\s]+|[╭╮『』〔〕✦・\s]+$/g, '')
     .trim();
+  return normalLatin(String(n || '').replace(/^╭━━〔|〕━━╮$/g, '').replace(/^『✦・|・✦』$/g, '').replace(/^(?:━━・|◖・|◖|・)/, '').replace(/\s*・\s*𝗡𝗜𝗚𝗛𝗧 𝗖𝗜𝗧𝗬$/i, '').replace(/^[╭╮『』〔〕✦・\s]+|[╭╮『』〔〕✦・\s]+$/g, '').trim());
 }
 function categoryName(c) {
   const old = clean(c.name);
