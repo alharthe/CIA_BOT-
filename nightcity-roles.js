@@ -111,8 +111,10 @@ function panel() {
 async function createAll(i) {
   await i.deferReply({ ephemeral: true });
   await i.guild.roles.fetch();
-  const botMember = await i.guild.members.fetchMe();
-  const meHighest = botMember.roles.highest.position;
+  const botMember = await i.guild.members.fetchMe({ force: true });
+  if (!botMember.permissions.has(PermissionFlagsBits.ManageRoles)) {
+    return i.editReply('البوت لا يملك صلاحية **Manage Roles**. فعّلها له ثم أعد المحاولة.');
+  }
   const allNames = ROLE_SECTIONS.flatMap(s => s.roles);
   const uniqueNames = [...new Set(allNames)];
   const available = 250 - i.guild.roles.cache.size;
@@ -138,7 +140,7 @@ async function createAll(i) {
 
       let created = null;
       let lastError = null;
-      for (let attempt = 1; attempt <= 4 && !created; attempt++) {
+      for (let attempt = 1; attempt <= 6 && !created; attempt++) {
         try {
           created = await i.guild.roles.create({
             name: decoratedRoleName(name),
@@ -150,11 +152,16 @@ async function createAll(i) {
           });
         } catch (e) {
           lastError = e;
-          const status = e.status || e.httpStatus || e.rawError?.code;
+          const status = e.status || e.httpStatus;
+          const apiCode = e.code || e.rawError?.code;
+          const retryAfter = Number(e.rawError?.retry_after ?? e.data?.retry_after ?? e.retryAfter ?? 0);
           const retryable = status === 429 || (typeof status === 'number' && status >= 500) ||
-            /rate.?limit|timeout|temporar|server error/i.test(e.message || '');
-          if (!retryable || attempt === 4) break;
-          const wait = Math.min(10000, 1500 * attempt);
+            apiCode === 20028 || /rate.?limit|timeout|temporar|server error/i.test(e.message || '');
+          console.error('[nightcity-roles] create failed', {
+            role: name, attempt, status, apiCode, message: e.message
+          });
+          if (!retryable || attempt === 6) break;
+          const wait = retryAfter > 0 ? Math.ceil(retryAfter * 1000) + 500 : Math.min(30000, 2500 * attempt);
           console.warn('[nightcity-roles] retrying role creation', name, 'attempt', attempt, 'wait', wait);
           await sleep(wait);
         }
@@ -189,16 +196,24 @@ async function createAll(i) {
   }
 
   let ordered = false;
-  if (orderedRoles.length && meHighest > orderedRoles.length) {
+  if (orderedRoles.length) {
     try {
-      const positions = orderedRoles.map((role, index) => ({
-        role: role.id,
-        position: orderedRoles.length - index
-      }));
-      await i.guild.roles.setPositions(positions, 'NIGHT CITY full role structure ordering');
-      ordered = true;
+      const refreshedBot = await i.guild.members.fetchMe({ force: true });
+      const botHighestPosition = refreshedBot.roles.highest.position;
+      const highestNewPosition = Math.max(...orderedRoles.map(role => role.position));
+      if (highestNewPosition < botHighestPosition) {
+        const positions = orderedRoles.map((role, index) => ({
+          role: role.id,
+          position: orderedRoles.length - index
+        }));
+        await i.guild.roles.setPositions(positions, 'NIGHT CITY full role structure ordering');
+        ordered = true;
+      } else {
+        failed.push('ترتيب الرتب — رتبة البوت ليست أعلى من الرتب الجديدة؛ ارفع رتبة البوت ثم أعد محاولة الترتيب.');
+      }
     } catch (e) {
       failed.push('ترتيب الرتب — ' + (e.message || 'تعذر الترتيب'));
+      console.error('[nightcity-roles] ordering failed', e);
     }
   }
 
@@ -230,7 +245,16 @@ function install(client) {
       }
       if (i.isButton() && i.customId === 'nc_full_roles_create') {
         if (!isAdmin(i)) return i.reply({ content: 'هذا الإجراء للإدارة العليا فقط.', ephemeral: true });
-        return createAll(i);
+        const lockKey = i.guildId;
+        if (sessions.has(lockKey)) {
+          return i.reply({ content: 'عملية إنشاء الرتب تعمل بالفعل في هذا السيرفر. انتظر حتى تنتهي.', ephemeral: true });
+        }
+        sessions.set(lockKey, true);
+        try {
+          return await createAll(i);
+        } finally {
+          sessions.delete(lockKey);
+        }
       }
     } catch (e) {
       console.error('[nightcity-roles] interaction error', e);
