@@ -17,9 +17,35 @@ const ROLE_SECTIONS = [
   { title: 'C.I.A LEADERS', roles: [
     'DIRECTOR','DEPUTY DIRECTOR','ASSISTANT DIRECTOR'
   ]},
-  { title: 'C.I.A MANAGEMENT', roles: ['MANAGEMENT'] },
-  { title: 'C.I.A OFFICERS', roles: ['OFFICERS'] },
-  { title: 'C.I.A AGENTS', roles: ['AGENTS'] },
+  { title: 'C.I.A MANAGEMENT', roles: [
+    'MANAGEMENT',
+    'CHIEF OF STAFF',
+    'DEPUTY CHIEF OF STAFF',
+    'EXECUTIVE OFFICER',
+    'DIVISION CHIEF',
+    'DEPUTY DIVISION CHIEF',
+    'BRANCH CHIEF',
+    'ASSISTANT BRANCH CHIEF'
+  ]},
+  { title: 'C.I.A OFFICERS', roles: [
+    'OFFICERS',
+    'CHIEF INTELLIGENCE OFFICER',
+    'DEPUTY INTELLIGENCE OFFICER',
+    'SENIOR INTELLIGENCE OFFICER',
+    'INTELLIGENCE OFFICER',
+    'OPERATIONS OFFICER',
+    'FIELD OPERATIONS OFFICER',
+    'JUNIOR OFFICER'
+  ]},
+  { title: 'C.I.A AGENTS', roles: [
+    'AGENTS',
+    'SUPERVISORY SPECIAL AGENT',
+    'SENIOR SPECIAL AGENT',
+    'SPECIAL AGENT',
+    'FIELD AGENT',
+    'JUNIOR AGENT',
+    'AGENT TRAINEE'
+  ]},
   { title: 'MINISTRY OF INTERIOR', roles: [
     'The Ministers','وزير','نائب الوزير','مستشار',
     'رئيس شرطة','نائب رئيس شرطة','شؤون','نائب شؤون','أعضاء الشؤون'
