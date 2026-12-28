@@ -5,10 +5,16 @@ const ROLE_END = '・✦』';
 const ROLE_GROUPS = [
   { title: 'ADMINISTRATION', color: '#D4AF37', roles: [
     'OWNER', 'FOUNDER', 'CO-OWNER', 'PRESIDENT', 'VICE PRESIDENT',
-    'CHAIRMAN', 'DEPUTY CHAIRMAN', 'DIRECTOR GENERAL', 'DEPUTY DIRECTOR GENERAL',
-    'EXECUTIVE DIRECTOR', 'DIRECTOR', 'DEPUTY DIRECTOR', 'ASSISTANT DIRECTOR',
-    'HIGH ADMINISTRATION', 'SENIOR ADMINISTRATOR', 'ADMINISTRATOR', 'ADMIN',
-    'SENIOR MANAGEMENT', 'MANAGEMENT', 'SUPERVISOR'
+    'CHAIRMAN', 'DEPUTY CHAIRMAN', 'BOARD CHAIRMAN', 'BOARD MEMBER',
+    'DIRECTOR GENERAL', 'DEPUTY DIRECTOR GENERAL', 'CHIEF EXECUTIVE OFFICER',
+    'DEPUTY CHIEF EXECUTIVE OFFICER', 'EXECUTIVE DIRECTOR', 'DEPUTY EXECUTIVE DIRECTOR',
+    'GENERAL DIRECTOR', 'DEPUTY GENERAL DIRECTOR', 'OPERATIONS DIRECTOR',
+    'ADMINISTRATIVE DIRECTOR', 'DIRECTOR', 'DEPUTY DIRECTOR', 'ASSISTANT DIRECTOR',
+    'DEPARTMENT DIRECTOR', 'GENERAL MANAGER', 'DEPUTY GENERAL MANAGER',
+    'ASSISTANT GENERAL MANAGER', 'HIGH ADMINISTRATION', 'SENIOR ADMINISTRATOR',
+    'EXECUTIVE ADMINISTRATOR', 'ADMINISTRATOR', 'SENIOR ADMIN', 'ADMIN',
+    'SENIOR MANAGEMENT', 'MANAGEMENT', 'GENERAL SUPERVISOR', 'SUPERVISOR',
+    'ASSISTANT SUPERVISOR', 'ADMINISTRATIVE ASSISTANT'
   ]},
   { title: 'RESPONSIBILITIES', color: '#B8860B', roles: [
     'HEAD OF RESPONSIBILITIES', 'DEPUTY HEAD OF RESPONSIBILITIES',
@@ -144,17 +150,16 @@ async function rebuildRoles(guild) {
   }
   try {
     const refreshedMe = guild.members.me || await guild.members.fetchMe();
-    // createdRoles is weakest-to-strongest; reverse it so the strongest roles are assigned the highest positions.
-    const ordered = [...createdRoles].reverse().filter(role => role.editable && role.position < refreshedMe.roles.highest.position);
+    // ROLE_GROUPS are authored strongest-to-weakest. Place the full hierarchy in one API update
+    // so Discord cannot invert the order through sequential position shifts.
+    const strongestFirst = [...createdRoles].reverse()
+      .filter(role => role.editable && role.position < refreshedMe.roles.highest.position);
     const topPosition = refreshedMe.roles.highest.position - 1;
-    for (let index = 0; index < ordered.length; index++) {
-      try {
-        const targetPosition = Math.max(1, topPosition - index);
-        await ordered[index].setPosition(targetPosition);
-      } catch (error) {
-        console.error('[roles-nc] reorder skipped', ordered[index].id, error.message);
-      }
-    }
+    const positions = strongestFirst.map((role, index) => ({
+      role: role.id,
+      position: Math.max(1, topPosition - index)
+    }));
+    if (positions.length) await guild.roles.setPositions(positions);
   } catch (error) {
     console.error('[roles-nc] reorder failed', error.message);
   }
