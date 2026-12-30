@@ -103,7 +103,7 @@ module.exports = function registerNightCityTickets(client) {
     if(!owner)throw new Error('تعذر العثور على صاحب الطلب داخل السيرفر.');
     db.counter=(Number(db.counter)||0)+1;
     const number=String(db.counter).padStart(4,'0');
-    const channelName=(state.type==='activation'?'activation-':'ticket-')+number;
+    const channelName='tickets-'+number;
     const staffAllow=[PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ReadMessageHistory,PermissionFlagsBits.AttachFiles,PermissionFlagsBits.EmbedLinks];
     const permissionOverwrites=[
       {id:guild.roles.everyone.id,deny:[PermissionFlagsBits.ViewChannel]},
@@ -128,7 +128,8 @@ module.exports = function registerNightCityTickets(client) {
     if(state.type==='activation'){
       const welcome=embed('𓆩 NIGHT CITY RP • بوابة التفعيل 𓆪','**رقم الطلب:** '+ticket.id+'\n\nأهلًا بك في طلب التفعيل الرسمي.\n\nأجب عن الأسئلة داخل هذه القناة الخاصة، سؤالًا واحدًا في كل مرة. اكتب بأسلوبك المعتاد أو باختصار؛ المهم أن يكون المعنى صحيحًا. إذا كانت الإجابة غير واضحة فسيُطلب منك توضيحها.\n\nاضغط «بدء الأسئلة» عندما تكون مستعدًا.',0x8B0000);
       await channel.send({content:'<@'+state.userId+'>',embeds:[welcome],components:[row(button('nc_activation_begin:'+channel.id,'بدء الأسئلة',ButtonStyle.Danger)),row(...controls.slice(0,4))]});
-      await sendActivationGeneralRules(channel);
+      const rulesChannelId=db.activationPanels[guild.id]?.rulesChannelId;
+      await channel.send({content: rulesChannelId ? '📜 قناة القوانين العامة: <#' + rulesChannelId + '>' : '📜 لم تحدد الإدارة قناة القوانين العامة بعد. يرجى مراجعة الإدارة.'});
       log({embeds:[embed('تم فتح طلب تفعيل','**العضو:** <@'+state.userId+'>\n**رقم التذكرة:** '+ticket.id+'\n**القناة:** <#'+channel.id+'>',0x8B0000)]});
       return channel;
     }
@@ -187,8 +188,7 @@ module.exports = function registerNightCityTickets(client) {
     else await channel.permissionOverwrites.edit(ticket.ownerId,{SendMessages:false,AddReactions:false}).catch(()=>{});
     const report = embed('تقرير إغلاق تذكرة', '**صاحب التذكرة:** <@' + ticket.ownerId + '>\n**النوع:** ' + types[ticket.type].label + '\n**المسؤول المستلم:** ' + (ticket.claimedBy ? '<@' + ticket.claimedBy + '>' : 'لم يتم الاستلام') + '\n**القرار:** ' + ticket.decision + '\n**المدة:** ' + formatDuration(ticket.durationSeconds) + '\n**عدد الرسائل المحفوظة:** ' + messages.length + '\n**المرفقات المحفوظة:** ' + messages.reduce((n,m) => n + m.attachments.filter(a => a.saved).length, 0) + '\n**التقييم:** ' + (ticket.rating ? ticket.rating.score + '/10' : 'بانتظار التقييم'), types[ticket.type].color);
     log({ embeds: [report] });
-    const owner = await client.users.fetch(ticket.ownerId).catch(() => null);
-    if (owner) owner.send({ embeds: [embed('قيّم تجربتك في NIGHT CITY', 'تم إغلاق تذكرتك. قيّم تعامل الموظف من 10، ثم اكتب ملاحظتك.', 0xC9A227)], components: [row(new StringSelectMenuBuilder().setCustomId('nc_rate').setPlaceholder('اختر تقييمك من 1 إلى 10').addOptions(Array.from({ length: 10 }, (_, n) => ({ label: (n + 1) + ' / 10', value: String(n + 1) }))))] }).catch(() => {});
+    await channel.send({ embeds: [embed('قيّم تجربتك في NIGHT CITY', 'قيّم تعامل الموظف من 1 إلى 10، ثم اكتب ملاحظتك. التقييم داخل هذه التذكرة.', 0xC9A227)], components: [row(new StringSelectMenuBuilder().setCustomId('nc_rate').setPlaceholder('اختر تقييمك من 1 إلى 10').addOptions(Array.from({ length: 10 }, (_, n) => ({ label: (n + 1) + ' / 10', value: String(n + 1) }))))] });
   }
 
   async function deleteTicket(i,ticket) {
@@ -213,10 +213,10 @@ module.exports = function registerNightCityTickets(client) {
         { label: 'أخضر — نجاح', value: 'Success', default: (d.buttonStyle || 'Success') === 'Success' },
         { label: 'أحمر — تحذير', value: 'Danger', default: d.buttonStyle === 'Danger' }
       );
-    const channelPicker = new ChannelSelectMenuBuilder().setCustomId('nc_activation_panel_channel').setPlaceholder(d.channelId ? 'القناة المحددة: ' + d.channelId : 'اختر قناة نشر لوحة التفعيل')
-      .setChannelTypes(ChannelType.GuildText).setMinValues(1).setMaxValues(1);
+    const channelPicker = new ChannelSelectMenuBuilder().setCustomId('nc_activation_panel_channel').setPlaceholder(d.channelId ? 'قناة نشر اللوحة: ' + d.channelId : 'اختر قناة نشر لوحة التفعيل').setChannelTypes(ChannelType.GuildText).setMinValues(1).setMaxValues(1);
+    const rulesPicker = new ChannelSelectMenuBuilder().setCustomId('nc_activation_rules_channel').setPlaceholder(d.rulesChannelId ? 'قناة القوانين: ' + d.rulesChannelId : 'حدد قناة القوانين العامة').setChannelTypes(ChannelType.GuildText).setMinValues(1).setMaxValues(1);
     return { ephemeral: true, embeds: [card], content: '**إعداد لوحة التفعيل**\nالعنوان: ' + (d.title || 'غير مخصص') + '\nالزر: ' + (d.buttonLabel || 'طلب تفعيل') + '\nالقناة: ' + (d.channelId ? '<#' + d.channelId + '>' : 'لم تحدد بعد'),
-      components: [row(button('nc_activation_panel_edit', 'تعديل الكلام والتصميم', ButtonStyle.Primary), button('nc_activation_panel_publish', 'نشر اللوحة', ButtonStyle.Success)), row(styleMenu), row(channelPicker)] };
+      components: [row(button('nc_activation_panel_edit', 'تعديل الكلام والتصميم', ButtonStyle.Primary), button('nc_activation_panel_publish', 'نشر اللوحة', ButtonStyle.Success)), row(styleMenu), row(channelPicker), row(rulesPicker)] };
   }
 
 
@@ -390,6 +390,17 @@ module.exports = function registerNightCityTickets(client) {
   client.on('messageCreate', async message => {
     try {
       if (!message.guild || message.author.bot || !message.channel.isTextBased()) return;
+      const activationCommand = message.content.match(/^-تفعيل-\s*<@!?(\d{17,22})>\s*-\s*<@&(\d{17,22})>\s*$/);
+      if (activationCommand) {
+        const memberId=activationCommand[1], roleId=activationCommand[2];
+        if (!message.member?.permissions?.has(PermissionFlagsBits.Administrator)) return message.reply('هذا الأمر للإدارة العليا فقط.');
+        const member=await message.guild.members.fetch(memberId).catch(()=>null), role=await message.guild.roles.fetch(roleId).catch(()=>null);
+        if (!member || !role) return message.reply('تعذر العثور على العضو أو الرتبة المحددة.');
+        await member.roles.add(role, 'NIGHT CITY RP activation approval');
+        const related=Object.values(db.tickets).filter(t=>t.guildId===message.guild.id && t.ownerId===memberId && t.type==='activation' && t.status==='مفتوحة').sort((a,b)=>new Date(b.openedAt)-new Date(a.openedAt))[0];
+        if (related) { related.decision='مقبول'; related.decidedBy=message.author.id; related.decidedAt=new Date().toISOString(); related.grantedRoleId=roleId; await save(); }
+        return message.reply('تم اعتماد تفعيل <@'+memberId+'> وإعطاؤه رتبة <@&'+roleId+'>.');
+      }
       const ticket=db.tickets[message.channel.id];
       if (!ticket || ticket.type!=='activation' || ticket.status!=='مفتوحة' || ticket.activationStage!=='question' || ticket.ownerId!==message.author.id || ticket.channelId!==message.channel.id) return;
       const answer=String(message.content||'').trim();
@@ -448,6 +459,12 @@ module.exports = function registerNightCityTickets(client) {
       if (i.isChannelSelectMenu() && i.customId === 'nc_activation_panel_channel') {
         if (!isAdmin(i)) return i.reply({ content:'هذا الإعداد للإدارة العليا فقط.',ephemeral:true });
         db.activationPanels[i.guildId] = { ...(db.activationPanels[i.guildId] || {}), channelId:i.values[0] };
+        await save();
+        return i.update(activationSetupPayload(i.guildId));
+      }
+      if (i.isChannelSelectMenu() && i.customId === 'nc_activation_rules_channel') {
+        if (!isAdmin(i)) return i.reply({ content:'هذا الإعداد للإدارة العليا فقط.',ephemeral:true });
+        db.activationPanels[i.guildId] = { ...(db.activationPanels[i.guildId] || {}), rulesChannelId:i.values[0] };
         await save();
         return i.update(activationSetupPayload(i.guildId));
       }
@@ -682,12 +699,14 @@ module.exports = function registerNightCityTickets(client) {
         return i.reply({ content: 'تم تحويل التذكرة إلى ' + member + '.', ephemeral: true });
       }
       if (i.isStringSelectMenu() && i.customId === 'nc_rate') {
-        const ticket = Object.values(db.tickets).find(t => t.ownerId === i.user.id && t.status === 'مغلقة' && !t.rating);
+        const ticket = db.tickets[i.channelId];
+        if (!ticket || ticket.ownerId !== i.user.id || ticket.status !== 'مغلقة' || ticket.rating) return i.reply({ content:'لا يوجد تقييم معلق لهذه التذكرة.',ephemeral:true });
         if (!ticket) return i.reply({ content: 'لا يوجد تقييم معلق مرتبط بحسابك.', ephemeral: true });
         return i.showModal(ratingModal(Number(i.values[0])));
       }
       if (i.isModalSubmit() && i.customId.startsWith('nc_rating_note:')) {
-        const ticket = Object.values(db.tickets).find(t => t.ownerId === i.user.id && t.status === 'مغلقة' && !t.rating);
+        const ticket = db.tickets[i.channelId];
+        if (!ticket || ticket.ownerId !== i.user.id || ticket.status !== 'مغلقة' || ticket.rating) return i.reply({ content:'تعذر العثور على التقييم المطلوب لهذه التذكرة.',ephemeral:true });
         if (!ticket) return i.reply({ content: 'تعذر العثور على التذكرة المطلوب تقييمها.', ephemeral: true });
         const score = Number(i.customId.split(':')[1]);
         if (!Number.isInteger(score) || score < 1 || score > 10) return i.reply({ content: 'التقييم غير صالح.', ephemeral: true });
