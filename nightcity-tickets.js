@@ -113,7 +113,7 @@ module.exports = function registerNightCityTickets(client) {
     ];
     if(reportedId)permissionOverwrites.push({id:reportedId,deny:[PermissionFlagsBits.ViewChannel]});
     const channel=await guild.channels.create({name:channelName,type:ChannelType.GuildText,parent:category.id,permissionOverwrites,reason:'NIGHT CITY RP private ticket '+number});
-    const ticket={id:'NC-'+number,number,guildId:guild.id,channelId:channel.id,ownerId:state.userId,type:state.type,status:'مفتوحة',claimedBy:null,transferredTo:null,decision:'قيد المراجعة',answers:state.answers,createdAt:state.startedAt,openedAt:new Date().toISOString(),closedAt:null,closedBy:null,rating:null,...(state.type==='activation'?{activationStage:'waiting_start',activationIndex:0}:state.draft?{questionStage:'waiting_start'}:{})};
+    const ticket={id:'NC-'+number,number,guildId:guild.id,channelId:channel.id,ownerId:state.userId,type:state.type,status:'مفتوحة',claimedBy:null,transferredTo:null,decision:'قيد المراجعة',answers:state.answers,createdAt:state.startedAt,openedAt:new Date().toISOString(),closedAt:null,closedBy:null,rating:null,...(state.type==='activation'?{activationStage:'waiting_reply',activationIndex:0}:state.draft?{questionStage:'waiting_start'}:{})};
     if(reportedId)ticket.reportedUserId=reportedId;
     db.tickets[channel.id]=ticket; await save();
     const controls=[button('nc_claim','استلام',ButtonStyle.Primary),button('nc_transfer','تحويل الاستلام',ButtonStyle.Secondary),button('nc_close','إغلاق وأرشفة',ButtonStyle.Secondary),button('nc_delete','حذف التذكرة',ButtonStyle.Danger)];
@@ -126,8 +126,8 @@ module.exports = function registerNightCityTickets(client) {
       return channel;
     }
     if(state.type==='activation'){
-      const welcome=embed('𓆩 NIGHT CITY RP • بوابة التفعيل 𓆪','**رقم الطلب:** '+ticket.id+'\n\nأهلًا بك في طلب التفعيل الرسمي.\n\nأجب عن الأسئلة داخل هذه القناة الخاصة، سؤالًا واحدًا في كل مرة. اكتب بأسلوبك المعتاد أو باختصار؛ المهم أن يكون المعنى صحيحًا. إذا كانت الإجابة غير واضحة فسيُطلب منك توضيحها.\n\nاضغط «بدء الأسئلة» عندما تكون مستعدًا.',0x8B0000);
-      await channel.send({content:'<@'+state.userId+'>',embeds:[welcome],components:[row(button('nc_activation_begin:'+channel.id,'بدء الأسئلة',ButtonStyle.Danger)),row(...controls.slice(0,4))]});
+      const welcome=embed('𓆩 NIGHT CITY RP • بوابة التفعيل 𓆪','**رقم الطلب:** '+ticket.id+'\n\nالسلام عليكم ورحمة الله وبركاته.\n\nحياك الله في NIGHT CITY RP. رد على هذه الرسالة بأي تحية، وبعد ردك سأبدأ معك أسئلة التفعيل سؤالًا واحدًا في كل مرة.',0x8B0000);
+      await channel.send({content:'<@'+state.userId+'>',embeds:[welcome],components:[row(...controls.slice(0,4))]});
       const rulesChannelId=db.activationPanels[guild.id]?.rulesChannelId;
       await channel.send({content: rulesChannelId ? '📜 قناة القوانين العامة: <#' + rulesChannelId + '>' : '📜 لم تحدد الإدارة قناة القوانين العامة بعد. يرجى مراجعة الإدارة.'});
       log({embeds:[embed('تم فتح طلب تفعيل','**العضو:** <@'+state.userId+'>\n**رقم التذكرة:** '+ticket.id+'\n**القناة:** <#'+channel.id+'>',0x8B0000)]});
@@ -402,9 +402,17 @@ module.exports = function registerNightCityTickets(client) {
         return message.reply('تم اعتماد تفعيل <@'+memberId+'> وإعطاؤه رتبة <@&'+roleId+'>.');
       }
       const ticket=db.tickets[message.channel.id];
-      if (!ticket || ticket.type!=='activation' || ticket.status!=='مفتوحة' || ticket.activationStage!=='question' || ticket.ownerId!==message.author.id || ticket.channelId!==message.channel.id) return;
+      if (!ticket || ticket.type!=='activation' || ticket.status!=='مفتوحة' || ticket.ownerId!==message.author.id || ticket.channelId!==message.channel.id) return;
       const answer=String(message.content||'').trim();
       if (!answer) return;
+      if (ticket.activationStage==='waiting_reply') {
+        ticket.activationStage='question';
+        ticket.activationIndex=0;
+        await save();
+        await message.reply('وعليكم السلام ورحمة الله وبركاته! نبدأ الآن أسئلة التفعيل. أجب عن السؤال الأول:');
+        return sendActivationQuestion(message.channel,ticket);
+      }
+      if (ticket.activationStage!=='question') return;
       const idx=ticket.activationIndex, status=activationAnswerStatus(idx,answer);
       if (status!=='correct') {
         const feedback=status==='unclear' ? 'إجابتك قريبة، لكن نحتاج توضيحًا أكثر حتى نتأكد من فهمك. حاول تشرحها بكلماتك.' :
