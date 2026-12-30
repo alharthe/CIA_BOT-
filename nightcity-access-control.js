@@ -53,26 +53,53 @@ async function buildPlan(guild) {
   if (!categories.length) {
     throw new Error('لم أجد أقساماً معروفة. سمّ الأقسام Activation أو C.I.A أو Police أو Gangs ثم أعد المعاينة.');
   }
+  const botRoleTop = me.roles.highest.position;
+  const manageableAdminRoles = groups.admin.filter(role => role.position < botRoleTop);
+  if (!manageableAdminRoles.length) {
+    throw new Error('لم أتعرف على رتبة إدارة يمكن للبوت إدارتها. تأكد أن رتبة البوت أعلى من رتبة الإدارة، وأن اسم رتبة الإدارة واضح.');
+  }
+  for (const { category, type } of categories) {
+    const required = type === 'activation' ? groups.pending : groups[type];
+    if (!required?.some(role => role.position < botRoleTop)) {
+      throw new Error('لم أجد رتبة مناسبة وقابلة للتعديل لقسم «' + category.name + '». لم يتم تطبيق أي تغيير.');
+    }
+  }
   const plan = [];
   for (const { category, type } of categories) {
-    const allowed = [...groups.admin];
-    if (type === 'activation') allowed.push(...groups.pending);
-    if (type === 'police') allowed.push(...groups.police);
-    if (type === 'cia') allowed.push(...groups.cia);
-    if (type === 'gang') allowed.push(...groups.gang);
-    const channels = [category, ...guild.channels.cache.values()].filter((channel, index, all) =>
+    let allowed = [...manageableAdminRoles];
+    if (type === 'activation') allowed.push(...groups.pending.filter(role => role.position < botRoleTop));
+    if (type === 'police') allowed.push(...groups.police.filter(role => role.position < botRoleTop));
+    if (type === 'cia') allowed.push(...groups.cia.filter(role => role.position < botRoleTop));
+    if (type === 'gang') allowed.push(...groups.gang.filter(role => role.position < botRoleTop));
+    allowed = [...new Map(allowed.map(role => [role.id, role])).values()];
+    const channels = [category, ...guild.channels.cache.values()].filter((channel, index) =>
       index === 0 ? channel.id === category.id : channel.parentId === category.id && channel.type !== ChannelType.GuildCategory
     );
     for (const channel of channels) {
-      plan.push({ channelId: channel.id, channelName: channel.name, type, allowedRoleIds: [...new Set(allowed.map(r => r.id))] });
+      plan.push({ channelId: channel.id, channelName: channel.name, type, allowedRoleIds: allowed.map(role => role.id) });
     }
   }
-  return { groups, categories: categories.length, plan, meRoleTop: me.roles.highest.position };
+  return { groups, categories: categories.length, plan, meRoleTop: botRoleTop };
 }
 
 async function applyPlan(guild, plan) {
+  await guild.roles.fetch();
+  await guild.channels.fetch();
   const me = guild.members.me || await guild.members.fetchMe();
-  if (!me.permissions.has(PermissionFlagsBits.ManageChannels)) throw new Error('صلاحية Manage Channels غير متاحة للبوت.');
+  if (!me.permissions.has(PermissionFlagsBits.ManageChannels) || !me.permissions.has(PermissionFlagsBits.ManageRoles)) {
+    throw new Error('يجب أن يحتفظ البوت بصلاحيتي Manage Channels وManage Roles حتى لحظة التطبيق.');
+  }
+  // Revalidate every target before the first write so a changed hierarchy cannot partially lock a sector.
+  for (const item of plan) {
+    const channel = guild.channels.cache.get(item.channelId);
+    if (!channel?.permissionOverwrites) throw new Error('تغيرت القنوات بعد المعاينة. أعد تشغيل /nc-access.');
+    for (const roleId of item.allowedRoleIds) {
+      const role = guild.roles.cache.get(roleId);
+      if (!role || role.managed || role.position >= me.roles.highest.position) {
+        throw new Error('تغير تسلسل الرتب بعد المعاينة. لم يتم تطبيق أي تغيير؛ أعد تشغيل /nc-access.');
+      }
+    }
+  }
   let changed = 0;
   let skipped = 0;
   for (const item of plan) {
