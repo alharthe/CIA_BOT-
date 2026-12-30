@@ -731,5 +731,50 @@ module.exports = function registerNightCityTickets(client) {
       return '<@' + id + '> — ' + average + ' (' + scores.length + ' تقييم)';
     }).join('\n');
   }
+
+  client.on('interactionCreate', async i => {
+    try {
+      if (!i.guild || !i.customId) return;
+      const canReview = isAdmin(i) || ['activation','support','complaints'].some(k => hasAccess(i,k));
+      if (i.isButton() && i.customId === 'cia_publish_action_tickets_tickets_review') {
+        if (!canReview) return i.reply({content:'ليس لديك صلاحية مراجعة التكتات.',ephemeral:true});
+        const open = Object.values(db.tickets).filter(t => t.guildId === i.guildId && t.status === 'مفتوحة');
+        const archived = db.archived.filter(t => {
+          const live = db.tickets[t.channelId];
+          return live?.guildId === i.guildId || t.guildId === i.guildId;
+        }).slice(-10).reverse();
+        const description = [
+          '**التكتات المفتوحة:** ' + open.length,
+          ...open.slice(0,20).map(t => '• **' + t.id + '** — ' + (types[t.type]?.label || t.type) + ' — <@' + t.ownerId + '> — ' + (t.decision || 'قيد المراجعة')),
+          '',
+          '**آخر التكتات المؤرشفة:** ' + archived.length,
+          ...archived.map(t => '• **' + t.ticketId + '** — <@' + t.ownerId + '> — ' + (t.type || 'تكت'))
+        ].join('\\n');
+        const rows = [];
+        if (open.length) {
+          const menu = new StringSelectMenuBuilder().setCustomId('nc_review_open_select')
+            .setPlaceholder('اختر تكتًا مفتوحًا للدخول إليه')
+            .addOptions(open.slice(0,25).map(t => ({
+              label: (t.id + ' • ' + (types[t.type]?.label || t.type)).slice(0,100),
+              description: ('صاحب الطلب: ' + t.ownerId).slice(0,100),
+              value: t.channelId
+            })));
+          rows.push(row(menu));
+        }
+        return i.reply({ephemeral:true,embeds:[embed('𓆩 NIGHT CITY • إدارة ومراجعة التكتات 𓆪',description || 'لا توجد تكتات مسجلة.',0xC9A227)],components:rows});
+      }
+      if (i.isStringSelectMenu() && i.customId === 'nc_review_open_select') {
+        if (!canReview) return i.reply({content:'ليس لديك صلاحية مراجعة التكتات.',ephemeral:true});
+        const channel = await i.guild.channels.fetch(i.values[0]).catch(()=>null);
+        if (!channel) return i.reply({content:'تعذر العثور على قناة التكت. ربما أُغلقت أو حُذفت.',ephemeral:true});
+        const ticket = db.tickets[channel.id];
+        if (!ticket || ticket.guildId !== i.guildId || ticket.status !== 'مفتوحة') return i.reply({content:'هذا التكت لم يعد مفتوحًا.',ephemeral:true});
+        return i.reply({ephemeral:true,content:'**التكت:** ' + ticket.id + '\\n**صاحب التكت:** <@' + ticket.ownerId + '>\\n**النوع:** ' + (types[ticket.type]?.label || ticket.type) + '\\n**الحالة:** ' + ticket.status + '\\n**القرار:** ' + (ticket.decision || 'قيد المراجعة') + '\\n**رابط الدخول:** ' + channel.toString()});
+      }
+    } catch (error) {
+      console.error('[NC ticket review] failed:',error);
+      if (i.isRepliable() && !i.replied && !i.deferred) i.reply({content:'تعذر فتح لوحة مراجعة التكتات.',ephemeral:true}).catch(()=>{});
+    }
+  });
   load();
 };
