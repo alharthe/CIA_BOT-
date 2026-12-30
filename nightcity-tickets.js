@@ -127,7 +127,7 @@ module.exports = function registerNightCityTickets(client) {
     }
     if(state.type==='activation'){
       const welcome=embed('𓆩 NIGHT CITY RP • بوابة التفعيل 𓆪','**رقم الطلب:** '+ticket.id+'\n\nالسلام عليكم ورحمة الله وبركاته.\n\nحياك الله في NIGHT CITY RP. اقرأ قناة القوانين المحددة، ثم اضغط زر «بدء الأسئلة» عندما تكون مستعدًا. ستظهر لك الأسئلة واحدًا تلو الآخر داخل هذه التذكرة.',0x8B0000);
-      await channel.send({content:'<@'+state.userId+'>',embeds:[welcome],components:[row(button('nc_activation_begin','بدء الأسئلة',ButtonStyle.Success)),row(...controls.slice(0,4))]});
+      await channel.send({content:'<@'+state.userId+'>',embeds:[welcome],components:[row(button('nc_activation_begin:'+channel.id,'بدء الأسئلة',ButtonStyle.Success)),row(...controls.slice(0,4))]});
       const rulesChannelId=db.activationPanels[guild.id]?.rulesChannelId;
       await channel.send({content: rulesChannelId ? '📜 قناة القوانين العامة: <#' + rulesChannelId + '>' : '📜 لم تحدد الإدارة قناة القوانين العامة بعد. يرجى مراجعة الإدارة.'});
       log({embeds:[embed('تم فتح طلب تفعيل','**العضو:** <@'+state.userId+'>\n**رقم التذكرة:** '+ticket.id+'\n**القناة:** <#'+channel.id+'>',0x8B0000)]});
