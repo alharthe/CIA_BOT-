@@ -7,14 +7,32 @@ const {
 module.exports = function attachBotManager(client, { isAdmin, logAction }) {
   const command = new SlashCommandBuilder()
     .setName('bot-manager')
-    .setDescription('إدارة أسماء البوتات الموجودة في هذا السيرفر')
-    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator);
+    .setDescription('إدارة البوت وصورته واسمه داخل السيرفر')
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+    .addSubcommand(sub => sub.setName('avatar').setDescription('تغيير صورة حساب بوت NIGHT CITY')
+      .addAttachmentOption(option => option.setName('image').setDescription('ارفع الصورة من جهازك').setRequired(true)));
 
   client.on('interactionCreate', async interaction => {
     try {
       if (interaction.isChatInputCommand() && interaction.commandName === 'bot-manager') {
         if (!interaction.guild) return interaction.reply({ content: 'هذا الأمر متاح داخل السيرفر فقط.', ephemeral: true });
         if (!isAdmin(interaction.member)) return interaction.reply({ content: 'هذه اللوحة مخصصة للإدارة فقط.', ephemeral: true });
+        if (interaction.options.getSubcommand(false) === 'avatar') {
+          const image = interaction.options.getAttachment('image');
+          if (!image || !image.contentType?.startsWith('image/')) {
+            return interaction.reply({ content: 'ارفع ملف صورة صالحًا مثل PNG أو JPG أو WEBP.', ephemeral: true });
+          }
+          if (image.size > 8 * 1024 * 1024) {
+            return interaction.reply({ content: 'حجم الصورة كبير. الحد الأقصى 8 ميجابايت.', ephemeral: true });
+          }
+          await interaction.deferReply({ ephemeral: true });
+          const response = await fetch(image.url);
+          if (!response.ok) return interaction.editReply({ content: 'تعذر تحميل الصورة المرفوعة. جرّب رفعها مرة أخرى.' });
+          const buffer = Buffer.from(await response.arrayBuffer());
+          await client.user.setAvatar(buffer);
+          logAction?.(interaction.user.id, 'تغيير صورة حساب البوت', 'تم رفع صورة جديدة');
+          return interaction.editReply({ content: 'تم تغيير صورة حساب NIGHT CITY BOT بنجاح.' });
+        }
         await interaction.deferReply({ ephemeral: true });
         const members = await interaction.guild.members.fetch();
         const bots = [...members.values()].filter(member => member.user.bot).sort((a,b) => a.displayName.localeCompare(b.displayName));
